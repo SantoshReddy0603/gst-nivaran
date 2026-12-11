@@ -1,0 +1,15 @@
+.build/
+.env
+.env.*
+!.env.example
+CLAUDE.md
+AGENTS.md
+.claude/
+node_modules/
+.next/
+.vercel/
+__pycache__/
+*.pyc
+.venv/
+ml/data/raw/
+*.tgz
