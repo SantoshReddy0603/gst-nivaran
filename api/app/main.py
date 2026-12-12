@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Any, Optional
 
@@ -45,7 +46,25 @@ _SAMPLE_BY_HASH = {
 }
 
 app = FastAPI(title="GST Nivaran API", version=VERSION)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# browser origins allowed to call the API; override with GST_CORS_ORIGINS (comma separated) and GST_CORS_REGEX
+_ORIGINS = [o.strip() for o in os.environ.get(
+    "GST_CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001").split(",") if o.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=_ORIGINS,
+                   allow_origin_regex=os.environ.get("GST_CORS_REGEX", r"https://[a-z0-9-]+\.vercel\.app"),
+                   allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Content-Type"])
+
+MAX_BODY = 40 * 1024 * 1024  # a reconcile request can carry a dozen 2B files
+
+
+@app.middleware("http")
+async def _limit_body(request: Request, call_next):
+    try:
+        size = int(request.headers.get("content-length") or 0)
+    except ValueError:
+        return _err("invalid_request", "Bad Content-Length header.", 400)
+    if size > MAX_BODY:
+        return _err("file_too_large", "The request is too large.", 413)
+    return await call_next(request)
 
 
 def _err(code: str, message: str, status: int) -> JSONResponse:
@@ -128,6 +147,8 @@ async def notice_extract(request: Request) -> NoticeExtraction:
         path = _sample_dir(str(body["sample_id"])) / "notice.pdf"
         return extract.extract_from_text(extract.pdf_text(path.read_bytes()), use_model=False)
     if isinstance(body.get("text"), str) and body["text"].strip():
+        if len(body["text"]) > 200_000:
+            raise ApiError("file_too_large", "The pasted text is too long.", 413)
         return extract.extract_from_text(body["text"])
     raise ApiError("invalid_request", "Send a file, or JSON with sample_id or text.", 400)
 

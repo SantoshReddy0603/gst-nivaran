@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { ExternalLink } from "lucide-react";
 import { outwardFiles, outwardSample, outwardTemplate } from "@/lib/api";
-import { useLang } from "@/lib/i18n";
+import { useLang, type Dict } from "@/lib/i18n";
 import { download, inr, monthLabel } from "@/lib/utils";
 import type { OutwardResult, OutwardStatus } from "@/lib/types";
 import { Badge, Button, Card, EmptyState, ErrorState, SectionTitle } from "@/components/ui";
@@ -12,6 +12,20 @@ const CHIP: Record<OutwardStatus, string> = {
   short_paid: "bg-rose-100 text-rose-900",
   excess_paid: "bg-sky-100 text-sky-900",
   matched: "bg-emerald-100 text-emerald-900",
+};
+
+// API text is English; known steps and citation labels are translated, anything else is shown as is
+const STEP_KEYS: [string, keyof Dict][] = [
+  ["Check each month", "outStepCheck"],
+  ["If the shortfall is real", "outStepPay"],
+  ["Paying before any notice is allowed:", "outStepEarly"],
+  ["Paying before any notice is allowed under", "outStepEarlyOld"],
+  ["If a notice already came", "outStepNotice"],
+  ["The system alert DRC-01B", "outStepAlert"],
+  ["No month shows less tax", "outStepNone"],
+];
+const CITE_KEYS: Record<string, keyof Dict> = {
+  "Section 50 interest": "outCite50", "Section 73": "outCite73", "Section 74A": "outCite74A", "Section 61 scrutiny": "outCite61",
 };
 
 const HEADS = ["igst", "cgst", "sgst", "cess"] as const;
@@ -39,6 +53,9 @@ export default function OutwardPage() {
   const label: Record<OutwardStatus, string> = {
     short_paid: t("outShort"), excess_paid: t("outExcess"), matched: t("outMatched"),
   };
+
+  const step = (x: string) => { const k = STEP_KEYS.find(([p]) => x.startsWith(p))?.[1]; return k ? t(k) : x; };
+  const cite = (x: string) => (CITE_KEYS[x] ? t(CITE_KEYS[x]) : x);
 
   const s = res?.summary;
   return (
@@ -160,7 +177,7 @@ export default function OutwardPage() {
                 {res.next_steps.map((x, i) => (
                   <li key={i} className="flex gap-3 text-sm">
                     <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold text-white">{i + 1}</span>
-                    <span className="pt-0.5">{x}</span>
+                    <span className="pt-0.5">{step(x)}</span>
                   </li>
                 ))}
               </ol>
@@ -171,7 +188,7 @@ export default function OutwardPage() {
                     {res.citations.map((c, i) => (
                       <li key={i}>
                         <a href={c.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1 text-sm text-brand underline-offset-2 hover:bg-brand-soft hover:underline">
-                          {c.label} <ExternalLink className="h-3 w-3" aria-hidden />
+                          {cite(c.label)} <ExternalLink className="h-3 w-3" aria-hidden />
                         </a>
                       </li>
                     ))}

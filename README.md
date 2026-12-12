@@ -74,6 +74,21 @@ adds the rules extractor and cross-checks money fields (total = tax + interest +
 eval does not include. The set is synthetic, so real-notice accuracy is untested. Reply drafts and explanations are
 not scored automatically; they were read by hand.
 
+Reconciliation is scored separately (`ml/eval_recon.py`, results in `ml/out/recon_eval.json`): 200 generated
+registers for FY 2024-25, 120 lines each plus GSTR-2B-only invoices, with a known label for every line. The cases are
+clean copies, reformatted invoice numbers, paise rounding, one wrong digit in the invoice number, missing, short
+reported, wrong GSTIN, late return period, ITC not available, and look-alike invoices that must stay apart.
+
+| Matcher | Lines labelled correctly | Error in ITC at risk |
+| --- | --- | --- |
+| GST Nivaran engine | 97.9% | 4.6% |
+| Exact GSTIN + invoice number lookup (VLOOKUP style) | 80.5% | 22.8% |
+
+Every case is labelled correctly except one we keep on purpose as a known limit: an invoice missing from GSTR-2B
+while GSTR-2B holds another invoice from the same supplier, on the same date, for the same amounts, with a number
+one character off. The engine treats that as a typo and pairs them. The registers are generated, so this measures the
+matching rules, not real-world data quality.
+
 ## Run it
 
 API (Python 3.12):
@@ -100,7 +115,7 @@ sample explanations with `python samples/build_cache.py` (needs the key) from `a
 ## Tests
 
 ```
-cd api && .venv/bin/pytest -q      # 79 tests: reconciliation labels, parsing, extraction, explain, reply, outward check, errors
+cd api && .venv/bin/pytest -q      # 106 tests: reconciliation labels, parsing, extraction, explain, reply, outward check, security
 cd web && npm run lint && npm run e2e
 ```
 

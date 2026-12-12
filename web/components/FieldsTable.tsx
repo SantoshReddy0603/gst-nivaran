@@ -46,15 +46,15 @@ export function FieldsTable({ n, onSave }: { n: NoticeExtraction; onSave: (n: No
 
   const rows: [string, string, string, string?][] = [
     ["GSTIN", "gstin", n.gstin ?? "-"],
-    ["Reference no.", "reference_no", n.reference_no ?? "-"],
-    ["Tax period", "period", n.tax_period?.label ?? "-"],
-    ["Issued on", "", fmtDate(n.issue_date)],
-    ["Reply due", "due", fmtDate(n.reply_due_date), "date"],
-    ["Sections", "sections", n.sections.join(", ") || "-"],
-    ["Tax", "tax", inr(a?.tax), "number"],
-    ["Interest", "interest", inr(a?.interest), "number"],
-    ["Penalty", "penalty", inr(a?.penalty), "number"],
-    ["Total", "total", inr(a?.total), "number"],
+    [t("refNo"), "reference_no", n.reference_no ?? "-"],
+    [t("taxPeriod"), "period", n.tax_period?.label ?? "-"],
+    [t("issuedOn"), "", fmtDate(n.issue_date)],
+    [t("replyDue"), "due", fmtDate(n.reply_due_date), "date"],
+    [t("sections"), "sections", n.sections.join(", ") || "-"],
+    [t("tax"), "tax", inr(a?.tax), "number"],
+    [t("interest"), "interest", inr(a?.interest), "number"],
+    [t("penalty"), "penalty", inr(a?.penalty), "number"],
+    [t("total"), "total", inr(a?.total), "number"],
     ["IGST", "igst", inr(h?.igst), "number"],
     ["CGST", "cgst", inr(h?.cgst), "number"],
     ["SGST", "sgst", inr(h?.sgst), "number"],
@@ -89,14 +89,14 @@ export function FieldsTable({ n, onSave }: { n: NoticeExtraction; onSave: (n: No
       </dl>
       {n.discrepancies.length > 0 && (
         <div className="mt-3 rounded-lg bg-accent-soft p-3 text-sm">
-          <p className="font-semibold">Discrepancy</p>
+          <p className="font-semibold">{t("discrepancy")}</p>
           {n.discrepancies.map((d, i) => (
             <p key={i}>{d.description}{d.amount ? ` (${inr(d.amount)})` : ""}</p>
           ))}
         </div>
       )}
       {n.confidence !== null && (
-        <p className="mt-3 text-xs text-muted">Extraction confidence {(n.confidence * 100).toFixed(0)}%. Check the details against your notice.</p>
+        <p className="mt-3 text-xs text-muted">{t("confidenceLine").replace("{p}", (n.confidence * 100).toFixed(0))}</p>
       )}
     </Card>
   );

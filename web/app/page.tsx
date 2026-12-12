@@ -72,7 +72,7 @@ export default function Home() {
 
       {busy && (
         <p role="status" className="flex items-center gap-2 rounded-lg bg-brand-soft p-3 text-sm font-medium text-brand-dark">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {t("reading")}...
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {t("reading")}... {t("readingHint")}
         </p>
       )}
       {err && <ErrorState message={err} onRetry={() => setErr("")} />}

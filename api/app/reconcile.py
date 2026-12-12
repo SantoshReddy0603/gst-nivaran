@@ -7,6 +7,7 @@ from datetime import date
 from typing import Optional
 
 from rapidfuzz import fuzz
+from rapidfuzz.distance import Levenshtein
 
 from .gstin import pan_of
 from .parsing import Invoice
@@ -14,6 +15,7 @@ from .parsing import Invoice
 TOL = 1.0  # rupees
 FUZZY_INVOICE = 90
 FUZZY_GSTIN = 85
+DATE_SLACK = 3  # days
 HEADS = ("igst", "cgst", "sgst", "cess")
 
 
@@ -102,8 +104,14 @@ def reconcile(books: list[Invoice], gstr2b: list[Invoice], notice_amount: Option
         for g in free_g:
             if g.gstin != b.gstin:
                 continue
-            s = fuzz.ratio(nb, norm_invoice(g.inv_no))
-            if s >= FUZZY_INVOICE and _heads_close(b, g) and s > score:
+            ng = norm_invoice(g.inv_no)
+            s = fuzz.ratio(nb, ng)
+            # a near-miss number must also carry a close invoice date, so a recurring bill of the same amount
+            # a month later stays apart; short numbers may differ by one keyed-wrong character on the same date
+            if b.inv_date and g.inv_date and abs((b.inv_date - g.inv_date).days) > DATE_SLACK:
+                continue
+            typo = b.inv_date is not None and b.inv_date == g.inv_date and Levenshtein.distance(nb, ng) <= 1
+            if (s >= FUZZY_INVOICE or typo) and _heads_close(b, g) and s > score:
                 best, score = g, s
         if best:
             free_g.remove(best)
@@ -159,7 +167,8 @@ def reconcile(books: list[Invoice], gstr2b: list[Invoice], notice_amount: Option
             add("period_mismatch", b, g, _risk(b, g, True),
                 "Invoice or its GSTR-2B return period falls outside the notice period")
         else:
-            add("matched", b, g, zero, "")
+            same_no = norm_invoice(b.inv_no) == norm_invoice(g.inv_no)
+            add("matched", b, g, zero, "" if same_no else f"GSTR-2B shows invoice number {g.inv_no}")
     for b, g in gmis:
         add("gstin_mismatch", b, g, _risk(b, g, True),
             f"Books show supplier GSTIN {b.gstin}; GSTR-2B has this invoice under {g.gstin}")

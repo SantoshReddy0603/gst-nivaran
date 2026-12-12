@@ -6,9 +6,9 @@ import re
 from functools import lru_cache
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Annotated, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import kb, llm
 from .models import Citation, Deadline, Explanation, NoticeExtraction
@@ -78,11 +78,11 @@ def humanize_dates(t: "Texts") -> "Texts":
 
 
 class Texts(BaseModel):
-    headline: str
-    what_it_means: str
-    if_ignored: str
-    steps: list[str]
-    documents_needed: list[str]
+    headline: str = Field(max_length=200)
+    what_it_means: str = Field(max_length=1200)
+    if_ignored: str = Field(max_length=800)
+    steps: list[Annotated[str, Field(max_length=400)]] = Field(max_length=10)
+    documents_needed: list[Annotated[str, Field(max_length=300)]] = Field(max_length=12)
 
 
 def _period(n: NoticeExtraction, hi: bool) -> str:
@@ -247,6 +247,9 @@ def build_citations(n: NoticeExtraction) -> list[Citation]:
     return out
 
 
+_LEAK = re.compile(r"KB_ENTRY|Use ONLY|[Ss]ystem prompt|JSON object with keys")
+
+
 def _llm_rewrite(n: NoticeExtraction, base: Texts, lang: str) -> Optional[Texts]:
     entry = kb.notice_entry(n.form)
     sections = [s for s in (kb.section(i) for i, _ in CITES.get(n.form or "", [])) if s]
@@ -265,7 +268,10 @@ def _llm_rewrite(n: NoticeExtraction, base: Texts, lang: str) -> Optional[Texts]
     if not m:
         return None
     try:
-        return Texts.model_validate(json.loads(m.group(0)))
+        t = Texts.model_validate(json.loads(m.group(0)))
+        if _LEAK.search(json.dumps(t.model_dump())):  # echoing our prompt is never a valid explanation
+            return None
+        return t
     except Exception:
         return None
 

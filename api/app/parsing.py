@@ -5,6 +5,7 @@ import csv
 import io
 import json
 import re
+import zipfile
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Iterable, Optional
@@ -212,8 +213,28 @@ def read_csv(data: bytes) -> list[list[Any]]:
     return best
 
 
+MAX_ROWS = 200_000
+MAX_UNZIPPED = 80 * 1024 * 1024
+
+
+def open_workbook(data: bytes):
+    """Open an .xlsx after checking it is a zip of sane size (a small file can unpack to gigabytes)."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            if sum(i.file_size for i in z.infolist()) > MAX_UNZIPPED:
+                raise ApiError("file_too_large", "The spreadsheet is too large once unpacked.", 413)
+    except zipfile.BadZipFile:
+        raise ApiError("bad_register", "This is not a valid .xlsx file (save old .xls files as .xlsx).", 422)
+    return load_workbook(io.BytesIO(data), data_only=True, read_only=True)
+
+
 def _sheet_rows(ws) -> list[list[Any]]:
-    return [list(r) for r in ws.iter_rows(values_only=True)]
+    out = []
+    for r in ws.iter_rows(values_only=True):
+        if len(out) >= MAX_ROWS:
+            raise ApiError("too_many_rows", f"The sheet has more than {MAX_ROWS} rows.", 413)
+        out.append(list(r))
+    return out
 
 
 def parse_register(filename: str, data: bytes) -> list[Invoice]:
@@ -231,7 +252,7 @@ def _parse_register(filename: str, data: bytes) -> list[Invoice]:
         if name.endswith((".csv", ".txt", ".tsv")):
             rows = read_csv(data)
         else:
-            wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
+            wb = open_workbook(data)
             err: Optional[ApiError] = None
             for ws in wb.worksheets:  # first sheet with a usable header
                 try:
@@ -280,24 +301,29 @@ def _docdata(doc: Any) -> tuple[dict, Optional[date]]:
 def parse_gstr2b_json(data: bytes) -> list[Invoice]:
     try:
         doc = json.loads(_decode(data))
-    except json.JSONDecodeError as exc:
-        raise ApiError("bad_gstr2b", f"GSTR-2B file is not valid JSON: {exc}", 422)
+    except (ValueError, RecursionError):
+        raise ApiError("bad_gstr2b", "GSTR-2B file is not valid JSON.", 422)
     docdata, rtnprd = _docdata(doc)
-    b2b = docdata.get("b2b")
-    if b2b is None:
+    b2b = docdata.get("b2b") if isinstance(docdata, dict) else None
+    if not isinstance(b2b, list):
         raise ApiError("bad_gstr2b", "No docdata.b2b section found in the GSTR-2B JSON.", 422)
     out: list[Invoice] = []
-    for sup in b2b:
-        for inv in sup.get("inv", []):
-            out.append(_inv_from_json(sup.get("ctin"), sup.get("trdnm"), inv, rtnprd))
+    try:
+        for sup in b2b:
+            for inv in sup.get("inv", []):
+                out.append(_inv_from_json(sup.get("ctin"), sup.get("trdnm"), inv, rtnprd))
+    except (AttributeError, TypeError, ValueError):
+        raise ApiError("bad_gstr2b", "The GSTR-2B JSON has an unexpected structure in docdata.b2b.", 422)
     return out
 
 
 def parse_gstr2b_xlsx(data: bytes) -> list[Invoice]:
     try:
-        wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
-    except Exception as exc:
-        raise ApiError("bad_gstr2b", f"Could not read GSTR-2B Excel: {exc}", 422)
+        wb = open_workbook(data)
+    except ApiError as e:
+        raise ApiError("bad_gstr2b", e.message, e.status) if e.status == 422 else e
+    except Exception:
+        raise ApiError("bad_gstr2b", "Could not read the GSTR-2B Excel file.", 422)
     sheets = [ws for ws in wb.worksheets if ws.title.strip().lower() == "b2b"] or wb.worksheets
     for ws in sheets:
         try:

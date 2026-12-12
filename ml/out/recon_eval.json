@@ -1,0 +1,115 @@
+{
+ "trials": 200,
+ "lines_per_trial": "120 register lines + 5 GSTR-2B-only",
+ "fy": "2024-25",
+ "engine": {
+  "line_accuracy": 0.9787,
+  "per_label": {
+   "matched": {
+    "precision": 0.9843,
+    "recall": 1.0,
+    "support": 16969
+   },
+   "missing_in_2b": {
+    "precision": 1.0,
+    "recall": 0.9058,
+    "support": 2877
+   },
+   "amount_mismatch": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "support": 1686
+   },
+   "gstin_mismatch": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "support": 1272
+   },
+   "period_mismatch": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "support": 1196
+   },
+   "missing_in_books": {
+    "precision": 1.0,
+    "recall": 0.818,
+    "support": 1489
+   }
+  },
+  "per_case_accuracy": {
+   "amount": 1.0,
+   "clean": 1.0,
+   "extra": 1.0,
+   "gstin": 1.0,
+   "late": 1.0,
+   "lookalike": 0.0,
+   "lookalike_2b": 0.0,
+   "missing": 1.0,
+   "not_available": 1.0,
+   "recurring": 1.0,
+   "recurring_2b": 1.0,
+   "reformat": 1.0,
+   "rounding": 1.0,
+   "typo": 1.0
+  },
+  "itc_at_risk_error_pct": 4.55,
+  "trials_with_exact_itc_at_risk": "54/200",
+  "spurious_rows": {}
+ },
+ "baseline": {
+  "line_accuracy": 0.8052,
+  "per_label": {
+   "matched": {
+    "precision": 0.9237,
+    "recall": 0.8528,
+    "support": 16969
+   },
+   "missing_in_2b": {
+    "precision": 0.4328,
+    "recall": 1.0,
+    "support": 2877
+   },
+   "amount_mismatch": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "support": 1686
+   },
+   "gstin_mismatch": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "support": 1272
+   },
+   "period_mismatch": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "support": 1196
+   },
+   "missing_in_books": {
+    "precision": 0.2831,
+    "recall": 1.0,
+    "support": 1489
+   }
+  },
+  "per_case_accuracy": {
+   "amount": 1.0,
+   "clean": 1.0,
+   "extra": 1.0,
+   "gstin": 0.0,
+   "late": 0.0,
+   "lookalike": 1.0,
+   "lookalike_2b": 1.0,
+   "missing": 1.0,
+   "not_available": 1.0,
+   "recurring": 1.0,
+   "recurring_2b": 1.0,
+   "reformat": 0.2371,
+   "rounding": 1.0,
+   "typo": 0.0
+  },
+  "itc_at_risk_error_pct": 22.78,
+  "trials_with_exact_itc_at_risk": "0/200",
+  "spurious_rows": {
+   "missing_in_books": 3770
+  }
+ }
+}
