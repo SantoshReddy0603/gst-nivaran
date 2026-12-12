@@ -9,6 +9,7 @@ import { Card, ErrorState, LinkButton, PageSkeleton, Skeleton } from "@/componen
 import { NoticeHeader } from "@/components/NoticeHeader";
 import { FieldsTable } from "@/components/FieldsTable";
 import { ExplanationPanel } from "@/components/Explanation";
+import { AskCard } from "@/components/AskCard";
 import { NoticeNav } from "@/components/NoticeNav";
 
 export default function NoticePage() {
@@ -60,7 +61,7 @@ export default function NoticePage() {
       <NoticeHeader n={rec.notice} />
       <NoticeNav id={id} current="notice" noRecon={rec.hasRecon === false} />
       <div className="grid gap-5 lg:grid-cols-[1fr_1fr]">
-        <div className="space-y-4 lg:order-2">
+        <div className="min-w-0 space-y-4 lg:order-2">
           {failed && !ex ? (
             <ErrorState message={failed} onRetry={retry} title={t("errorTitle")} retryLabel={t("retry")} />
           ) : !ex ? (
@@ -68,16 +69,19 @@ export default function NoticePage() {
               <Skeleton className="h-6 w-3/4" /><Skeleton /><Skeleton /><Skeleton className="w-2/3" /><Skeleton className="h-24" />
             </Card>
           ) : (
-            <ExplanationPanel key={ex.lang + ex.headline} e={ex} form={rec.notice.form} />
+            <ExplanationPanel key={ex.lang + ex.headline} e={ex} form={rec.notice.form}>
+              <AskCard notice={rec.notice} sampleId={sampleId} />
+            </ExplanationPanel>
           )}
         </div>
-        <div className="space-y-4 lg:order-1">
+        <div className="min-w-0 space-y-4 lg:order-1">
           <FieldsTable key={JSON.stringify(rec.notice)} n={rec.notice} onSave={save} />
         </div>
       </div>
       <div className="flex flex-col gap-3 sm:flex-row">
+        {rec.hasOutward && <LinkButton href="/outward?sample=1" size="lg">{t("checkOutward")}</LinkButton>}
         {rec.hasRecon !== false && <LinkButton href={`/notice/${id}/reconcile`} size="lg">{t("findMismatch")}</LinkButton>}
-        <LinkButton href={`/notice/${id}/reply`} size="lg" variant={rec.hasRecon === false ? "primary" : "outline"}>{t("draftReply")}</LinkButton>
+        <LinkButton href={`/notice/${id}/reply`} size="lg" variant={rec.hasRecon === false && !rec.hasOutward ? "primary" : "outline"}>{t("draftReply")}</LinkButton>
       </div>
     </div>
   );

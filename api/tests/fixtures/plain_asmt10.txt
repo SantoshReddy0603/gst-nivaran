@@ -1,0 +1,13 @@
+FORM GST ASMT-10
+[See rule 99]
+Reference No.: ZD3611250123456 Date: 28/11/2025
+To: Shree Ganesh Traders, GSTIN 36AAKFS1234H1Z9
+Tax Period: April 2024 - March 2025
+Notice for intimating discrepancies in the return after scrutiny
+The following discrepancies are noticed in your returns under section 61 of the CGST Act, 2017:
+ITC claimed in GSTR-3B exceeds ITC available in GSTR-2B.
+CGST Rs 21,450 SGST Rs 21,450 IGST Rs 8,200 Total Rs 51,100
+Interest under section 50 will also be applicable.
+You are directed to explain the reasons within 30 days of the date of this notice, failing which
+proceedings in accordance with law may be initiated.
+Proper Officer, State Tax, Hyderabad

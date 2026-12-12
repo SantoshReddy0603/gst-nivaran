@@ -6,7 +6,7 @@ const esc = (v: unknown) => {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-export function downloadReconCsv(r: Reconciliation, name = "reconciliation.csv") {
+export function reconCsv(r: Reconciliation): string {
   const head = [
     "status", "supplier_gstin", "supplier_name", "invoice_no", "invoice_date",
     "books_taxable", "books_igst", "books_cgst", "books_sgst",
@@ -24,5 +24,9 @@ export function downloadReconCsv(r: Reconciliation, name = "reconciliation.csv")
       ].map(esc).join(","),
     );
   }
-  download(name, lines.join("\n"), "text/csv");
+  return lines.join("\n");
+}
+
+export function downloadReconCsv(r: Reconciliation, name = "reconciliation.csv") {
+  download(name, reconCsv(r), "text/csv");
 }

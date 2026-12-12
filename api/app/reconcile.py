@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 from rapidfuzz import fuzz
 from rapidfuzz.distance import Levenshtein
 
+from . import kb
 from .gstin import pan_of
 from .parsing import Invoice
 
@@ -17,6 +18,14 @@ FUZZY_INVOICE = 90
 FUZZY_GSTIN = 85
 DATE_SLACK = 3  # days
 HEADS = ("igst", "cgst", "sgst", "cess")
+FLAGGED = ("missing_in_2b", "amount_mismatch", "period_mismatch", "gstin_mismatch")
+RATE_LOW, RATE_HIGH = 18.0, 24.0  # Section 50(1) and 50(3), Notification 13/2017-CT
+PAY_LATER_DAYS = 30
+IST = timezone(timedelta(hours=5, minutes=30))
+INTEREST_NOTE = ("Estimate for planning. Interest runs from the GSTR-3B due date of the invoice month (the 20th of "
+                 "the next month). Section 50(1) charges 18 percent; Section 50(3) charges 24 percent on ITC wrongly "
+                 "availed and also utilised. A lower 50(3) rate was proposed but no notification was found, so both "
+                 "rates are shown. Rule 88B explains how the utilisation date is counted.")
 
 
 def norm_invoice(s: str) -> str:
@@ -83,8 +92,50 @@ def _out_of_period(i: Invoice, start: date, end: date, check_return: bool) -> bo
     return bool(check_return and i.period and i.period > end.replace(day=1))
 
 
+def _late_claim(b: Optional[Invoice]) -> Optional[dict]:
+    """Section 16(4): ITC claimed after the November return that follows the invoice's financial year."""
+    if not b or not b.period or not b.inv_date:
+        return None
+    fy = b.inv_date.year if b.inv_date.month >= 4 else b.inv_date.year - 1
+    last = date(fy + 1, 11, 1)
+    if b.period <= last:
+        return None
+    return {"claimed_in": b.period.strftime("%Y-%m"), "last_period": last.strftime("%Y-%m")}
+
+
+def _gstr3b_due(d: date) -> date:
+    return date(d.year + (d.month == 12), d.month % 12 + 1, 20)
+
+
+def interest_block(rows: list[dict], as_of: date) -> dict:
+    """Section 50 interest on each flagged invoice from its GSTR-3B due date, at 18 and 24 percent."""
+    lines = []
+    for r in rows:
+        if r["status"] not in FLAGGED or r["itc_at_risk"] <= 0 or not r["invoice_date"]:
+            continue
+        due = _gstr3b_due(date.fromisoformat(r["invoice_date"]))
+        days = max((as_of - due).days, 0)
+        later = max((as_of + timedelta(days=PAY_LATER_DAYS) - due).days, 0)
+        itc = r["itc_at_risk"]
+        lines.append({"supplier_gstin": r["supplier_gstin"], "invoice_no": r["invoice_no"],
+                      "invoice_date": r["invoice_date"], "itc_at_risk": itc, "due_date": due.isoformat(),
+                      "days": days, "interest_18": round(itc * RATE_LOW / 100 * days / 365, 2),
+                      "interest_24": round(itc * RATE_HIGH / 100 * days / 365, 2),
+                      "_later": later})
+    itc_sum = round(sum(x["itc_at_risk"] for x in lines), 2)
+    t18, t24 = (round(sum(x[k] for x in lines), 2) for k in ("interest_18", "interest_24"))
+    l18 = sum(x["itc_at_risk"] * RATE_LOW / 100 * x["_later"] / 365 for x in lines)
+    l24 = sum(x["itc_at_risk"] * RATE_HIGH / 100 * x["_later"] / 365 for x in lines)
+    for x in lines:
+        del x["_later"]
+    return {"as_of": as_of.isoformat(), "rates": {"low": RATE_LOW, "high": RATE_HIGH}, "lines": lines,
+            "totals": {"itc_at_risk": itc_sum, "interest_18": t18, "interest_24": t24},
+            "pay_later": {"days": PAY_LATER_DAYS, "extra_18": round(l18 - t18, 2), "extra_24": round(l24 - t24, 2)},
+            "note": INTEREST_NOTE, "citation": kb.cite("50", "Section 50, CGST Act")}
+
+
 def reconcile(books: list[Invoice], gstr2b: list[Invoice], notice_amount: Optional[float] = None,
-              period: Optional[tuple[date, date]] = None) -> dict:
+              period: Optional[tuple[date, date]] = None, today: Optional[date] = None) -> dict:
     start, end = period or infer_period(books)
     # lines marked "ITC not available" in 2B give no credit, so they are treated as absent
     b2b_all = [g for g in gstr2b if g.itc_available]
@@ -155,6 +206,9 @@ def reconcile(books: list[Invoice], gstr2b: list[Invoice], notice_amount: Option
         }
         if status == "gstin_mismatch":
             row["gstr2b_gstin"] = g.gstin
+        late = _late_claim(b)
+        if late:
+            row["late_claim"] = late
         rows.append(row)
 
     zero = dict.fromkeys(HEADS, 0.0)
@@ -198,7 +252,11 @@ def reconcile(books: list[Invoice], gstr2b: list[Invoice], notice_amount: Option
         "explained_amount": round(min(excess, notice_amount), 2) if notice_amount is not None else excess,
         "period": {"from": start.isoformat(), "to": end.isoformat()},
     }
-    return {"summary": summary, "rows": rows, "suppliers": suppliers(rows)}
+    if any(b.period for b in books):  # the register says when each claim was made
+        late = [r for r in rows if "late_claim" in r]
+        summary["late_claims"] = {"count": len(late), "itc": round(sum(_tax(r["books"]) for r in late), 2)}
+    return {"summary": summary, "rows": rows, "suppliers": suppliers(rows),
+            "interest": interest_block(rows, today or datetime.now(IST).date())}
 
 
 def _totals(invs: list[Invoice]) -> dict:
@@ -207,15 +265,24 @@ def _totals(invs: list[Invoice]) -> dict:
     return t
 
 
+def _tax(b: dict) -> float:
+    return sum(b[h] for h in HEADS)
+
+
 def suppliers(rows: list[dict]) -> list[dict]:
     groups: dict[str, list[dict]] = defaultdict(list)
+    total: dict[str, int] = defaultdict(int)
     for r in rows:
-        if r["status"] in ("missing_in_2b", "amount_mismatch", "period_mismatch", "gstin_mismatch"):
+        if r["books"]:
+            total[r["supplier_gstin"]] += 1
+        if r["status"] in FLAGGED:
             groups[r["supplier_gstin"]].append(r)
     out = []
     for gstin, rs in groups.items():
         name = next((r["supplier_name"] for r in rs if r["supplier_name"]), "")
-        out.append({"gstin": gstin, "name": name, "invoices": len(rs),
+        share = round(len(rs) / total[gstin], 2) if total[gstin] else 1.0
+        out.append({"gstin": gstin, "name": name, "invoices": len(rs), "invoices_total": total[gstin],
+                    "risk_share": share, "risk": "high" if share >= .5 else "medium" if share >= .2 else "low",
                     "itc_at_risk": round(sum(r["itc_at_risk"] for r in rs), 2),
                     "message": supplier_message(name, gstin, rs)})
     out.sort(key=lambda s: -s["itc_at_risk"])

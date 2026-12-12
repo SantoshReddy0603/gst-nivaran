@@ -14,6 +14,7 @@ export interface Sample {
   title: string;
   form: string;
   has_reconciliation: boolean;
+  has_outward?: boolean;
 }
 
 export interface HeadAmounts {
@@ -98,6 +99,7 @@ export interface ReconRow {
   gstr2b_gstin?: string | null;
   itc_at_risk: number;
   note: string;
+  late_claim?: { claimed_in: string; last_period: string };
 }
 
 export interface SupplierSummary {
@@ -106,6 +108,30 @@ export interface SupplierSummary {
   invoices: number;
   itc_at_risk: number;
   message: string;
+  invoices_total?: number;
+  risk_share?: number;
+  risk?: "high" | "medium" | "low";
+}
+
+export interface InterestLine {
+  supplier_gstin: string;
+  invoice_no: string;
+  invoice_date: string;
+  itc_at_risk: number;
+  due_date: string;
+  days: number;
+  interest_18: number;
+  interest_24: number;
+}
+
+export interface InterestInfo {
+  as_of: string;
+  rates: { low: number; high: number };
+  lines: InterestLine[];
+  totals: { itc_at_risk: number; interest_18: number; interest_24: number };
+  pay_later: { days: number; extra_18: number; extra_24: number };
+  note: string;
+  citation: Citation;
 }
 
 export interface Reconciliation {
@@ -120,9 +146,11 @@ export interface Reconciliation {
     period?: { from: string | null; to: string | null };
     notice_amount: number | null;
     explained_amount: number | null;
+    late_claims?: { count: number; itc: number };
   };
   rows: ReconRow[];
   suppliers: SupplierSummary[];
+  interest?: InterestInfo;
 }
 
 export interface Taxpayer {
@@ -141,20 +169,28 @@ export interface ReplyDraft {
   disclaimer: string;
 }
 
+export interface Answer {
+  answer: string;
+  citations: Citation[];
+  model: string;
+}
+
 export interface ModelInfo {
   model: string;
   base_model: string;
-  train_rows: number;
+  train_rows?: number; // 0 for the live model; the fine-tune carries its own count
   eval: { name: string; form_acc: number; field_acc: number; latency_ms: number }[];
-  adaption: { dataset_id: string; win_rate: number };
+  adaption: { dataset_id: string; win_rate?: number };
   // optional additions, absent on older servers
   served?: string;
   eval_set?: { n: number; file: string; latency: string; field_acc_note: string };
   datasets?: { id: string; role: string; rows: number }[];
   finetune?: {
     tool: string; run_id: string; base: string; method: string; dataset_id: string;
-    best_win_rate_vs_base: number; served_live: boolean; note: string;
+    best_win_rate_vs_base: number; served_live: boolean; note: string; train_rows?: number;
+    local_eval?: { name: string; form_acc: number | null; field_acc: number; latency_ms: number }[]; local_eval_note?: string;
   };
+  app_eval?: { n: number; mode: string; form_acc: number; field_acc: number; model_used_rate: number; latency_ms: number; note: string };
   pipeline?: string[];
 }
 
@@ -188,6 +224,7 @@ export interface StoredNotice {
   createdAt: number;
   sampleId?: string;
   hasRecon?: boolean;
+  hasOutward?: boolean;
   notice: NoticeExtraction;
   explanations: Partial<Record<Lang, Explanation>>;
   reconciliation?: Reconciliation;

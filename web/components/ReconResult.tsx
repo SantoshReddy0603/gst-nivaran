@@ -1,12 +1,13 @@
 "use client";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Download, MessageCircle, Copy, Check } from "lucide-react";
-import type { InvoiceStatus, ReconRow, Reconciliation, StoredNotice } from "@/lib/types";
+import type { InvoiceStatus, ReconRow, Reconciliation, StoredNotice, SupplierSummary } from "@/lib/types";
 import { STATUS, STATUS_ORDER } from "@/lib/status";
 import { downloadReconCsv } from "@/lib/csv";
+import { supplierMessages } from "@/lib/capack";
 import { updateNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
-import { download, fmtDate, inr, isoToday } from "@/lib/utils";
+import { download, fmtDate, inr, isoToday, monthLabel } from "@/lib/utils";
 import { Badge, Button, Card, SectionTitle } from "./ui";
 
 type SortKey = "status" | "supplier_name" | "invoice_no" | "invoice_date" | "itc_at_risk";
@@ -32,6 +33,76 @@ function CopyButton({ text, label, done, onCopy }: { text: string; label: string
   );
 }
 
+const RISK = {
+  high: { key: "riskHigh", cls: "bg-rose-100 text-rose-900" },
+  medium: { key: "riskMedium", cls: "bg-amber-100 text-amber-900" },
+  low: { key: "riskLow", cls: "bg-emerald-100 text-emerald-900" },
+} as const;
+
+function LateClaim({ x }: { x: ReconRow }) {
+  const { t, lang } = useLang();
+  if (!x.late_claim) return null;
+  const p = monthLabel(x.late_claim.claimed_in, lang);
+  return <Badge className="bg-red-100 text-red-900" title={t("lateClaimNote").replace("{p}", p)}>{t("lateClaim")}</Badge>;
+}
+
+function InterestPanel({ r }: { r: Reconciliation }) {
+  const { t, lang } = useLang();
+  const i = r.interest;
+  if (!i) return null;
+  const rows: [string, number, number][] = [
+    [t("interestAt18"), i.totals.interest_18, i.pay_later.extra_18],
+    [t("interestAt24"), i.totals.interest_24, i.pay_later.extra_24],
+  ];
+  return (
+    <Card data-testid="interest">
+      <SectionTitle>{t("interestTitle")}</SectionTitle>
+      {i.lines.length === 0 ? (
+        <p className="mt-2 text-sm text-muted">{t("interestNone")}</p>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-muted">{t("interestIntro").replace("{d}", fmtDate(i.as_of, lang))}</p>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-paper text-xs uppercase text-muted">
+                <tr>
+                  <th scope="col" className="px-3 py-2 text-left">{t("interestRate")}</th>
+                  <th scope="col" className="px-3 py-2 text-right">{t("interestPayNow")}</th>
+                  <th scope="col" className="px-3 py-2 text-right">{t("interestPayLater").replace("{n}", String(i.pay_later.days))}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map(([label, now, extra]) => (
+                  <tr key={label}>
+                    <td className="px-3 py-2 font-medium">{label}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-semibold">{inr(now)}</td>
+                    <td className="px-3 py-2 text-right">
+                      <span className="whitespace-nowrap font-semibold">{inr(now + extra)}</span>
+                      <span className="block text-xs text-muted">{t("interestMore").replace("{a}", inr(extra))}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-sm text-muted">
+            {t("interestDisputed")}{" "}
+            <a href={i.citation.url} target="_blank" rel="noreferrer" className="font-medium text-brand underline">{i.citation.label}</a>
+          </p>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function RiskBadge({ sp }: { sp: SupplierSummary }) {
+  const { t } = useLang();
+  if (!sp.risk) return null;
+  const k = RISK[sp.risk];
+  const title = sp.invoices_total ? t("riskShare").replace("{a}", String(sp.invoices)).replace("{b}", String(sp.invoices_total)) : undefined;
+  return <Badge className={k.cls} title={title}>{t(k.key)}</Badge>;
+}
+
 const FOLLOW_UP_DAYS = 3;
 
 export function ReconResult({ r, onReset, id, followups = {} }: {
@@ -48,12 +119,13 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
   const markSent = (gstin: string) => {
     if (!followups[gstin]) setFollow(gstin, { sentOn: isoToday(), followUp: isoToday(FOLLOW_UP_DAYS) });
   };
-  const allMessages = r.suppliers.map((sp) => `To: ${sp.name} (${sp.gstin})\n\n${sp.message}`).join("\n\n------------------------------\n\n");
-  const [filter, setFilter] = useState<InvoiceStatus | "all">("all");
+  const allMessages = supplierMessages(r);
+  const issueCount = r.rows.filter((x) => x.status !== "matched").length;
+  const [filter, setFilter] = useState<InvoiceStatus | "all" | "issues">(issueCount > 0 ? "issues" : "all");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "itc_at_risk", dir: -1 });
 
   const rows = useMemo(() => {
-    const list = r.rows.filter((x) => filter === "all" || x.status === filter);
+    const list = r.rows.filter((x) => filter === "all" || (filter === "issues" ? x.status !== "matched" : x.status === filter));
     return [...list].sort((a, b) => {
       const av = a[sort.key], bv = b[sort.key];
       const c = typeof av === "number" && typeof bv === "number" ? av - bv : String(av).localeCompare(String(bv));
@@ -102,6 +174,14 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
         <p className="mt-1 text-sm text-muted">{t("tracedPct").replace("{p}", String(pct))}</p>
       </Card>
 
+      {s.late_claims && s.late_claims.count > 0 && (
+        <p className="rounded-lg bg-red-50 p-3 text-sm font-medium text-red-900" data-testid="late-claims">
+          {t("lateClaimsSummary").replace("{n}", String(s.late_claims.count)).replace("{a}", inr(s.late_claims.itc))}
+        </p>
+      )}
+
+      <InterestPanel r={r} />
+
       <section aria-labelledby="inv-h">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <SectionTitle id="inv-h">{t("invoices")}</SectionTitle>
@@ -111,6 +191,9 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
           </div>
         </div>
         <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
+          <button onClick={() => setFilter("issues")} aria-pressed={filter === "issues"} data-testid="chip-issues" className={`min-h-9 cursor-pointer rounded-full border px-3 text-sm font-medium ${filter === "issues" ? "border-brand bg-brand text-white" : "border-line bg-white"}`}>
+            {t("needsAttention")} ({issueCount})
+          </button>
           <button onClick={() => setFilter("all")} aria-pressed={filter === "all"} className={`min-h-9 cursor-pointer rounded-full border px-3 text-sm font-medium ${filter === "all" ? "border-brand bg-brand text-white" : "border-line bg-white"}`}>
             {t("all")} ({r.rows.length})
           </button>
@@ -129,7 +212,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
             <tbody className="divide-y divide-line" data-testid="invoice-rows">
               {rows.map((x, i) => (
                 <tr key={x.invoice_no + i} title={x.note}>
-                  <td className="px-3 py-2"><StatusBadge s={x.status} /></td>
+                  <td className="px-3 py-2"><div className="flex flex-wrap gap-1"><StatusBadge s={x.status} /><LateClaim x={x} /></div></td>
                   <td className="px-3 py-2"><p className="font-medium">{x.supplier_name}</p><p className="text-xs text-muted">{x.supplier_gstin}</p>{x.gstr2b_gstin && x.gstr2b_gstin !== x.supplier_gstin && <p className="text-xs text-orange-800">In 2B under {x.gstr2b_gstin}</p>}</td>
                   <td className="px-3 py-2">{x.invoice_no}</td>
                   <td className="whitespace-nowrap px-3 py-2">{fmtDate(x.invoice_date, lang)}</td>
@@ -145,7 +228,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
           {rows.map((x, i) => (
             <li key={x.invoice_no + i} className="rounded-xl border border-line bg-white p-3">
               <div className="flex items-start justify-between gap-2">
-                <StatusBadge s={x.status} />
+                <div className="flex flex-wrap gap-1"><StatusBadge s={x.status} /><LateClaim x={x} /></div>
                 <span className={`font-semibold ${x.itc_at_risk ? "text-red-700" : "text-muted"}`}>{inr(x.itc_at_risk)}</span>
               </div>
               <p className="mt-2 font-medium">{x.supplier_name}</p>
@@ -176,7 +259,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
                 <li key={sp.gstin} className="rounded-xl border border-line bg-white p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="font-semibold">{sp.name}</p>
+                      <p className="flex flex-wrap items-center gap-2 font-semibold">{sp.name} <RiskBadge sp={sp} /></p>
                       <p className="text-xs text-muted">{sp.gstin} &middot; {sp.invoices} {sp.invoices > 1 ? t("invoices") : t("invoice")}</p>
                     </div>
                     <p className="font-bold text-red-700">{inr(sp.itc_at_risk)}</p>

@@ -37,6 +37,7 @@ export default function HowItWorks() {
 
   const scored = m ? m.eval.some((r) => r.form_acc || r.field_acc) : false;
   const ft = m?.finetune;
+  const ftRows = ft ? m?.datasets?.find((d) => d.id === ft.dataset_id)?.rows : undefined;
 
   return (
     <div className="space-y-8">
@@ -96,9 +97,8 @@ export default function HowItWorks() {
           <Card className="space-y-5">
             <dl className="grid gap-3 text-sm sm:grid-cols-3">
               <div><dt className="text-muted">{t("hwLive")}</dt><dd className="font-semibold break-words">{m.model}</dd></div>
-              <div><dt className="text-muted">{t("hwBaseModel")}</dt><dd className="font-semibold break-words">{m.base_model}</dd></div>
-              {m.train_rows > 0 && (
-                <div><dt className="text-muted">{t("hwRows")}</dt><dd className="font-semibold">{m.train_rows.toLocaleString("en-IN")}</dd></div>
+              {m.base_model !== m.model && (
+                <div><dt className="text-muted">{t("hwBaseModel")}</dt><dd className="font-semibold break-words">{m.base_model}</dd></div>
               )}
             </dl>
             {m.served && <p className="text-sm">{m.served}</p>}
@@ -121,8 +121,17 @@ export default function HowItWorks() {
                         <td className="px-3 py-2 text-right">{r.latency_ms.toLocaleString("en-IN")} ms</td>
                       </tr>
                     ))}
+                    {m.app_eval && (
+                      <tr data-testid="app-eval">
+                        <td className="px-3 py-2 font-medium">{t("hwAppEval")}</td>
+                        <td className="px-3 py-2 text-right">{pct(m.app_eval.form_acc)}</td>
+                        <td className="px-3 py-2 text-right">{pct(m.app_eval.field_acc)}</td>
+                        <td className="px-3 py-2 text-right">{m.app_eval.latency_ms.toLocaleString("en-IN")} ms</td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
+                {m.app_eval && <p className="mt-2 text-xs text-muted">{t("hwUsedRate").replace("{p}", pct(m.app_eval.model_used_rate).replace("%", ""))}</p>}
               </div>
             )}
           </Card>
@@ -157,11 +166,29 @@ export default function HowItWorks() {
             {ft && (
               <div className="rounded-lg bg-brand-soft p-4 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-semibold text-brand-dark">{ft.tool}: {ft.base} ({ft.method})</p>
+                  <p className="font-semibold text-brand-dark">{ft.tool}: {ft.base} ({ft.method}{ftRows ? `, ${ftRows.toLocaleString("en-IN")} ${t("hwRows").toLowerCase()}` : ""})</p>
                   <Badge className="bg-white text-brand-dark">{ft.served_live ? t("hwServed") : t("hwNotServed")}</Badge>
                 </div>
                 <p className="mt-2">Won <strong>{pct(ft.best_win_rate_vs_base)}</strong> of comparisons against its base model. Run <span className="font-mono text-xs">{short(ft.run_id)}</span>.</p>
                 <p className="mt-1 text-muted">{ft.note}</p>
+                {ft.local_eval && (
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full min-w-[420px] bg-white text-left text-sm" data-testid="ft-eval">
+                      <thead><tr className="text-xs uppercase text-muted"><th className="p-2">Model</th><th className="p-2 text-right">Form</th><th className="p-2 text-right">Fields</th><th className="p-2 text-right">Latency</th></tr></thead>
+                      <tbody>
+                        {ft.local_eval.map((r) => (
+                          <tr key={r.name} className="border-t border-line">
+                            <td className="p-2">{r.name}</td>
+                            <td className="p-2 text-right">{r.form_acc == null ? "n/a" : pct(r.form_acc)}</td>
+                            <td className="p-2 text-right">{pct(r.field_acc)}</td>
+                            <td className="p-2 text-right">{r.latency_ms.toLocaleString("en-IN")} ms</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {ft.local_eval_note && <p className="mt-2 text-xs text-muted">{ft.local_eval_note}</p>}
+                  </div>
+                )}
               </div>
             )}
           </Card>

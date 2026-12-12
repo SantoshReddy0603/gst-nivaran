@@ -1,0 +1,116 @@
+{
+ "ASMT-10|ZD2912260004821": {
+  "when must i reply?": {
+   "en": {
+    "answer": "You must reply within 30 days from the date of service of the notice, or such further period as the officer permits, as per Section 61(3) and Rule 99. Based on the notice, your reply is due by 2027-01-03.",
+    "model": "gemma-4-31b-it"
+   }
+  },
+  "do i have to pay now?": {
+   "en": {
+    "answer": "No, this is not a demand for tax yet; it is a notice to explain discrepancies found during scrutiny. You must provide an explanation or accept the discrepancy using form ASMT-11 within 30 days as per Section 61(3) and Rule 99. If no satisfactory explanation is given, the officer may initiate tax determination proceedings under Section 73 or 74.",
+    "model": "gemma-4-31b-it"
+   }
+  },
+  "what happens if i ignore it?": {
+   "en": {
+    "answer": "If you do not provide a satisfactory explanation within 30 days (or the permitted extension), the officer may initiate an audit, special audit, or inspection under Sections 65, 66, or 67. Additionally, the officer may proceed to determine tax under Section 73, 74, or 74A. This is based on Section 61(3) and Rule 99.",
+    "model": "gemma-4-31b-it"
+   }
+  }
+ },
+ "DRC-01A|ZD2912260007316": {
+  "when must i reply?": {
+   "en": {
+    "answer": "You must reply by the date written in the Part A intimation, which is 2026-12-22. According to Rule 142(1A)/(2A), this date serves as the deadline to pay or respond.",
+    "model": "gemma-4-31b-it"
+   }
+  },
+  "do i have to pay now?": {
+   "en": {
+    "answer": "This is a pre-show-cause notice (DRC-01A) informing you of tax ascertained as payable. You can either pay the amount using form DRC-03 or provide your submissions in Part B of DRC-01A by 2026-12-22. Paying early can help you avoid a formal show cause notice or penalty under Section 74A.",
+    "model": "gemma-4-31b-it"
+   }
+  },
+  "what happens if i ignore it?": {
+   "en": {
+    "answer": "If you ignore this intimation, the officer can issue a formal show cause notice in form DRC-01 under Section 73(1), 74(1), or 74A(1), including interest and penalty. Under Section 74A, paying the tax and interest earlier can help reduce the penalty.",
+    "model": "gemma-4-31b-it"
+   }
+  }
+ },
+ "REG-17|ZA2912260000954": {
+  "when must i reply?": {
+   "en": {
+    "answer": "You must reply within 7 working days from the date of service of the notice, as per Rule 22(1). Based on the notice, your reply is due by 2026-12-17.",
+    "model": "gemma-4-31b-it"
+   }
+  },
+  "do i have to pay now?": {
+   "en": {
+    "answer": "To avoid cancellation for non-filing, you should file all pending returns and pay the dues, interest, and late fees. This is recommended as a way to drop the cancellation proceedings. For specific payment amounts, please consult a CA as they are not stated in this notice.",
+    "model": "gemma-4-31b-it"
+   }
+  },
+  "what happens if i ignore it?": {
+   "en": {
+    "answer": "If you ignore this notice, your GST registration will be cancelled using form REG-19. You can then apply for revocation (REG-21) within 90 days of the cancellation order, which may be extended up to 180 days under Rule 23.",
+    "model": "gemma-4-31b-it"
+   }
+  }
+ },
+ "DRC-01|ZD2912260009152": {
+  "when must i reply?": {
+   "en": {
+    "answer": "You must reply by the date stated in the notice, which is 2027-01-08. You should submit your reply using form DRC-06.",
+    "model": "gemma-4-31b-it"
+   }
+  },
+  "do i have to pay now?": {
+   "en": {
+    "answer": "You are not required to pay immediately, but you must provide a written reply using form DRC-06 by 2027-01-08. If this is a non-fraud case, paying the tax and interest within 60 days of the notice ends the matter with no penalty under Section 74A(8). If you ignore the notice, the officer may issue an order in DRC-07 including tax, interest, and penalties.",
+    "model": "gemma-4-31b-it"
+   }
+  },
+  "what happens if i ignore it?": {
+   "en": {
+    "answer": "If you ignore this notice, the officer will decide the case ex parte and issue a final order in form DRC-07. This order will include the demanded tax, interest, and penalty, which may lead to recovery actions such as bank attachment.",
+    "model": "gemma-4-31b-it"
+   }
+  }
+ },
+ "DRC-01C|ZD2912260010238": {
+  "when must i reply?": {
+   "en": {
+    "answer": "You must reply within 7 days of the intimation as per Rule 88D. According to the notice, your reply is due by 2026-12-17.",
+    "model": "gemma-4-31b-it"
+   }
+  },
+  "do i have to pay now?": {
+   "en": {
+    "answer": "You must respond within 7 days of the intimation as per Rule 88D. You can either pay the excess ITC with interest using form DRC-03 or provide a reason for the difference in Part B of form DRC-01C. If you do not reply or pay, your GSTR-1/IFF for later periods may be blocked under Rule 59(6)(e).",
+    "model": "gemma-4-31b-it"
+   }
+  },
+  "what happens if i ignore it?": {
+   "en": {
+    "answer": "If you ignore this notice, the officer may determine the amount under Section 73, 74, or 74A. Additionally, your GSTR-1/IFF for later periods can be blocked under Rule 59(6)(e) until you pay or reply. Recovery actions may also follow through DRC-01D under Section 79.",
+    "model": "gemma-4-31b-it"
+   }
+  }
+ },
+ "DRC-01B|ZD2912260010491": {
+  "do i have to pay now?": {
+   "en": {
+    "answer": "Yes, you must either pay the difference of ₹36,000 or explain the discrepancy. You can make the payment through form DRC-03 or provide an explanation in Part B of form DRC-01B. This notice is issued under Rule 88C CGST Rules.",
+    "model": "gemma-4-31b-it"
+   }
+  },
+  "what happens if i ignore it?": {
+   "en": {
+    "answer": "If you ignore this notice, your GSTR-1 for later periods can be blocked under Rule 59(6)(d). Additionally, the officer may issue a demand notice or proceed to recover the amount under Section 79.",
+    "model": "gemma-4-31b-it"
+   }
+  }
+ }
+}

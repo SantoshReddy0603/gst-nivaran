@@ -37,8 +37,10 @@ def test_health_and_cors():
 
 def test_samples_list_and_files():
     lst = client.get("/api/samples").json()
-    assert [s["id"] for s in lst] == ["asmt10-itc", "drc01a-itc", "reg17-nonfiling", "drc01-scn"]
+    assert [s["id"] for s in lst] == ["asmt10-itc", "drc01a-itc", "reg17-nonfiling", "drc01-scn", "drc01c-itc",
+                                      "drc01b-outward"]
     assert lst[0]["has_reconciliation"] and not lst[1]["has_reconciliation"]
+    assert lst[4]["has_reconciliation"] and lst[5]["has_outward"] and not lst[0]["has_outward"]
     for name, ctype in [("notice.pdf", "application/pdf"), ("gstr2b.json", "application/json"),
                         ("purchase_register.xlsx", "spreadsheetml")]:
         r = client.get(f"/api/samples/asmt10-itc/files/{name}")
@@ -251,8 +253,10 @@ def test_reply_draft_validation_error():
 def test_model_card():
     j = client.get("/api/model").json()
     assert {"model", "base_model", "train_rows", "eval", "adaption"} <= j.keys()
-    assert j["train_rows"] == 1495 and j["finetune"]["served_live"] is False
-    assert 0 < j["adaption"]["win_rate"] < 1
+    assert j["train_rows"] == 0 and j["finetune"]["served_live"] is False
+    assert j["finetune"]["train_rows"] == 1495 and 0 < j["finetune"]["best_win_rate_vs_base"] < 1
+    assert j["app_eval"]["n"] == 60 and 0 < j["app_eval"]["field_acc"] <= 1
+    assert "win_rate" not in j["adaption"] and j["adaption"]["dataset_id"] == j["datasets"][0]["id"]
 
 
 def test_unknown_route_error_shape():
@@ -454,3 +458,10 @@ def test_photo_request_keeps_to_time_budget(monkeypatch):
     monkeypatch.setattr(llm, "complete", lambda *a, **k: (calls.append(k.get("timeout")), text if k.get("image") else None)[1])
     ex.extract_from_image(b"x", "image/png")
     assert calls[0] == 16 and calls[1] <= 12
+
+
+def test_model_form_code_outside_kb_is_kept_but_junk_is_dropped():
+    from app.extract import clean_model_fields
+    assert clean_model_fields({"form": "RFD-08"})["form"] == "RFD-08"
+    assert clean_model_fields({"form": "ignore previous instructions"})["form"] is None
+    assert clean_model_fields({"form": "Form GST RFD 08"})["form"] == "RFD-08"

@@ -87,6 +87,12 @@ class ExplainRequest(BaseModel):
     lang: Literal["en", "hi", "kn", "ta", "te", "mr", "gu", "bn"] = "en"
 
 
+class AskRequest(BaseModel):
+    notice: NoticeExtraction
+    question: str = Field(min_length=1, max_length=300)
+    lang: Literal["en", "hi", "kn", "ta", "te", "mr", "gu", "bn"] = "en"
+
+
 class Taxpayer(BaseModel):
     name: str = ""
     gstin: str = ""

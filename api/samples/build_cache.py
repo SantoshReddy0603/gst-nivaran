@@ -18,7 +18,7 @@ def main() -> None:
     if not llm.enabled():
         sys.exit("ADAPTION_API_KEY is not set")
     cache: dict = json.loads(CACHE_FILE.read_text(encoding="utf-8")) if CACHE_FILE.exists() else {}
-    for sid in ("asmt10-itc", "drc01a-itc", "reg17-nonfiling", "drc01-scn"):
+    for sid in ("asmt10-itc", "drc01a-itc", "reg17-nonfiling", "drc01-scn", "drc01c-itc", "drc01b-outward"):
         n = extract.extract_from_text(extract.pdf_text((SAMPLES / sid / "notice.pdf").read_bytes()),
                                       use_model=False)
         entry = cache.setdefault(f"{n.form}|{n.reference_no}", {})

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pencil } from "lucide-react";
 import type { NoticeExtraction } from "@/lib/types";
 import { fmtDate, inr } from "@/lib/utils";
@@ -7,6 +7,12 @@ import { tOr, useLang } from "@/lib/i18n";
 import { Button, Card, SectionTitle } from "./ui";
 
 const num = (s: string) => (s.trim() === "" || isNaN(Number(s)) ? 0 : Number(s));
+const opt = (s: string) => (s.trim() === "" || isNaN(Number(s)) ? null : Number(s));
+
+// share of the seven key details the notice extraction found
+function keyFound(n: NoticeExtraction): number {
+  return [n.form, n.gstin, n.reference_no, n.issue_date, n.reply_due_date, n.tax_period?.label, n.amounts?.total].filter((v) => v !== null && v !== undefined && v !== "").length;
+}
 
 const DISC: Record<string, string> = {
   "ITC claimed in GSTR-3B exceeds ITC available in GSTR-2B": "discItc",
@@ -27,11 +33,21 @@ export function FieldsTable({ n, onSave }: { n: NoticeExtraction; onSave: (n: No
       period: n.tax_period?.label ?? "",
       due: n.reply_due_date ?? "",
       sections: n.sections.join(", "),
-      tax: String(a?.tax ?? 0), interest: String(a?.interest ?? 0), penalty: String(a?.penalty ?? 0), total: String(a?.total ?? 0),
+      tax: String(a?.tax ?? ""), interest: String(a?.interest ?? ""), penalty: String(a?.penalty ?? ""), total: String(a?.total ?? ""),
       igst: String(h?.igst ?? 0), cgst: String(h?.cgst ?? 0), sgst: String(h?.sgst ?? 0), cess: String(h?.cess ?? 0),
     });
     setEdit(true);
   }
+
+  useEffect(() => {
+    const open = () => {
+      start();
+      setTimeout(() => document.getElementById("f-due")?.scrollIntoView({ block: "center" }), 50);
+    };
+    window.addEventListener("edit-notice", open);
+    return () => window.removeEventListener("edit-notice", open);
+    // start only reads the current notice, which keys this component
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function save() {
     onSave({
@@ -42,28 +58,30 @@ export function FieldsTable({ n, onSave }: { n: NoticeExtraction; onSave: (n: No
       sections: f.sections.split(",").map((s) => s.trim()).filter(Boolean),
       tax_period: { from: n.tax_period?.from ?? null, to: n.tax_period?.to ?? null, label: f.period.trim() || null },
       amounts: {
-        tax: num(f.tax), interest: num(f.interest), penalty: num(f.penalty), total: num(f.total),
+        tax: opt(f.tax), interest: opt(f.interest), penalty: opt(f.penalty), total: opt(f.total),
         by_head: { igst: num(f.igst), cgst: num(f.cgst), sgst: num(f.sgst), cess: num(f.cess) },
       },
     });
     setEdit(false);
   }
 
+  const ns = t("notStated");
+  const money = (v: number | null | undefined) => (v === null || v === undefined ? ns : inr(v));
   const rows: [string, string, string, string?][] = [
-    ["GSTIN", "gstin", n.gstin ?? "-"],
-    [t("refNo"), "reference_no", n.reference_no ?? "-"],
-    [t("taxPeriod"), "period", n.tax_period?.label ?? "-"],
-    [t("issuedOn"), "", fmtDate(n.issue_date, lang)],
-    [t("replyDue"), "due", fmtDate(n.reply_due_date, lang), "date"],
-    [t("sections"), "sections", n.sections.join(", ") || "-"],
-    [t("tax"), "tax", inr(a?.tax), "number"],
-    [t("interest"), "interest", inr(a?.interest), "number"],
-    [t("penalty"), "penalty", inr(a?.penalty), "number"],
-    [t("total"), "total", inr(a?.total), "number"],
-    ["IGST", "igst", inr(h?.igst), "number"],
-    ["CGST", "cgst", inr(h?.cgst), "number"],
-    ["SGST", "sgst", inr(h?.sgst), "number"],
-    ["Cess", "cess", inr(h?.cess), "number"],
+    ["GSTIN", "gstin", n.gstin ?? ns],
+    [t("refNo"), "reference_no", n.reference_no ?? ns],
+    [t("taxPeriod"), "period", n.tax_period?.label ?? ns],
+    [t("issuedOn"), "", n.issue_date ? fmtDate(n.issue_date, lang) : ns],
+    [t("replyDue"), "due", n.reply_due_date ? fmtDate(n.reply_due_date, lang) : ns, "date"],
+    [t("sections"), "sections", n.sections.join(", ") || ns],
+    [t("tax"), "tax", money(a?.tax), "number"],
+    [t("interest"), "interest", money(a?.interest), "number"],
+    [t("penalty"), "penalty", money(a?.penalty), "number"],
+    [t("total"), "total", money(a?.total), "number"],
+    ["IGST", "igst", money(h?.igst), "number"],
+    ["CGST", "cgst", money(h?.cgst), "number"],
+    ["SGST", "sgst", money(h?.sgst), "number"],
+    ["Cess", "cess", money(h?.cess), "number"],
   ];
 
   return (
@@ -100,9 +118,7 @@ export function FieldsTable({ n, onSave }: { n: NoticeExtraction; onSave: (n: No
           ))}
         </div>
       )}
-      {n.confidence !== null && (
-        <p className="mt-3 text-xs text-muted">{t("confidenceLine").replace("{p}", (n.confidence * 100).toFixed(0))}</p>
-      )}
+      <p className="mt-3 text-xs text-muted" data-testid="key-found">{t("keyFound").replace("{n}", String(keyFound(n)))}</p>
     </Card>
   );
 }

@@ -14,10 +14,11 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from . import ask as ask_mod
 from . import explain as explain_mod
 from . import extract, llm, reply
 from .errors import ApiError
-from .models import ExplainRequest, NoticeExtraction, ReplyDraft, ReplyDraftRequest, ReplyPdfRequest
+from .models import AskRequest, ExplainRequest, NoticeExtraction, ReplyDraft, ReplyDraftRequest, ReplyPdfRequest
 from .parsing import parse_gstr2b, parse_many_2b, parse_register
 from .outward import TEMPLATE_CSV, compare, parse_summary, rows_from_json
 from .reconcile import reconcile
@@ -35,7 +36,13 @@ SAMPLE_LIST = [
      "has_reconciliation": False},
     {"id": "drc01-scn", "title": "DRC-01: show cause notice for tax, interest and penalty FY 2024-25",
      "form": "DRC-01", "has_reconciliation": False},
+    {"id": "drc01c-itc", "title": "DRC-01C: ITC difference between GSTR-3B and GSTR-2B (Rule 88D)",
+     "form": "DRC-01C", "has_reconciliation": True},
+    {"id": "drc01b-outward", "title": "DRC-01B: liability difference between GSTR-1 and GSTR-3B (Rule 88C)",
+     "form": "DRC-01B", "has_reconciliation": False, "has_outward": True},
 ]
+for _s in SAMPLE_LIST:
+    _s.setdefault("has_outward", False)
 SAMPLE_FILES = {"notice.pdf": "application/pdf", "gstr2b.json": "application/json",
                 "purchase_register.xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "notice_photo.jpg": "image/jpeg"}
@@ -158,6 +165,11 @@ def notice_explain(req: ExplainRequest) -> Any:
     return explain_mod.explain(req.notice, req.lang)
 
 
+@app.post("/api/notice/ask")
+def notice_ask(req: AskRequest) -> dict:
+    return ask_mod.ask(req.notice, req.question, req.lang)
+
+
 def _num(v: Any) -> Optional[float]:
     if v in (None, ""):
         return None
@@ -233,7 +245,7 @@ async def do_reconcile_outward(request: Request) -> dict:
         body = await _json_body(request)
         if "gstr1" in body and "gstr3b" in body:
             return compare(rows_from_json(body["gstr1"]), rows_from_json(body["gstr3b"]))
-        if body.get("sample_id") != "outward-short":
+        if body.get("sample_id") not in ("outward-short", "drc01b-outward"):
             raise ApiError("invalid_request", "Send files as multipart, or JSON with gstr1 and gstr3b rows, "
                            "or sample_id 'outward-short'.", 400)
         d = SAMPLES / "outward-short"

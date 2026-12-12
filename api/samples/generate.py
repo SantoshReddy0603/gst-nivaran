@@ -114,18 +114,29 @@ def build_invoices(rng: random.Random):
     return books, b2b
 
 
+# two invoices whose ITC was claimed after the 16(4) cut-off (the November 2025 return)
+LATE_CLAIMS = {"A-0125": "2025-12", "SI-00166": "2026-01"}
+
+
+def claim_month(inv: str, d: date) -> str:
+    """Return period in which the ITC was claimed: the month after the invoice, unless it was late."""
+    if inv in LATE_CLAIMS:
+        return LATE_CLAIMS[inv]
+    return f"{d.year + (d.month == 12)}-{d.month % 12 + 1:02d}"
+
+
 def write_register(path: Path, books: list[dict]) -> None:
     wb = Workbook()
     ws = wb.active
     ws.title = "Purchase Register"
     ws.append(["Supplier GSTIN", "Supplier Name", "Invoice No", "Invoice Date", "Taxable Value",
-               "IGST", "CGST", "SGST", "Cess"])
+               "IGST", "CGST", "SGST", "Cess", "ITC Claimed Period"])
     for b in books:
         ws.append([b["gstin"], b["name"], b["inv"], datetime.combine(b["date"], datetime.min.time()),
-                   b["taxable"], b["igst"], b["cgst"], b["sgst"], b["cess"]])
+                   b["taxable"], b["igst"], b["cgst"], b["sgst"], b["cess"], claim_month(b["inv"], b["date"])])
     for row in ws.iter_rows(min_row=2, min_col=4, max_col=4):
         row[0].number_format = "DD-MM-YYYY"
-    for col, w in zip("ABCDEFGHI", (18, 30, 18, 13, 14, 11, 11, 11, 8)):
+    for col, w in zip("ABCDEFGHIJ", (18, 30, 18, 13, 14, 11, 11, 11, 8, 15)):
         ws.column_dimensions[col].width = w
     wb.save(path)
 
@@ -350,6 +361,61 @@ def make_drc01(path: Path, rec: dict, issued: date, due: date) -> None:
     p.save()
 
 
+def make_drc01c(path: Path, rec: dict, issued: date, due: date) -> None:
+    p = Page(path, "DRC-01C", "[See rule 88D(2)]",
+             "Intimation of difference in input tax credit availed in GSTR-3B and available in GSTR-2B")
+    p.head()
+    addressee(p, rec["ref"], dmy(issued))
+    p.line("Tax period: FY 2024-25 (01-04-2024 to 31-03-2025)", bold=True)
+    p.y -= 4
+    p.para("Part A. Subject: Intimation of difference between the input tax credit availed in FORM GSTR-3B "
+           "and the input tax credit available in FORM GSTR-2B, under rule 88D of the Central Goods and "
+           "Services Tax Rules, 2017.")
+    p.para("The input tax credit availed in FORM GSTR-3B for the above period is more than the credit "
+           "available in FORM GSTR-2B, as shown below.")
+    d = rec["diff"]
+    c3, c2 = rec["itc_3b"], rec["itc_2b"]
+    rows = [["Particulars (Rs)", "IGST", "CGST", "SGST", "Cess", "Total"],
+            ["ITC availed in GSTR-3B"] + [inr(c3[h]) for h in ("igst", "cgst", "sgst", "cess")] + [inr(c3["total"])],
+            ["ITC available in GSTR-2B"] + [inr(c2[h]) for h in ("igst", "cgst", "sgst", "cess")] + [inr(c2["total"])],
+            ["Difference"] + [inr(d[h]) for h in ("igst", "cgst", "sgst", "cess")] + [inr(d["total"])]]
+    p.table(rows, [150, 70, 70, 70, 55, 80], bold_last=True)
+    p.para(f"Total difference in input tax credit: Rs {inr(d['total'])}.")
+    p.para("You are requested to pay the excess input tax credit with interest under section 50 through "
+           "FORM GST DRC-03, or to state your reasons for the difference in Part B of this form, within "
+           "seven days of this intimation. If you do neither, the proper officer may proceed to determine "
+           "the amount under the Act.")
+    p.line(f"Last date to reply in Part B: {dmy(due)}", bold=True)
+    sign(p, "Circle - Sample, State Tax Ward 99")
+    p.save()
+
+
+def make_drc01b(path: Path, rec: dict, issued: date, due: date) -> None:
+    p = Page(path, "DRC-01B", "[See rule 88C(2)]",
+             "Intimation of difference in liability reported in GSTR-1 and GSTR-3B")
+    p.head()
+    addressee(p, rec["ref"], dmy(issued))
+    p.line("Tax period: April 2025 to September 2025", bold=True)
+    p.y -= 4
+    p.para("Part A. Subject: Intimation of difference between the liability reported in FORM GSTR-1 and "
+           "the liability paid in FORM GSTR-3B, under rule 88C of the Central Goods and Services Tax Rules, 2017.")
+    p.para("The tax declared in FORM GSTR-1 is more than the tax paid in FORM GSTR-3B for the months "
+           f"{rec['months']}, as shown below.")
+    o1, o3, d = rec["gstr1"], rec["gstr3b"], rec["diff"]
+    rows = [["Particulars (Rs)", "IGST", "CGST", "SGST", "Cess", "Total"],
+            ["Tax declared in GSTR-1"] + [inr(o1[h]) for h in ("igst", "cgst", "sgst", "cess")] + [inr(o1["total"])],
+            ["Tax paid in GSTR-3B"] + [inr(o3[h]) for h in ("igst", "cgst", "sgst", "cess")] + [inr(o3["total"])],
+            ["Difference"] + [inr(d[h]) for h in ("igst", "cgst", "sgst", "cess")] + [inr(d["total"])]]
+    p.table(rows, [150, 70, 70, 70, 55, 80], bold_last=True)
+    p.para(f"Total difference in tax liability: Rs {inr(d['total'])}.")
+    p.para("You are requested to pay the difference with interest through FORM GST DRC-03, or to state your "
+           "reasons for the difference in Part B of this form, within seven days of this intimation. If you "
+           "do neither, your GSTR-1 for a later period may be blocked and the amount may be recovered.")
+    p.line(f"Last date to reply in Part B: {dmy(due)}", bold=True)
+    sign(p, "Circle - Sample, State Tax Ward 99")
+    p.save()
+
+
 def make_reg17(path: Path, rec: dict, issued: date, due: date, hearing: date) -> None:
     p = Page(path, "REG-17", "[See rule 22(1)]", "Show cause notice for cancellation of registration")
     p.head()
@@ -434,5 +500,41 @@ def main() -> None:
         "asmt10-itc": {"notice_amount": diff["total"], "period": ["2024-04-01", "2025-03-31"]}}, indent=1))
 
 
+def extra() -> None:
+    """Add the DRC-01C and DRC-01B samples without touching the existing sample files."""
+    import shutil
+
+    from app.outward import compare, parse_summary
+    d1, d5, d6, o = HERE / "asmt10-itc", HERE / "drc01c-itc", HERE / "drc01b-outward", HERE / "outward-short"
+    d5.mkdir(exist_ok=True)
+    d6.mkdir(exist_ok=True)
+    for f in ("gstr2b.json", "purchase_register.xlsx"):  # the reconciliation files are the ASMT-10 ones
+        shutil.copyfile(d1 / f, d5 / f)
+    rec = reconcile(parse_register("r.xlsx", (d1 / "purchase_register.xlsx").read_bytes()),
+                    parse_gstr2b_json((d1 / "gstr2b.json").read_bytes()))
+    ex, itc_3b = rec["summary"]["excess_by_head"], rec["summary"]["itc_books"]
+    itc_2b = {h: money(itc_3b[h] - ex[h]) for h in ("igst", "cgst", "sgst", "cess")}
+    itc_2b["total"] = money(sum(itc_2b.values()))
+    make_drc01c(d5 / "notice.pdf", {"ref": "ZD2912260010238", "diff": ex, "itc_3b": itc_3b, "itc_2b": itc_2b},
+                date(2026, 12, 10), date(2026, 12, 17))
+
+    out = compare(parse_summary("gstr1.csv", (o / "gstr1.csv").read_bytes()),
+                  parse_summary("gstr3b.xlsx", (o / "gstr3b.xlsx").read_bytes()))
+    short = [r for r in out["rows"] if r["status"] == "short_paid"]
+
+    def tot(key: str) -> dict:
+        t = {h: money(sum(r[key][h] for r in short)) for h in ("igst", "cgst", "sgst", "cess")}
+        t["total"] = money(sum(t.values()))
+        return t
+
+    months = " and ".join(date.fromisoformat(r["period"] + "-01").strftime("%B %Y") for r in short)
+    make_drc01b(d6 / "notice.pdf", {"ref": "ZD2912260010491", "months": months, "gstr1": tot("gstr1"),
+                                    "gstr3b": tot("gstr3b"), "diff": tot("difference")},
+                date(2026, 12, 10), date(2026, 12, 17))
+    meta = json.loads((HERE / "meta.json").read_text())
+    meta["drc01c-itc"] = meta["asmt10-itc"]
+    (HERE / "meta.json").write_text(json.dumps(meta, indent=1))
+
+
 if __name__ == "__main__":
-    main()
+    extra() if sys.argv[1:] == ["extra"] else main()

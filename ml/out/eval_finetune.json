@@ -1,0 +1,18 @@
+{
+  "test_file": "data/test/test.jsonl",
+  "hardware": "RTX 3050 6GB laptop, bf16, greedy",
+  "results": [
+    {
+      "name": "Qwen3.5-2B + Adaption LoRA",
+      "form_acc": 0.967,
+      "field_acc": 0.833,
+      "latency_ms": 16371
+    },
+    {
+      "name": "Qwen3.5-2B base",
+      "form_acc": null,
+      "field_acc": 0.744,
+      "latency_ms": 17958
+    }
+  ]
+}

@@ -167,3 +167,59 @@ test("Hindi notice page translates title, discrepancy, deadline and month", asyn
   await page.getByRole("link", { name: "Find the mismatch" }).or(page.locator('a[href$="/reconcile"]').first()).first().click();
   await expect(page.getByText("कोई फाइल नहीं चुनी गई").first()).toBeVisible();
 });
+
+test("home privacy line is honest and the stat has no unsourced claim", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Nothing is stored on our servers. Notice text is sent to an AI model only to read and explain it.").first()).toBeVisible();
+  await expect(page.getByTestId("impact")).not.toContainText("most common cause");
+  await expect(page.getByText("never leaves this session")).toHaveCount(0);
+});
+
+test("missing deadline shows an add-it prompt that opens the edit form", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("sample-asmt10-itc").click();
+  await expect(page.getByTestId("key-found")).toContainText("of 7 key details found");
+  await page.getByRole("button", { name: "Looks wrong? Edit" }).click();
+  await page.getByLabel("Reply due").fill("");
+  await page.getByLabel("Interest", { exact: true }).fill("");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByTestId("days-left")).toHaveCount(0);
+  await page.getByRole("button", { name: "Deadline not found. Add it" }).click();
+  await expect(page.getByLabel("Reply due")).toBeVisible();
+  await page.getByLabel("Reply due").fill("2027-01-20");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByTestId("days-left").first()).toContainText(/days? left/);
+  await expect(page.getByText("Not stated").first()).toBeVisible();
+});
+
+test("DRC-01C goes to the mismatch with interest, supplier risk and an issues-first list", async ({ page }) => {
+  const shot = (n: string) => page.screenshot({ path: `${SHOTS}/${page.viewportSize()!.width}-${n}.png`, fullPage: true });
+  await page.goto("/");
+  await page.getByTestId("sample-drc01c-itc").click();
+  await expect(page.getByText("DRC-01C").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What this means" })).toBeVisible();
+  await shot("drc01c-notice");
+  await page.getByRole("link", { name: "Find the mismatch" }).first().click();
+  await page.getByRole("button", { name: "Use sample files" }).click();
+  await expect(page.getByTestId("explains")).toBeVisible();
+  const issues = page.getByTestId("chip-issues");
+  await expect(issues).toHaveAttribute("aria-pressed", "true");
+  await expect(issues).toContainText("(18)");
+  await expect(page.getByTestId("invoice-rows").locator("tr").first()).not.toContainText("Matched");
+  await expect(page.getByTestId("interest")).toContainText("18% (Section 50(1))");
+  await expect(page.getByTestId("interest")).toContainText("24% (Section 50(3))");
+  await expect(page.getByTestId("interest")).toContainText("Pay in 30 days");
+  await expect(page.getByText(/(High|Medium|Low) risk/).first()).toBeVisible();
+  await shot("drc01c-reconcile");
+});
+
+test("DRC-01B goes to the GSTR-1 vs GSTR-3B check", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("sample-drc01b-outward").click();
+  await expect(page.getByText("DRC-01B").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Find the mismatch" })).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/${page.viewportSize()!.width}-drc01b-notice.png`, fullPage: true });
+  await page.getByRole("link", { name: "Check GSTR-1 against GSTR-3B" }).click();
+  await expect(page.getByTestId("short-total")).toHaveText("Rs 36,000");
+  await page.screenshot({ path: `${SHOTS}/${page.viewportSize()!.width}-drc01b-outward.png`, fullPage: true });
+});
