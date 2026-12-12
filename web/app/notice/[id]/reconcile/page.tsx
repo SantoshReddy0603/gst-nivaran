@@ -47,7 +47,7 @@ export default function ReconcilePage() {
         <NoticeNav id={id} current="reconcile" noRecon />
         <h1 className="text-2xl font-bold">{t("findMismatch")}</h1>
         <Card className="space-y-3">
-          <p>This notice type does not need an invoice-wise mismatch check. You can go straight to the reply.</p>
+          <p>{t("noReconNeeded")}</p>
           <LinkButton href={`/notice/${id}/reply`}>{t("draftReply")}</LinkButton>
         </Card>
       </div>
@@ -60,19 +60,19 @@ export default function ReconcilePage() {
       <h1 className="text-2xl font-bold">{t("findMismatch")}</h1>
       {rec.reconciliation ? (
         <>
-          <ReconResult r={rec.reconciliation} onReset={() => updateNotice(id, { reconciliation: undefined })} />
+          <ReconResult r={rec.reconciliation} id={id} followups={rec.followups} onReset={() => updateNotice(id, { reconciliation: undefined })} />
           <LinkButton href={`/notice/${id}/reply`} size="lg">{t("draftReply")}</LinkButton>
         </>
       ) : (
         <div className="space-y-4">
           <p className="max-w-2xl text-muted">
-            Upload the GSTR-2B you downloaded from the GST portal and your purchase register. We match them invoice by invoice on your phone or laptop and show what explains the notice.
+            {t("reconIntro")}
           </p>
           {rec.sampleId && (
             <Card className="flex flex-col gap-3 bg-brand-soft sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm font-medium text-brand-dark">Trying a sample? Use the ready-made GSTR-2B and purchase register.</p>
+              <p className="text-sm font-medium text-brand-dark">{t("sampleHint")}</p>
               <Button variant="accent" disabled={busy} onClick={() => run(() => sampleReconcile(rec.sampleId!))}>
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null} Use sample files
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null} {t("useSample")}
               </Button>
             </Card>
           )}
@@ -84,21 +84,21 @@ export default function ReconcilePage() {
             }}
           >
             <Card className="space-y-4">
-              <SectionTitle>Your files</SectionTitle>
+              <SectionTitle>{t("yourFiles")}</SectionTitle>
               <div>
-                <label htmlFor="b2" className="mb-1 block text-sm font-semibold">GSTR-2B (.json or .xlsx, one or more months)</label>
+                <label htmlFor="b2" className="mb-1 block text-sm font-semibold">{t("gstr2bLabel")}</label>
                 <input id="b2" data-testid="gstr2b-input" type="file" multiple accept=".json,.xlsx,application/json" onChange={(e) => setB2(Array.from(e.target.files ?? []))} className="block w-full rounded-lg border border-line p-2 text-sm" />
               </div>
               <div>
-                <label htmlFor="reg" className="mb-1 block text-sm font-semibold">Purchase register (.xlsx or .csv)</label>
+                <label htmlFor="reg" className="mb-1 block text-sm font-semibold">{t("registerLabel")}</label>
                 <input id="reg" data-testid="register-input" type="file" accept=".xlsx,.csv" onChange={(e) => setReg(e.target.files?.[0] ?? null)} className="block w-full rounded-lg border border-line p-2 text-sm" />
               </div>
               <Button type="submit" disabled={busy || !reg || !b2.length}>
-                {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Find the mismatch
+                {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("findMismatch")}
               </Button>
             </Card>
           </form>
-          {busy && <p role="status" className="text-sm text-muted">Matching invoices...</p>}
+          {busy && <p role="status" className="text-sm text-muted">{t("matching")}</p>}
           {err && <ErrorState message={err} onRetry={() => setErr("")} title={t("errorTitle")} retryLabel={t("retry")} />}
         </div>
       )}

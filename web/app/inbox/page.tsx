@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import { deleteNotice, statusOf, updateNotice, useNotices } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
 import { fmtDate } from "@/lib/utils";
-import type { NoticeStatus } from "@/lib/types";
+import type { NoticeStatus, StoredNotice } from "@/lib/types";
 import { Badge, Button, Card, EmptyState, LinkButton, PageSkeleton } from "@/components/ui";
 import { DaysLeft } from "@/components/NoticeHeader";
 import { SeverityBadge } from "@/components/SeverityBadge";
@@ -15,6 +15,20 @@ const CLS: Record<NoticeStatus, string> = {
   drafted: "bg-amber-100 text-amber-900",
   filed: "bg-emerald-100 text-emerald-900",
 };
+
+function Followups({ n }: { n: StoredNotice }) {
+  const { t } = useLang();
+  const total = n.reconciliation?.suppliers.length ?? 0;
+  if (!total) return null;
+  const f = Object.values(n.followups ?? {});
+  const next = f.map((x) => x.followUp).sort()[0];
+  return (
+    <p className="mt-1 text-sm text-muted" data-testid="followups">
+      {t("suppliersMessaged").replace("{n}", String(f.length)).replace("{m}", String(total))}
+      {next && <> &middot; {t("nextFollowUp")} {fmtDate(next)}</>}
+    </p>
+  );
+}
 
 export default function Inbox() {
   const { t } = useLang();
@@ -47,6 +61,7 @@ export default function Inbox() {
                     <p className="mt-1 text-sm text-muted">
                       {n.notice.tax_period?.label ?? ""} &middot; {t("replyBy")} {fmtDate(n.notice.reply_due_date)}
                     </p>
+                    <Followups n={n} />
                     <p className="mt-1">{n.filed ? <span className="text-sm text-muted">{t("filed")}</span> : <DaysLeft due={n.notice.reply_due_date} />}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">

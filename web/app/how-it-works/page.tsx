@@ -4,15 +4,18 @@ import { ArrowRight } from "lucide-react";
 import { getModel } from "@/lib/api";
 import type { ModelInfo } from "@/lib/types";
 import { useLang } from "@/lib/i18n";
-import { Card, ErrorState, SectionTitle, Skeleton } from "@/components/ui";
+import { Badge, Card, ErrorState, SectionTitle, Skeleton } from "@/components/ui";
 
 const STEPS = [
-  ["Upload", "PDF or photo, read in your browser session"],
-  ["Extract", "Fine-tuned model reads form, dates, amounts"],
+  ["Upload", "PDF or photo of the notice"],
+  ["Extract", "Rules read text PDFs; gemma-4-31b-it reads photos and the rest"],
   ["Explain", "Plain language in 8 Indian languages"],
-  ["Reconcile", "Deterministic engine, invoice by invoice"],
+  ["Reconcile", "Fixed matching engine, invoice by invoice"],
   ["Reply", "Cited draft for your CA to review"],
 ];
+
+const pct = (v: number) => (v <= 1 ? (v * 100).toFixed(1) : v.toFixed(1)) + "%";
+const short = (id: string) => id.slice(0, 8);
 
 export default function HowItWorks() {
   const { t } = useLang();
@@ -27,8 +30,8 @@ export default function HowItWorks() {
     setTick((x) => x + 1);
   };
 
-  const pending = m ? m.eval.every((r) => !r.form_acc && !r.field_acc) : false;
-  const pct = (v: number) => (v <= 1 ? (v * 100).toFixed(1) : v.toFixed(1)) + "%";
+  const scored = m ? m.eval.some((r) => r.form_acc || r.field_acc) : false;
+  const ft = m?.finetune;
 
   return (
     <div className="space-y-8">
@@ -61,18 +64,22 @@ export default function HowItWorks() {
         ) : !m ? (
           <Skeleton className="h-40" />
         ) : (
-          <Card className="space-y-4">
+          <Card className="space-y-5">
             <dl className="grid gap-3 text-sm sm:grid-cols-3">
-              <div><dt className="text-muted">Model</dt><dd className="font-semibold break-words">{m.model}</dd></div>
+              <div><dt className="text-muted">Live extractor</dt><dd className="font-semibold break-words">{m.model}</dd></div>
               <div><dt className="text-muted">Base model</dt><dd className="font-semibold break-words">{m.base_model}</dd></div>
-              <div><dt className="text-muted">Training rows</dt><dd className="font-semibold">{m.train_rows ? m.train_rows.toLocaleString("en-IN") : "In progress"}</dd></div>
+              {m.train_rows > 0 && (
+                <div><dt className="text-muted">Training rows</dt><dd className="font-semibold">{m.train_rows.toLocaleString("en-IN")}</dd></div>
+              )}
             </dl>
-            {pending ? (
-              <p role="status" className="rounded-lg bg-accent-soft p-3 text-sm font-medium text-accent">Evaluation in progress</p>
-            ) : (
+            {m.served && <p className="text-sm">{m.served}</p>}
+
+            {scored && (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <caption className="mb-2 text-left text-sm text-muted">Held-out hand-made notices</caption>
+                  <caption className="mb-2 text-left text-sm text-muted">
+                    {m.eval_set ? `Held-out set of ${m.eval_set.n} notices. ${m.eval_set.field_acc_note.charAt(0).toUpperCase()}${m.eval_set.field_acc_note.slice(1)}. Latency is ${m.eval_set.latency}.` : "Held-out notices"}
+                  </caption>
                   <thead className="bg-paper text-xs uppercase text-muted">
                     <tr><th className="px-3 py-2 text-left">Model</th><th className="px-3 py-2 text-right">Form accuracy</th><th className="px-3 py-2 text-right">Field accuracy</th><th className="px-3 py-2 text-right">Latency</th></tr>
                   </thead>
@@ -82,17 +89,55 @@ export default function HowItWorks() {
                         <td className="px-3 py-2 font-medium">{r.name}</td>
                         <td className="px-3 py-2 text-right">{pct(r.form_acc)}</td>
                         <td className="px-3 py-2 text-right">{pct(r.field_acc)}</td>
-                        <td className="px-3 py-2 text-right">{r.latency_ms} ms</td>
+                        <td className="px-3 py-2 text-right">{r.latency_ms.toLocaleString("en-IN")} ms</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-            {m.adaption.win_rate > 0 && <p className="text-sm">Adaption win rate: <strong>{pct(m.adaption.win_rate)}</strong> (dataset {m.adaption.dataset_id})</p>}
           </Card>
         )}
       </section>
+
+      {m && (m.pipeline || m.datasets || ft) && (
+        <section aria-labelledby="adapt">
+          <SectionTitle id="adapt">Built with Adaption</SectionTitle>
+          <Card className="space-y-5">
+            {m.pipeline && (
+              <ol className="space-y-2">
+                {m.pipeline.map((s, i) => (
+                  <li key={i} className="flex gap-3 text-sm">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold text-white">{i + 1}</span>
+                    <span className="pt-0.5">{s}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {m.datasets && (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {m.datasets.map((d) => (
+                  <li key={d.id} className="rounded-lg border border-line p-3 text-sm">
+                    <p className="font-semibold">{d.rows.toLocaleString("en-IN")} rows</p>
+                    <p className="text-muted">{d.role}</p>
+                    <p className="mt-1 break-all font-mono text-xs text-muted">dataset {short(d.id)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {ft && (
+              <div className="rounded-lg bg-brand-soft p-4 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-semibold text-brand-dark">{ft.tool}: {ft.base} ({ft.method})</p>
+                  <Badge className="bg-white text-brand-dark">{ft.served_live ? "Served live" : "Not served live"}</Badge>
+                </div>
+                <p className="mt-2">Won <strong>{pct(ft.best_win_rate_vs_base)}</strong> of comparisons against its base model. Run <span className="font-mono text-xs">{short(ft.run_id)}</span>.</p>
+                <p className="mt-1 text-muted">{ft.note}</p>
+              </div>
+            )}
+          </Card>
+        </section>
+      )}
 
       <section aria-labelledby="priv">
         <SectionTitle id="priv">Privacy and limits</SectionTitle>

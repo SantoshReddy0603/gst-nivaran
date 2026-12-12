@@ -2,7 +2,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ExternalLink, Square, Volume2 } from "lucide-react";
 import type { Explanation as Ex } from "@/lib/types";
-import { speak, speechSupported, stopSpeech } from "@/lib/speech";
+import { hasVoice, speak, speechSupported, stopSpeech } from "@/lib/speech";
 import { useLang } from "@/lib/i18n";
 import { Button, Card, SectionTitle } from "./ui";
 
@@ -10,6 +10,7 @@ export function ExplanationPanel({ e }: { e: Ex }) {
   const { t } = useLang();
   const supported = useSyncExternalStore(() => () => {}, speechSupported, () => false);
   const [playing, setPlaying] = useState(false);
+  const [noVoice, setNoVoice] = useState(false);
 
   useEffect(() => {
     // voices load lazily in some browsers
@@ -24,6 +25,7 @@ export function ExplanationPanel({ e }: { e: Ex }) {
       return;
     }
     const text = [e.headline, e.what_it_means, e.if_ignored, ...e.steps].join(". ");
+    setNoVoice(!hasVoice(e.speech_lang));
     setPlaying(true);
     speak(text, e.speech_lang, () => setPlaying(false));
   }
@@ -40,6 +42,7 @@ export function ExplanationPanel({ e }: { e: Ex }) {
             </Button>
           )}
         </div>
+        {noVoice && <p role="note" className="mb-2 rounded-lg bg-accent-soft p-2 text-xs text-accent">{t("noVoice")}</p>}
         <p className="text-lg font-semibold leading-snug">{e.headline}</p>
         <p className="mt-3 text-sm leading-relaxed text-ink/90">{e.what_it_means}</p>
         <div className="mt-4 rounded-lg border-l-4 border-accent bg-accent-soft p-3 text-sm">
