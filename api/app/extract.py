@@ -293,12 +293,12 @@ def merge(rules: NoticeExtraction, model: NoticeExtraction, model_id: str) -> No
     return note
 
 
-def _llm_extract(text: str) -> Optional[tuple[NoticeExtraction, str]]:
+def _llm_extract(text: str, timeout: float = 12) -> Optional[tuple[NoticeExtraction, str]]:
     import json
 
     from . import llm
     model_id = llm.extract_model()
-    out = llm.complete(LLM_INSTRUCTIONS, text[:6000], model=model_id, timeout=12)
+    out = llm.complete(LLM_INSTRUCTIONS, text[:6000], model=model_id, timeout=timeout)
     m = re.search(r"\{.*\}", out or "", re.S)
     if not m:
         return None
@@ -311,26 +311,35 @@ def _llm_extract(text: str) -> Optional[tuple[NoticeExtraction, str]]:
         return None
 
 
-def extract_from_text(text: str, use_model: bool = True) -> NoticeExtraction:
+def extract_from_text(text: str, use_model: bool = True, timeout: float = 12) -> NoticeExtraction:
     from . import llm
     base = extract_rules(text)
-    if not (use_model and llm.enabled()):
+    if not (use_model and llm.enabled() and timeout >= MIN_MODEL_SECONDS):
         return base
-    got = _llm_extract(text)
+    got = _llm_extract(text, timeout)
     return merge(base, got[0], got[1]) if got else base
 
 
+BUDGET_SECONDS = 22  # a photo request must finish well inside the 30 s function limit
+MIN_MODEL_SECONDS = 4
+
+
 def extract_from_image(data: bytes, mime: str) -> NoticeExtraction:
+    import time
+
     from . import llm
+    start = time.monotonic()
     if not llm.enabled():
         raise ApiError("ocr_unavailable",
                        "Reading photos needs the OCR model, which is not configured on this server. "
                        "Upload the PDF or paste the notice text instead.", 503)
     text = llm.complete("Transcribe all text in this image exactly, line by line. Output only the text.",
-                        "Transcribe this GST notice.", image=(data, mime), max_tokens=3000, timeout=15)
+                        "Transcribe this GST notice.", image=(data, mime), max_tokens=3000, timeout=16)
     if not text:
         raise ApiError("ocr_unavailable", "The OCR model could not read this image.", 503)
-    return extract_from_text(text)
+    # the second model call gets what is left of the budget; with too little left, rules on the OCR text answer
+    left = BUDGET_SECONDS - (time.monotonic() - start)
+    return extract_from_text(text, timeout=min(12, left))
 
 
 MAX_BYTES = 4 * 1024 * 1024

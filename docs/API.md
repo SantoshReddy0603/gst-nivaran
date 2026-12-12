@@ -93,6 +93,31 @@ Returns `Reconciliation`:
 ```
 `gstr2b_gstin` is set for `gstin_mismatch` rows (the GSTIN the supplier reported). `status` is one of `matched`, `missing_in_2b`, `missing_in_books`, `amount_mismatch`, `gstin_mismatch`, `period_mismatch`.
 
+## POST /api/reconcile/outward
+Optional. Compares the tax declared in GSTR-1 with the tax paid in GSTR-3B, month by month and head by head (a common cause of ASMT-10, DRC-01B and DRC-01 notices for short payment of output tax).
+Input, one of:
+- `multipart/form-data` with `gstr1` and `gstr3b`, each a `.csv`, `.xlsx` or `.json` monthly summary.
+- JSON `{"gstr1": [row, ...], "gstr3b": [row, ...]}` where a row is `{"period": "2025-04", "taxable": 0, "igst": 0, "cgst": 0, "sgst": 0, "cess": 0}`.
+- JSON `{"sample_id": "outward-short"}` (SAMPLE data: GSTR-1 CSV and GSTR-3B Excel, Apr to Sep 2025).
+
+Tables need a title-tolerant header row with `Period` (or Month) and any of Taxable value, IGST, CGST, SGST, Cess. Period can be `2025-04`, `042025` or `Apr-2025`; repeated months are added up. `GET /api/reconcile/outward/template` returns a CSV template. Official GSTR-1 and GSTR-3B downloads are not read; copy the monthly totals into the template.
+Returns:
+```json
+{
+  "summary": {"months": 6, "short_paid_months": 2, "short_paid_total": 36000.0,
+              "short_paid_by_head": {"igst": 18000.0, "cgst": 9000.0, "sgst": 9000.0, "cess": 0.0},
+              "excess_paid_total": 1000.0, "gstr1_total": 0.0, "gstr3b_total": 0.0},
+  "rows": [{"period": "2025-07",
+            "gstr1": {"taxable": 910000.0, "igst": 90000.0, "cgst": 36900.0, "sgst": 36900.0, "cess": 0.0, "total": 163800.0},
+            "gstr3b": {"taxable": 910000.0, "igst": 72000.0, "cgst": 36900.0, "sgst": 36900.0, "cess": 0.0, "total": 145800.0},
+            "difference": {"igst": 18000.0, "cgst": 0.0, "sgst": 0.0, "cess": 0.0, "total": 18000.0},
+            "status": "short_paid", "note": "Tax declared in GSTR-1 is more than tax paid in GSTR-3B."}],
+  "next_steps": ["plain-language steps from the knowledge base"],
+  "citations": [{"label": "Section 50 interest", "url": "https://..."}]
+}
+```
+`difference` is GSTR-1 minus GSTR-3B. `status` is `short_paid`, `excess_paid` or `matched` (within Rs 1). `short_paid_total` adds only the short-paid months; an excess in another month is not netted off. Errors: `missing_file` (400), `bad_columns` (422), `bad_outward` (422), `empty_file` (422).
+
 ## POST /api/reply/draft
 Body: `{"notice": NoticeExtraction, "reconciliation": Reconciliation | null, "taxpayer": {"name": "", "gstin": "", "address": "", "signatory": ""}, "lang": "en"}`.
 Returns `{"form": "ASMT-11", "subject": "...", "body": "plain text with paragraphs", "annexures": ["Annexure A: invoice-wise reconciliation"], "citations": [...], "disclaimer": "Draft for review with your CA before filing."}`

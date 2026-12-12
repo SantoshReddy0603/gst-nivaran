@@ -1,0 +1,97 @@
+{
+ "data": {
+  "gstin": "27ABCPM9012H1ZR",
+  "rtnprd": "082026",
+  "version": "1.0",
+  "gendt": "14-09-2026",
+  "itcsumm": {
+   "itcavl": {
+    "nonrevsup": {
+     "igst": 1800,
+     "cgst": 2250,
+     "sgst": 2250,
+     "cess": 0,
+     "b2b": {
+      "igst": 1800,
+      "cgst": 2250,
+      "sgst": 2250,
+      "cess": 0
+     }
+    }
+   }
+  },
+  "docdata": {
+   "b2b": [
+    {
+     "ctin": "27ABCPK1234F1Z5",
+     "trdnm": "SAMPLE TRADERS",
+     "supfildt": "09-09-2026",
+     "supprd": "082026",
+     "inv": [
+      {
+       "inum": "SMP/001",
+       "typ": "R",
+       "dt": "07-08-2026",
+       "val": 50000,
+       "pos": "27",
+       "rev": "N",
+       "itcavl": "Y",
+       "diffprcnt": 1,
+       "rsn": "",
+       "srctyp": "e-Invoice",
+       "irn": "0000000000000000000000000000000000000000000000000000000000000000",
+       "irngendate": "08-08-2026",
+       "items": [
+        {
+         "num": 501,
+         "rt": 18,
+         "txval": 25000,
+         "cgst": 2250,
+         "sgst": 2250,
+         "cess": 0
+        },
+        {
+         "num": 502,
+         "rt": 5,
+         "txval": 0,
+         "cgst": 0,
+         "sgst": 0,
+         "cess": 0
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "ctin": "29ABCPL5678G1ZA",
+     "trdnm": "SAMPLE SUPPLIES",
+     "supfildt": "10-09-2026",
+     "supprd": "082026",
+     "inv": [
+      {
+       "inum": "SMP/INTER/7",
+       "typ": "R",
+       "dt": "12-08-2026",
+       "val": 11800,
+       "pos": "27",
+       "rev": "N",
+       "itcavl": "N",
+       "rsn": "C",
+       "diffprcnt": 1,
+       "items": [
+        {
+         "num": 1,
+         "rt": 18,
+         "txval": 10000,
+         "igst": 1800,
+         "cess": 0
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "chksum": "0000000000000000000000000000000000000000000000000000000000000000"
+}

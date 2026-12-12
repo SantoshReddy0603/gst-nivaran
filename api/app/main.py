@@ -18,6 +18,7 @@ from . import extract, llm, reply
 from .errors import ApiError
 from .models import ExplainRequest, NoticeExtraction, ReplyDraft, ReplyDraftRequest, ReplyPdfRequest
 from .parsing import parse_gstr2b, parse_many_2b, parse_register
+from .outward import TEMPLATE_CSV, compare, parse_summary, rows_from_json
 from .reconcile import reconcile
 
 VERSION = "0.1.0"
@@ -186,6 +187,37 @@ async def do_reconcile(request: Request) -> dict:
         gstr2b = parse_gstr2b("gstr2b.json", (d / "gstr2b.json").read_bytes())
         books = parse_register("purchase_register.xlsx", (d / "purchase_register.xlsx").read_bytes())
     return reconcile(books, gstr2b, notice_amount, period)
+
+
+@app.get("/api/reconcile/outward/template")
+def outward_template() -> Response:
+    return Response(TEMPLATE_CSV, media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="outward-template.csv"'})
+
+
+@app.post("/api/reconcile/outward")
+async def do_reconcile_outward(request: Request) -> dict:
+    if request.headers.get("content-type", "").startswith("multipart/"):
+        form = await request.form()
+        files = []
+        for key in ("gstr1", "gstr3b"):
+            f = form.get(key)
+            if f is None or isinstance(f, str):
+                raise ApiError("missing_file", "Send both a 'gstr1' file and a 'gstr3b' file.", 400)
+            data = await f.read()
+            if len(data) > MAX_UPLOAD:
+                raise ApiError("file_too_large", "Each file must be under 10 MB.", 413)
+            files.append((f.filename or "", data))
+    else:
+        body = await _json_body(request)
+        if "gstr1" in body and "gstr3b" in body:
+            return compare(rows_from_json(body["gstr1"]), rows_from_json(body["gstr3b"]))
+        if body.get("sample_id") != "outward-short":
+            raise ApiError("invalid_request", "Send files as multipart, or JSON with gstr1 and gstr3b rows, "
+                           "or sample_id 'outward-short'.", 400)
+        d = SAMPLES / "outward-short"
+        files = [("gstr1.csv", (d / "gstr1.csv").read_bytes()), ("gstr3b.xlsx", (d / "gstr3b.xlsx").read_bytes())]
+    return compare(parse_summary(*files[0]), parse_summary(*files[1]))
 
 
 @app.post("/api/reply/draft")
