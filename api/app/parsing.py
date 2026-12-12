@@ -185,11 +185,15 @@ def _decode(data: bytes) -> str:
 
 def read_csv(data: bytes) -> list[list[Any]]:
     text = _decode(data)
-    try:
-        dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t|")
-    except csv.Error:
-        dialect = csv.excel
-    return [row for row in csv.reader(io.StringIO(text), dialect)]
+    # title lines above the header confuse csv.Sniffer; pick the delimiter that gives the widest rows
+    best: list[list[Any]] = []
+    width = 0
+    for delim in (",", ";", "\t", "|"):
+        rows = list(csv.reader(io.StringIO(text), delimiter=delim))
+        w = max((len(r) for r in rows[:40]), default=0)
+        if w > width:
+            best, width = rows, w
+    return best
 
 
 def _sheet_rows(ws) -> list[list[Any]]:
@@ -197,7 +201,16 @@ def _sheet_rows(ws) -> list[list[Any]]:
 
 
 def parse_register(filename: str, data: bytes) -> list[Invoice]:
+    out = _parse_register(filename, data)
+    if not out:
+        raise ApiError("empty_register", "The purchase register has a header but no invoice rows.", 422)
+    return out
+
+
+def _parse_register(filename: str, data: bytes) -> list[Invoice]:
     name = (filename or "").lower()
+    if not data.strip():
+        raise ApiError("empty_file", "The purchase register file is empty.", 422)
     try:
         if name.endswith((".csv", ".txt", ".tsv")):
             rows = read_csv(data)
@@ -213,8 +226,9 @@ def parse_register(filename: str, data: bytes) -> list[Invoice]:
         return rows_to_invoices(rows)
     except ApiError:
         raise
-    except Exception as exc:  # unreadable file
-        raise ApiError("bad_register", f"Could not read purchase register: {exc}", 422)
+    except Exception:  # unreadable file
+        raise ApiError("bad_register", "Could not read the purchase register. Upload an .xlsx or .csv file "
+                       "(save an old .xls file as .xlsx first).", 422)
 
 
 def _inv_from_json(ctin: str, trdnm: str, inv: dict, rtnprd: Optional[date]) -> Invoice:

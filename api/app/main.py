@@ -1,6 +1,7 @@
 """GST Nivaran API (stateless, nothing uploaded is stored)."""
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Optional
@@ -30,10 +31,17 @@ SAMPLE_LIST = [
      "has_reconciliation": False},
     {"id": "reg17-nonfiling", "title": "REG-17: show cause for non-filing of returns", "form": "REG-17",
      "has_reconciliation": False},
+    {"id": "drc01-scn", "title": "DRC-01: show cause notice for tax, interest and penalty FY 2024-25",
+     "form": "DRC-01", "has_reconciliation": False},
 ]
 SAMPLE_FILES = {"notice.pdf": "application/pdf", "gstr2b.json": "application/json",
                 "purchase_register.xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "notice_photo.jpg": "image/jpeg"}
+
+_SAMPLE_BY_HASH = {
+    hashlib.sha256(p.read_bytes()).hexdigest(): s["id"]
+    for s in SAMPLE_LIST for p in (SAMPLES / s["id"]).glob("notice*") if p.suffix in (".pdf", ".jpg")
+}
 
 app = FastAPI(title="GST Nivaran API", version=VERSION)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -109,6 +117,10 @@ async def notice_extract(request: Request) -> NoticeExtraction:
         if up is None or isinstance(up, str):
             raise ApiError("missing_file", "Send the notice as a multipart field named 'file'.", 400)
         data = await up.read()
+        sid = _SAMPLE_BY_HASH.get(hashlib.sha256(data).hexdigest())
+        if sid:  # one of our own sample files: answer from its PDF text, no model round trip
+            path = SAMPLES / sid / "notice.pdf"
+            return extract.extract_from_text(extract.pdf_text(path.read_bytes()), use_model=False)
         return extract.extract_from_file(up.filename or "", up.content_type or "", data)
     body = await _json_body(request)
     if body.get("sample_id"):

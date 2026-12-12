@@ -1,10 +1,34 @@
 {
-  "model": "gst-nivaran-extractor (placeholder)",
+  "model": "gemma-4-31b-it",
   "base_model": "gemma-4-31b-it",
-  "train_rows": 0,
+  "train_rows": 1495,
   "eval": [
-    {"name": "base", "form_acc": 0, "field_acc": 0, "latency_ms": 0},
-    {"name": "fine-tuned", "form_acc": 0, "field_acc": 0, "latency_ms": 0}
+    {"name": "gemma-4-31b-it (live, few-shot)", "form_acc": 1.0, "field_acc": 0.763, "latency_ms": 3770}
   ],
-  "adaption": {"dataset_id": "pending", "win_rate": 0}
+  "adaption": {
+    "dataset_id": "cc4d36db-4f0d-416e-9a41-1f87ead27169",
+    "win_rate": 0.683
+  },
+  "served": "gemma-4-31b-it via Adaption hosted inference, with few-shot examples drawn from our Adaption dataset. Rules extraction is the fallback and runs first for text PDFs.",
+  "eval_set": {"n": 60, "file": "ml/data/test/test.jsonl", "latency": "p50 per call, ms", "field_acc_note": "share of fields matching the reference across the 60 synthetic notices"},
+  "datasets": [
+    {"id": "dc97c70d-0db6-4ba4-8aaa-304b743c132f", "role": "seed", "rows": 120},
+    {"id": "cc4d36db-4f0d-416e-9a41-1f87ead27169", "role": "generated and validated, used for fine-tuning", "rows": 1495}
+  ],
+  "finetune": {
+    "tool": "Adaption AutoScientist",
+    "run_id": "831cdd8b-2860-499a-a3ed-4de195bfdcf9",
+    "base": "Qwen/Qwen3.5-2B",
+    "method": "LoRA, supervised (instruction)",
+    "dataset_id": "cc4d36db-4f0d-416e-9a41-1f87ead27169",
+    "best_win_rate_vs_base": 0.683,
+    "served_live": false,
+    "note": "Checkpoint is downloadable as LoRA weights; the hosted API serves only its catalogue models, so the live extractor stays gemma-4-31b-it."
+  },
+  "pipeline": [
+    "Seed dataset (120 rows) uploaded to Adaption",
+    "Validated synthetic notices grown to 1,495 rows",
+    "AutoScientist fine-tune of Qwen3.5-2B (LoRA) scored against its base",
+    "Live extraction: gemma-4-31b-it on Adaption with few-shot examples"
+  ]
 }

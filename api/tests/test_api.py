@@ -36,7 +36,7 @@ def test_health_and_cors():
 
 def test_samples_list_and_files():
     lst = client.get("/api/samples").json()
-    assert [s["id"] for s in lst] == ["asmt10-itc", "drc01a-itc", "reg17-nonfiling"]
+    assert [s["id"] for s in lst] == ["asmt10-itc", "drc01a-itc", "reg17-nonfiling", "drc01-scn"]
     assert lst[0]["has_reconciliation"] and not lst[1]["has_reconciliation"]
     for name, ctype in [("notice.pdf", "application/pdf"), ("gstr2b.json", "application/json"),
                         ("purchase_register.xlsx", "spreadsheetml")]:
@@ -98,16 +98,24 @@ def test_extract_errors():
 
 
 def test_image_without_key_is_ocr_unavailable():
-    r = client.post("/api/notice/extract", files={"file": ("p.jpg", (S / "asmt10-itc/notice_photo.jpg").read_bytes(),
+    r = client.post("/api/notice/extract", files={"file": ("p.jpg", (S / "asmt10-itc/notice_photo.jpg").read_bytes() + b"\0",
                                                            "image/jpeg")})
     assert r.status_code == 503 and r.json()["error"]["code"] == "ocr_unavailable"
+
+
+def test_uploaded_sample_file_skips_the_model(monkeypatch):
+    monkeypatch.setenv("ADAPTION_API_KEY", "x")
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: (_ for _ in ()).throw(AssertionError("model called")))
+    r = client.post("/api/notice/extract", files={"file": ("p.jpg", (S / "asmt10-itc/notice_photo.jpg").read_bytes(),
+                                                           "image/jpeg")})
+    assert r.status_code == 200 and r.json()["reference_no"] == "ZD2912260004821"
 
 
 def test_image_with_ocr_stub(monkeypatch):
     text = pdf_text((S / "asmt10-itc/notice.pdf").read_bytes())
     monkeypatch.setenv("ADAPTION_API_KEY", "x")
     monkeypatch.setattr(llm, "complete", lambda *a, **k: text if k.get("image") else None)
-    r = client.post("/api/notice/extract", files={"file": ("p.jpg", (S / "asmt10-itc/notice_photo.jpg").read_bytes(),
+    r = client.post("/api/notice/extract", files={"file": ("p.jpg", (S / "asmt10-itc/notice_photo.jpg").read_bytes() + b"\0",
                                                            "image/jpeg")})
     assert r.status_code == 200 and r.json()["form"] == "ASMT-10"
 
@@ -137,6 +145,7 @@ def test_rules_on_unknown_text():
 def test_explain_en_hi_and_fallback():
     n = extract("asmt10-itc")
     n["reference_no"] = "ZZ0000000000000"  # not a cached sample
+    n["issue_date"] = "2020-01-01"
     en = client.post("/api/notice/explain", json={"notice": n, "lang": "en"}).json()
     assert en["lang"] == "en" and en["speech_lang"] == "en-IN" and len(en["steps"]) >= 4
     assert en["deadline"]["date"] == "2027-01-03" and isinstance(en["deadline"]["days_left"], int)
@@ -241,6 +250,8 @@ def test_reply_draft_validation_error():
 def test_model_card():
     j = client.get("/api/model").json()
     assert {"model", "base_model", "train_rows", "eval", "adaption"} <= j.keys()
+    assert j["train_rows"] == 1495 and j["finetune"]["served_live"] is False
+    assert 0 < j["adaption"]["win_rate"] < 1
 
 
 def test_unknown_route_error_shape():
@@ -351,6 +362,7 @@ def test_upload_not_cached_and_model_failure_falls_back(monkeypatch):
     monkeypatch.setattr(llm, "complete", lambda *a, **k: None)
     n = NoticeExtraction.model_validate(extract("asmt10-itc"))
     n.reference_no = "ZZ0000000000000"
+    n.issue_date = "2020-01-01"
     assert explain(n, "kn").lang == "en"
     assert explain(n, "hi").lang == "hi"
 
@@ -358,3 +370,71 @@ def test_upload_not_cached_and_model_failure_falls_back(monkeypatch):
 def test_complete_has_timeout(monkeypatch):
     import inspect
     assert inspect.signature(llm.complete).parameters["timeout"].default == 25.0
+
+
+def test_explain_cache_survives_misread_reference():
+    n = extract_from_text(pdf_text((S / "asmt10-itc/notice.pdf").read_bytes()), use_model=False)
+    cached = explain(n, "ta")
+    n.reference_no = "ZD0712250OCR1X"
+    assert explain(n, "ta").what_it_means == cached.what_it_means
+    n.gstin = "29ABCDE1234F1Z5"
+    assert explain(n, "ta").lang == "en"
+
+
+def test_reply_neutral_signature_and_indian_money():
+    from app.explain import money
+    from app.models import Taxpayer
+    from app.reply import draft_reply
+    assert money(987.5) == "Rs 987.50" and money(1234567) == "Rs 12,34,567" and money(66006) == "Rs 66,006"
+    n = NoticeExtraction(form="REG-17", reference_no="X1")
+    body = draft_reply(n, None, Taxpayer()).body
+    assert "[" not in body and "the taxpayer\nAuthorised" not in body
+    assert body.rstrip().endswith("Authorised signatory")
+
+
+def test_drc01_sample_end_to_end():
+    n = extract("drc01-scn")
+    assert n["form"] == "DRC-01" and n["reply_form"] == "DRC-06" and n["confidence"] == 1.0
+    assert n["amounts"]["tax"] == 120000 and n["amounts"]["total"] == 147600
+    assert n["reply_due_date"] == "2027-01-08"
+    ex = client.post("/api/notice/explain", json={"notice": n, "lang": "hi"}).json()
+    assert ex["lang"] == "hi" and "DRC-01" in ex["headline"] and "8 Jan 2027" in " ".join(ex["steps"])
+    assert any("Section 73" in c["label"] or "Section 74A" in c["label"] for c in ex["citations"])
+    en = explain(NoticeExtraction.model_validate({**n, "reference_no": "ZZ1", "issue_date": "2020-01-01"}), "en")
+    assert "show cause notice" in en.what_it_means.lower()
+    d = client.post("/api/reply/draft", json={"notice": n, "reconciliation": None}).json()
+    assert d["form"] == "DRC-06" and "show cause notice" in d["subject"]
+
+
+def _recon_files(register: tuple):
+    b2b = (S / "asmt10-itc/gstr2b.json").read_bytes()
+    return client.post("/api/reconcile", files=[("gstr2b", ("a.json", b2b, "application/json")),
+                                                ("register", register)])
+
+
+def test_register_edge_cases():
+    r = _recon_files(("r.xlsx", b"", "application/octet-stream"))
+    assert r.status_code == 422 and r.json()["error"]["code"] == "empty_file"
+    r = _recon_files(("r.xlsx", b"not an excel file", "application/octet-stream"))
+    assert r.status_code == 422 and r.json()["error"]["code"] == "bad_register"
+    r = _recon_files(("r.csv", b"Supplier GSTIN,Invoice No,IGST,CGST,SGST\n", "text/csv"))
+    assert r.status_code == 422 and r.json()["error"]["code"] == "empty_register"
+    odd = b"Our books\n\nGSTIN/UIN;Inv. No.;Taxable Amt;Integrated Tax(Rs);Central Tax (Rs);State/UT Tax (Rs)\n" \
+          b"29ABCDE1234F1ZW;A1;100;0;9;9\n"
+    assert _recon_files(("r.csv", odd, "text/csv")).status_code == 200
+
+
+def test_empty_notice_upload_is_clear_error():
+    r = client.post("/api/notice/extract", files={"file": ("n.pdf", b"", "application/pdf")})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "empty_file"
+
+
+def test_model_calls_fit_the_function_budget(monkeypatch):
+    seen = []
+    monkeypatch.setenv("ADAPTION_API_KEY", "x")
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: seen.append(k.get("timeout")))
+    extract_from_text("FORM GST ASMT-10\nWeak text")
+    from app.extract import extract_from_image
+    with pytest.raises(Exception):
+        extract_from_image(b"x", "image/png")
+    assert sum(seen) <= 27  # one OCR call and one extraction call stay under the 30 s limit

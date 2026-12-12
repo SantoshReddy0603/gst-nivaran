@@ -298,7 +298,7 @@ def _llm_extract(text: str) -> Optional[tuple[NoticeExtraction, str]]:
 
     from . import llm
     model_id = llm.extract_model()
-    out = llm.complete(LLM_INSTRUCTIONS, text[:6000], model=model_id)
+    out = llm.complete(LLM_INSTRUCTIONS, text[:6000], model=model_id, timeout=12)
     m = re.search(r"\{.*\}", out or "", re.S)
     if not m:
         return None
@@ -327,7 +327,7 @@ def extract_from_image(data: bytes, mime: str) -> NoticeExtraction:
                        "Reading photos needs the OCR model, which is not configured on this server. "
                        "Upload the PDF or paste the notice text instead.", 503)
     text = llm.complete("Transcribe all text in this image exactly, line by line. Output only the text.",
-                        "Transcribe this GST notice.", image=(data, mime), max_tokens=3000, timeout=45)
+                        "Transcribe this GST notice.", image=(data, mime), max_tokens=3000, timeout=15)
     if not text:
         raise ApiError("ocr_unavailable", "The OCR model could not read this image.", 503)
     return extract_from_text(text)
@@ -337,6 +337,8 @@ MAX_BYTES = 4 * 1024 * 1024
 
 
 def extract_from_file(name: str, ctype: str, data: bytes) -> NoticeExtraction:
+    if not data:
+        raise ApiError("empty_file", "The uploaded file is empty.", 400)
     if len(data) > MAX_BYTES:
         raise ApiError("file_too_large", "File is larger than 4 MB.", 413)
     n = (name or "").lower()
@@ -348,4 +350,4 @@ def extract_from_file(name: str, ctype: str, data: bytes) -> NoticeExtraction:
         return extract_from_text(text)
     if data[:3] == b"\xff\xd8\xff" or data[:8] == b"\x89PNG\r\n\x1a\n":
         return extract_from_image(data, "image/png" if data[:2] == b"\x89P" else "image/jpeg")
-    raise ApiError("unsupported_file", "Upload a PDF, JPG or PNG file.", 415)
+    raise ApiError("unsupported_file", "Upload a PDF, JPG or PNG file (not Word, HEIC or a zip).", 415)
