@@ -133,6 +133,7 @@ notice in a language without a template. Samples use fake GSTINs and names and a
 - Purchase reconciliation covers B2B invoices only (amendments, credit notes and imports are ignored). The GSTR-2B
   portal JSON layout is checked against a real portal file; the portal Excel layout is not yet verified.
 - Reply letters are in English. The reply PDF uses a Latin font, so non-Latin text in a taxpayer's name does not render.
-- Uploads are limited to 4 MB for notices and 10 MB per reconciliation file.
+- Uploads are limited to 4 MB for notices and 10 MB per reconciliation file. On Vercel the whole request must also
+  stay under 4.5 MB (a platform limit), which real GSTR-2B and register files for a small business easily do.
 - Legal points not verified against a primary source are left out; the open items are in `api/kb/SOURCES.md`.
 - The fine-tuned model is not served live (see Adaption above).
