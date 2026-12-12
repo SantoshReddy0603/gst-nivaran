@@ -1,0 +1,10 @@
+{
+  "eval": [
+    {
+      "name": "gemma-4-31b-it",
+      "form_acc": 1.0,
+      "field_acc": 0.763,
+      "latency_ms": 3770
+    }
+  ]
+}

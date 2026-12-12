@@ -1,0 +1,5 @@
+{'name': 'gemma-4-31b-it', 'model': 'gemma-4-31b-it', 'form_acc': 1.0, 'field_acc': 0.763, 'json_valid': 1.0, 'latency_ms': 3770, 'n': 60}
+
+run 2026-12-12T00:01:32+05:30 on data/test/test.jsonl (60 notices)
+model           form_acc field_acc json_valid      p50_ms
+gemma-4-31b-it     1.000     0.763      1.000        3770
