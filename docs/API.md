@@ -60,7 +60,7 @@ Returns:
 ```
 
 ## POST /api/reconcile
-`multipart/form-data`: `gstr2b` (GSTR-2B `.json` or `.xlsx`, can repeat for many months), `register` (`.xlsx` or `.csv`), optional `notice_amount` (number). Or JSON `{"sample_id": "asmt10-itc"}`.
+`multipart/form-data`: `gstr2b` (GSTR-2B `.json` or `.xlsx`, can repeat for many months), `register` (`.xlsx` or `.csv`), optional `notice_amount` (number), optional `period_from` and `period_to` (dates). Or JSON `{"sample_id": "asmt10-itc"}`.
 Returns `Reconciliation`:
 ```json
 {
@@ -70,6 +70,8 @@ Returns `Reconciliation`:
     "itc_books": {"igst": 0, "cgst": 0, "sgst": 0, "cess": 0, "total": 0},
     "itc_2b": {"igst": 0, "cgst": 0, "sgst": 0, "cess": 0, "total": 0},
     "excess_itc": 84250.0,
+    "excess_by_head": {"igst": 50000.0, "cgst": 17125.0, "sgst": 17125.0, "cess": 0.0},
+    "period": {"from": "2024-04-01", "to": "2025-03-31"},
     "notice_amount": 84250.0,
     "explained_amount": 84250.0
   },
@@ -79,6 +81,7 @@ Returns `Reconciliation`:
     "invoice_no": "INV/24-25/0091", "invoice_date": "2024-08-14",
     "books": {"taxable": 100000.0, "igst": 18000.0, "cgst": 0, "sgst": 0, "cess": 0},
     "gstr2b": null,
+    "gstr2b_gstin": null,
     "itc_at_risk": 18000.0,
     "note": "Supplier has not reported this invoice in GSTR-1"
   }],
@@ -86,7 +89,7 @@ Returns `Reconciliation`:
                  "message": "ready-to-send WhatsApp text in English"}]
 }
 ```
-`status` is one of `matched`, `missing_in_2b`, `missing_in_books`, `amount_mismatch`, `gstin_mismatch`, `period_mismatch`.
+`gstr2b_gstin` is set for `gstin_mismatch` rows (the GSTIN the supplier reported). `status` is one of `matched`, `missing_in_2b`, `missing_in_books`, `amount_mismatch`, `gstin_mismatch`, `period_mismatch`.
 
 ## POST /api/reply/draft
 Body: `{"notice": NoticeExtraction, "reconciliation": Reconciliation | null, "taxpayer": {"name": "", "gstin": "", "address": "", "signatory": ""}, "lang": "en"}`.
