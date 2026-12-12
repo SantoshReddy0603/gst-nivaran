@@ -32,6 +32,7 @@ Date accessed: 11 Dec 2026. "Opened" means the page or PDF was read in full or s
 | https://taxguru.in/goods-and-service-tax/interest-delayed-payment-tax-section-50-gst-act-analysis.html | Section 50 rates, Rule 88B method |
 | https://www.legal500.com/intelligence/india/tax/key-highlights-of-gst-notification-and-clarification-circulars-in-november-2025 | Circular 254/11/2025, Notification 18/2025-CT |
 | https://docs.enriched-api.vayana.com/routes/basic/gstn/apis/returns/Gstr-Download-Lite-Api/gstr-2b/ | GSTR-2B JSON sample (vendor) |
+| https://raw.githubusercontent.com/vkWeb/gstr-reconciliation/HEAD/samples/real-world-data/2b.json | GSTR-2B JSON downloaded from the portal for Jan 2022 (public repo sample, 80 invoices): `data.{gstin,rtnprd,version,gendt,itcsumm,cpsumm,docdata.b2b[].{ctin,trdnm,supfildt,supprd,inv[]}}`, dates DD-MM-YYYY, amounts as numbers, per-item `items[]`. Parsed total tax equals its `itcsumm`. Third-party copy, not GSTN |
 | https://sources.debian.org/src/python-stdnum/2.2-1/stdnum/in_/gstin.py | GSTIN structure and checksum, example 27AAPFU0939F1ZV |
 
 ## Not reachable
@@ -40,8 +41,8 @@ taxinformation.cbic.gov.in (certificate error, not bypassed), indiacode.nic.in P
 
 ## Unverified / conflicting
 
-1. GSTR-2B Excel sheet names and B2B column headers: not found in any opened source.
-2. GSTR-2B JSON field formats (dates, numeric types) and wrapper nesting: from a vendor sample only.
+1. GSTR-2B Excel sheet names and B2B column headers: not found in any opened source (the GST portal manual only shows them in screenshots). The parser finds the header row by text, joins two-row headers, reads the sheet named B2B and ignores B2BA, CDNR and the other sheets. The test fixture follows the layout reported by practitioners (title rows, merged group headers, rupee sign in headers) and is not a real download.
+2. GSTR-2B JSON: field names, DD-MM-YYYY dates, numeric amounts and the `data.docdata` nesting are confirmed by one real portal file (public repo sample above). Other envelopes (`data.data.docdata`, `docdata`) come from vendor docs only. Credit notes (cdnr) are not read.
 3. Rule 88C / DRC-01B: primary text not retrieved. The 7-day limit, the Rule 59(6)(d) block and the insertion by Notification 26/2022-CT (26 Dec 2022) come from secondary sources; the 26/2022 PDF opened does not contain Rule 88C.
 4. Rule 88D amount and percentage thresholds: no notified values found.
 5. Section 74A effective date: sources report 27 Sep 2024 (Notification 17/2024-CT) and 1 Nov 2024 for related rules. The Act text itself was read and the rule amendments (Notification 20/2024) are confirmed from 1 Nov 2024.

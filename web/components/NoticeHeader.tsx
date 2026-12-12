@@ -47,7 +47,7 @@ export function NoticeHeader({ n }: { n: NoticeExtraction }) {
           )}
         </div>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Amount in notice</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("amountInNotice")}</p>
           <p className="mt-1 rounded-lg bg-paper p-3 text-3xl font-bold sm:text-4xl">{inr(n.amounts?.total)}</p>
         </div>
       </div>

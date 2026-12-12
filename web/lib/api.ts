@@ -1,7 +1,7 @@
 import type {
   Explanation, Lang, ModelInfo, NoticeExtraction, Reconciliation, ReplyDraft, Sample, Taxpayer,
 } from "./types";
-import { daysLeft, fmtDate, inr, isoToday } from "./utils";
+import { daysLeft, fmtDate, inr, isoToday, localizeText } from "./utils";
 import { makePdf } from "./mockpdf";
 import samplesMock from "../mocks/samples.json";
 import explainMock from "../mocks/explain.json";
@@ -10,6 +10,7 @@ import reconMock from "../mocks/reconciliation-asmt10-itc.json";
 import n1 from "../mocks/notice-asmt10-itc.json";
 import n2 from "../mocks/notice-drc01a-itc.json";
 import n3 from "../mocks/notice-reg17-nonfiling.json";
+import n4 from "../mocks/notice-drc01-scn.json";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 const FORCE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "1";
@@ -20,6 +21,7 @@ const noticeMocks: Record<string, NoticeExtraction> = {
   "asmt10-itc": n1 as unknown as NoticeExtraction,
   "drc01a-itc": n2 as unknown as NoticeExtraction,
   "reg17-nonfiling": n3 as unknown as NoticeExtraction,
+  "drc01-scn": n4 as unknown as NoticeExtraction,
 };
 const explainAll = explainMock as unknown as Record<string, Record<string, Explanation>>;
 
@@ -35,6 +37,12 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     try {
       const j = await res.json();
       if (j?.error?.message) msg = j.error.message;
+      const friendly: Record<string, string> = {
+        empty_file: "That file is empty. Please choose the file again.",
+        bad_register: "We could not read the purchase register. Please upload it as .xlsx or .csv.",
+        empty_register: "The purchase register has a header but no invoice rows. Please check the file.",
+      };
+      if (friendly[j?.error?.code]) msg = friendly[j.error.code];
       if (j?.error?.code === "ocr_unavailable") msg = "Reading photos is not available right now. Please upload the notice as a PDF instead.";
     } catch {}
     throw new ApiError(msg);
@@ -108,7 +116,22 @@ export function explain(notice: NoticeExtraction, lang: Lang, sampleId?: string)
       const key = sampleId && explainAll[sampleId] ? sampleId : "asmt10-itc";
       const set = explainAll[key];
       const e = set[lang] ?? { ...set.en, lang, speech_lang: lang === "en" ? "en-IN" : `${lang}-IN` };
-      return { ...e, deadline: { ...e.deadline, date: notice.reply_due_date, days_left: daysLeft(notice.reply_due_date) } };
+      // canned text carries the captured dates and plain amounts; show the notice's own date in "3 Jan 2027" style
+      const map = e.deadline.date && notice.reply_due_date ? { [e.deadline.date]: notice.reply_due_date } : {};
+      const was = e.deadline.date && notice.reply_due_date && e.deadline.date !== notice.reply_due_date ? fmtDate(e.deadline.date) : null;
+      const fix = (s: string) => {
+        const out = localizeText(s, map);
+        return was ? out.split(was).join(fmtDate(notice.reply_due_date)) : out;
+      };
+      return {
+        ...e,
+        headline: fix(e.headline),
+        what_it_means: fix(e.what_it_means),
+        if_ignored: fix(e.if_ignored),
+        steps: e.steps.map(fix),
+        documents_needed: e.documents_needed.map(fix),
+        deadline: { ...e.deadline, date: notice.reply_due_date, days_left: daysLeft(notice.reply_due_date), rule: e.deadline.rule && fix(e.deadline.rule) },
+      };
     },
   );
 }
@@ -144,7 +167,7 @@ function mockDraft(notice: NoticeExtraction, recon: Reconciliation | null, t: Ta
   const lines = [
     `To,\nThe Proper Officer,\nGST Department`,
     `Subject: Reply to ${notice.form ?? "notice"} Ref. ${notice.reference_no ?? "-"} dated ${fmtDate(notice.issue_date)}`,
-    `Respectfully, I, ${t.signatory || "[signatory]"}, on behalf of ${t.name || "[taxpayer name]"} (GSTIN ${t.gstin || "[GSTIN]"}), ${t.address ? "of " + t.address + ", " : ""}submit this reply to the above notice for ${notice.tax_period?.label ?? "the stated period"}.`,
+    `Respectfully, ${t.signatory ? `I, ${t.signatory}, on behalf of ` : "on behalf of "}${t.name || "the taxpayer"}${t.gstin ? ` (GSTIN ${t.gstin})` : ""}, ${t.address ? "of " + t.address + ", " : ""}we submit this reply to the above notice for ${notice.tax_period?.label ?? "the stated period"}.`,
   ];
   if (recon) {
     lines.push(
@@ -154,7 +177,7 @@ function mockDraft(notice: NoticeExtraction, recon: Reconciliation | null, t: Ta
   } else {
     lines.push(`We have examined the notice and submit our response with supporting documents.`);
   }
-  lines.push(`We request that the proceedings be dropped on the basis of the above submission and that a personal hearing be allowed if needed.`, `Yours faithfully,\n${t.signatory || "[signatory]"}`);
+  lines.push(`We request that the proceedings be dropped on the basis of the above submission and that a personal hearing be allowed if needed.`, `Yours faithfully,\n${t.signatory || t.name || "Authorised signatory"}`);
   return {
     form,
     subject: `Reply to ${notice.form ?? "notice"} ${notice.reference_no ?? ""}`.trim(),
@@ -181,7 +204,7 @@ export async function replyPdf(draft: ReplyDraft, reconciliation: Reconciliation
   const mock = async () => {
     const rows = (reconciliation?.rows ?? []).filter((r) => r.status !== "matched");
     const annex = rows.length
-      ? "\n\nAnnexure A\n" + rows.map((r) => `${r.invoice_no} | ${r.supplier_name} | ${r.status} | ${r.itc_at_risk}`).join("\n")
+      ? "\n\nAnnexure A\n" + rows.map((r) => `${r.invoice_no} | ${r.supplier_name} | ${r.status} | ${inr(r.itc_at_risk)}`).join("\n")
       : "";
     return makePdf(`${draft.subject}\n\n${draft.body}${annex}\n\n${draft.disclaimer}`);
   };

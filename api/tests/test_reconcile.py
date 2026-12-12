@@ -213,3 +213,79 @@ def test_sample_reconciliation_matches_notice():
     c = rec["summary"]["counts"]
     assert all(c[k] > 0 for k in c) and 60 <= len(books) <= 140
     assert rec["summary"]["excess_itc"] == meta["notice_amount"] == rec["summary"]["explained_amount"]
+
+
+# ---- files as downloaded from the GST portal ----
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+def test_portal_json_envelope_with_summaries():
+    rows = parse_gstr2b("GSTR2B_082026.json", (FIXTURES / "portal_2b.json").read_bytes())
+    assert [r.inv_no for r in rows] == ["SMP/001", "SMP/INTER/7"]
+    assert rows[0].cgst == 2250 and rows[0].taxable == 25000 and rows[0].period == date(2026, 8, 1)
+    assert rows[1].igst == 1800 and rows[1].itc_available is False and rows[1].reason == "C"
+
+
+def _portal_workbook(split_header=True):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Read me"
+    ws.append(["Goods and Services Tax - GSTR-2B"])
+    ws = wb.create_sheet("ITC Available")
+    ws.append(["Summary", "Heading", "GSTR-3B table"])
+    ws = wb.create_sheet("B2B")
+    ws.append(["Goods and Services Tax - GSTR-2B"])
+    ws.append(["GSTIN", "27ABCPM9012H1ZR"])
+    ws.append(["Taxable inward supplies received from registered persons"])
+    ws.append([])
+    ws.append(["GSTIN of supplier", "Trade/Legal name", "Invoice details", None, None, None, "Place of supply",
+               "Supply Attract Reverse Charge", "Rate(%)", "Taxable Value (₹)", "Tax Amount", None, None, None,
+               "GSTR-1/IFF/GSTR-5 Period", "GSTR-1/IFF/GSTR-5 Filing Date", "ITC Availability", "Reason"])
+    ws.append([None, None, "Invoice number", "Invoice type", "Invoice Date", "Invoice Value(₹)", None, None, None,
+               None, "Integrated Tax(₹)", "Central Tax(₹)", "State/UT Tax(₹)", "Cess(₹)",
+               None, None, None, None])
+    ws.merge_cells("C5:F5")
+    ws.merge_cells("K5:N5")
+    ws.append(["27ABCPK1234F1Z5", "SAMPLE TRADERS", "SMP/001", "Regular", "07-08-2026", 50000, "27-Maharashtra",
+               "No", 18, 25000, 0, 2250, 2250, 0, "Aug-2026", "09-09-2026", "Yes", None])
+    ws.append(["29ABCPL5678G1ZA", "SAMPLE SUPPLIES", "SMP/INTER/7", "Regular", "12-08-2026", 11800, "27-Maharashtra",
+               "No", 18, 10000, 1800, 0, 0, 0, "Aug-2026", "10-09-2026", "No", "Return not filed"])
+    ws.append(["Total", None, None, None, None, None, None, None, None, 35000, 1800, 2250, 2250, 0])
+    ws = wb.create_sheet("B2BA")
+    ws.append(["GSTIN of supplier", "Invoice number", "Invoice Date", "Taxable Value", "Integrated Tax", "Central Tax",
+               "State/UT Tax"])
+    ws.append(["27ABCPK1234F1Z5", "AMENDED/9", "01-08-2026", 1, 0, 9, 9])
+    ws = wb.create_sheet("B2B-CDNR")
+    ws.append(["GSTIN of supplier", "Note number", "Note Date", "Taxable Value", "Integrated Tax", "Central Tax",
+               "State/UT Tax"])
+    ws.append(["27ABCPK1234F1Z5", "CN/1", "01-08-2026", 1, 0, 9, 9])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_portal_excel_title_rows_merged_headers_and_other_sheets():
+    rows = parse_gstr2b("GSTR2B_27ABCPM9012H1ZR_082026.xlsx", _portal_workbook())
+    assert [r.inv_no for r in rows] == ["SMP/001", "SMP/INTER/7"]
+    assert rows[0].gstin == "27ABCPK1234F1Z5" and rows[0].name == "SAMPLE TRADERS"
+    assert (rows[0].taxable, rows[0].cgst, rows[0].sgst) == (25000, 2250, 2250)
+    assert rows[0].inv_date == date(2026, 8, 7) and rows[0].period == date(2026, 8, 1)
+    assert rows[1].igst == 1800 and rows[1].itc_available is False
+    assert rows[1].reason == "Return not filed"
+
+
+def test_portal_json_and_excel_give_same_invoices():
+    a = parse_gstr2b("a.json", (FIXTURES / "portal_2b.json").read_bytes())
+    b = parse_gstr2b("a.xlsx", _portal_workbook())
+    key = lambda r: (r.gstin, r.inv_no, r.inv_date, r.taxable, r.igst, r.cgst, r.sgst, r.itc_available)
+    assert [key(x) for x in a] == [key(x) for x in b]
+
+
+def test_group_header_over_short_subheaders():
+    rows = [["Invoice details", None, "Tax Amount", None, None],
+            ["Number", "Date", "Integrated Tax", "Central Tax", "State/UT Tax"],
+            ["A1", "01-08-2026", 0, 90, 90]]
+    from app.parsing import rows_to_invoices
+    got = rows_to_invoices(rows)
+    assert got[0].inv_no == "A1" and got[0].cgst == 90

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Download, Loader2 } from "lucide-react";
 import { draftReply, replyPdf } from "@/lib/api";
@@ -9,6 +10,7 @@ import { download } from "@/lib/utils";
 import type { ReplyDraft, StoredNotice, Taxpayer } from "@/lib/types";
 import { Button, Card, ErrorState, LinkButton, PageSkeleton, SectionTitle } from "@/components/ui";
 import { NoticeNav } from "@/components/NoticeNav";
+import { ShareCard } from "@/components/ShareCard";
 
 function ReplyView({ rec }: { rec: StoredNotice }) {
   const { lang, t } = useLang();
@@ -65,33 +67,33 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
       <NoticeNav id={id} current="reply" noRecon={rec.hasRecon === false} />
       <h1 className="text-2xl font-bold">{t("draftReply")}{rec.notice.reply_form ? ` (${rec.notice.reply_form})` : ""}</h1>
       <div role="note" className="rounded-lg border-l-4 border-accent bg-accent-soft p-3 text-sm font-medium">
-        Draft for review with your CA before filing.
+        {t("draftNote")}
       </div>
       {!rec.reconciliation && rec.hasRecon !== false && (
         <p className="text-sm text-muted">
-          This draft has no invoice-wise facts yet. <a className="font-semibold text-brand underline" href={`/notice/${id}/reconcile`}>Find the mismatch first</a> for a stronger reply.
+          {t("noFactsYet")} <Link className="font-semibold text-brand underline" href={`/notice/${id}/reconcile`}>{t("findMismatchFirst")}</Link>
         </p>
       )}
       <form onSubmit={make}>
         <Card className="space-y-4">
-          <SectionTitle>Who is replying</SectionTitle>
+          <SectionTitle>{t("whoReplying")}</SectionTitle>
           <div className="grid gap-4 sm:grid-cols-2">
-            {field("name", "Taxpayer name")}
+            {field("name", t("taxpayerName"))}
             {field("gstin", "GSTIN")}
-            {field("signatory", "Authorised signatory", "Name and designation")}
-            {field("address", "Address")}
+            {field("signatory", t("signatory"), t("signatoryHint"))}
+            {field("address", t("address"))}
           </div>
           <Button type="submit" disabled={busy}>
-            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {draft ? "Draft again" : "Create draft"}
+            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {draft ? t("draftAgain") : t("createDraft")}
           </Button>
         </Card>
       </form>
       {err && <ErrorState message={err} onRetry={() => setErr("")} title={t("errorTitle")} retryLabel={t("retry")} />}
-      {busy && !draft && <p role="status" className="text-sm text-muted">Drafting your reply...</p>}
+      {busy && !draft && <p role="status" className="text-sm text-muted">{t("drafting")}</p>}
       {draft && (
         <Card className="space-y-3">
           <h2 className="text-lg font-semibold">{draft.subject}</h2>
-          <label htmlFor="body" className="sr-only">Reply text</label>
+          <label htmlFor="body" className="sr-only">{t("replyText")}</label>
           <textarea
             id="body" data-testid="reply-body" value={draft.body} rows={16}
             onChange={(e) => {
@@ -101,16 +103,17 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
             }}
             className="w-full rounded-lg border border-line p-3 text-sm leading-relaxed"
           />
-          {draft.annexures.length > 0 && <p className="text-sm text-muted">Attached: {draft.annexures.join("; ")}</p>}
+          {draft.annexures.length > 0 && <p className="text-sm text-muted">{t("attached")}: {draft.annexures.join("; ")}</p>}
           <p className="text-sm font-medium text-accent">{draft.disclaimer}</p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button onClick={pdf} disabled={pdfBusy}>
-              {pdfBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />} Download PDF
+              {pdfBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />} {t("downloadPdf")}
             </Button>
             <LinkButton href="/inbox" variant="outline">{t("myNotices")}</LinkButton>
           </div>
         </Card>
       )}
+      {draft && <ShareCard rec={rec} />}
     </div>
   );
 }

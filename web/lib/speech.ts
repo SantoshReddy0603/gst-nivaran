@@ -11,6 +11,10 @@ function pickVoice(lang: string): SpeechSynthesisVoice | null {
   return pool.find((v) => !v.localService) ?? pool[0] ?? null;
 }
 
+export function hasVoice(lang: string): boolean {
+  return speechSupported() && pickVoice(lang) !== null;
+}
+
 export function speak(text: string, lang: string, onEnd: () => void) {
   const synth = window.speechSynthesis;
   synth.cancel();

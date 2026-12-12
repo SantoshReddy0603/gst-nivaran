@@ -55,7 +55,7 @@ for (const [name, vp] of Object.entries(sizes)) {
     await shot("5-inbox");
 
     await page.getByRole("link", { name: "How it works" }).or(page.getByRole("link", { name: "?" })).click();
-    await expect(page.getByText("Evaluation in progress")).toBeVisible();
+    await expect(page.getByText("Held-out set of 60 notices")).toBeVisible();
     await shot("6-how");
 
     await page.goto("/inbox");
@@ -68,6 +68,9 @@ test("language persists and Hindi chrome", async ({ page }) => {
   await page.goto("/");
   await page.locator("#lang").selectOption("hi");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("GST नोटिस");
+  await page.locator("#lang").selectOption("kn");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("GST ನೋಟಿಸ್");
+  await page.locator("#lang").selectOption("hi");
   await page.reload();
   await expect(page.locator("#lang")).toHaveValue("hi");
 });
@@ -80,4 +83,58 @@ test("DRC-01A sample skips the mismatch step", async ({ page }) => {
   await page.getByRole("link", { name: "Draft reply" }).last().click();
   await page.getByRole("button", { name: "Create draft" }).click();
   await expect(page.getByTestId("reply-body")).not.toBeEmpty();
+});
+
+test("share link opens read-only for the CA without any server call", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const calls: string[] = [];
+  page.on("request", (r) => calls.push(r.url()));
+  await page.goto("/");
+  await page.getByTestId("sample-asmt10-itc").click();
+  await page.getByRole("link", { name: "Find the mismatch" }).first().click();
+  await page.getByRole("button", { name: "Use sample files" }).click();
+  await expect(page.getByTestId("explains")).toBeVisible();
+  await page.getByRole("link", { name: "Draft reply" }).last().click();
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await expect(page.getByTestId("reply-body")).toContainText("66,006");
+  await page.getByTestId("share-copy").click();
+  await expect(page.getByTestId("share-copy")).toContainText("Copied");
+  const url = await page.evaluate(() => navigator.clipboard.readText());
+  expect(url).toMatch(/\/share#d=[\w-]+$/);
+  expect(url.length).toBeLessThan(6000);
+
+  // a fresh page with no local data opens the link
+  const ca = await context.newPage();
+  ca.on("request", (r) => calls.push(r.url()));
+  await ca.goto(url);
+  await expect(ca.getByTestId("share-notice")).toContainText("ASMT-10");
+  await expect(ca.getByTestId("share-notice")).toContainText("Rs 66,006");
+  await expect(ca.getByTestId("share-explains")).toContainText("Explains Rs 66,006 of Rs 66,006");
+  await expect(ca.getByTestId("share-rows").locator("tr")).toHaveCount(18);
+  await expect(ca.getByTestId("share-draft")).toContainText("66,006");
+  expect(calls.some((c) => c.includes("#d="))).toBe(false);
+
+  const bad = await context.newPage();
+  await bad.goto("/share#d=not-a-real-payload");
+  await expect(bad.getByText("This link looks incomplete or damaged")).toBeVisible();
+});
+
+test("batch supplier follow-ups are tracked and shown in the inbox", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("sample-asmt10-itc").click();
+  await page.getByRole("link", { name: "Find the mismatch" }).first().click();
+  await page.getByRole("button", { name: "Use sample files" }).click();
+  await expect(page.getByTestId("explains")).toBeVisible();
+  const [all] = await Promise.all([page.waitForEvent("download"), page.getByTestId("download-all").click()]);
+  expect(all.suggestedFilename()).toBe("supplier-messages.txt");
+  const sent = page.locator('[data-testid^="sent-"]');
+  const total = await sent.count();
+  expect(total).toBeGreaterThan(1);
+  await sent.first().click();
+  await expect(sent.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Follow up by")).toHaveCount(1);
+  await page.getByRole("link", { name: "Inbox" }).click();
+  await expect(page.getByTestId("followups")).toContainText(`1 of ${total} suppliers messaged`);
+  await page.reload();
+  await expect(page.getByTestId("followups")).toContainText("next follow-up");
 });

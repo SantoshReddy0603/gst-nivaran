@@ -18,7 +18,7 @@ Status key: OFFICIAL = read on tutorial.gst.gov.in or a GSTN advisory. VENDOR = 
 
 ## 3. JSON structure (VENDOR sample, field names consistent with GSTN's usual naming)
 
-Envelope can vary between sources. Code should try several paths: `data.data.docdata`, `data.docdata`, or `docdata`. The file downloaded from the portal for the Offline Tool is commonly `{ "data": { "gstin", "rtnprd", "version", "gendt", "itcsumm", "cpsumm", "docdata" } }` (UNVERIFIED against a real portal file; check one before relying on exact nesting).
+Envelope can vary between sources. Code should try several paths: `data.data.docdata`, `data.docdata`, or `docdata`. The file downloaded from the portal for the Offline Tool is commonly `{ "data": { "gstin", "rtnprd", "version", "gendt", "itcsumm", "cpsumm", "docdata" } }` (confirmed against one real portal file, a Jan 2022 download in a public repository; see SOURCES.md).
 
 Top level of the inner object:
 
@@ -56,7 +56,7 @@ Note: an invoice with `itcavl` = "N" is in Table 4 (ITC not available). Do not a
 
 ## 4. Excel layout
 
-UNVERIFIED. None of the opened official pages list the Excel sheet names or the exact B2B column headers. A professional-body use case describes the portal Excel as having multi-row headers and merged cells, so it needs custom parsing. Recommendation: parse by locating the header row by text (for example "GSTIN of supplier", "Invoice number", "Invoice Date", "Invoice Value") rather than by fixed positions, and prefer the JSON where possible. Inspect a real download before finalising the parser.
+UNVERIFIED. None of the opened official pages list the Excel sheet names or the exact B2B column headers. A professional-body use case describes the portal Excel as having multi-row headers and merged cells, so it needs custom parsing. Recommendation: parse by locating the header row by text (for example "GSTIN of supplier", "Invoice number", "Invoice Date", "Invoice Value") rather than by fixed positions, and prefer the JSON where possible. The parser joins a group header row with the row under it, reads only the sheet named B2B and ignores B2BA, B2B-CDNR and the summary sheets.
 
 ## 5. IMS (Invoice Management System) changes (OFFICIAL advisory dated 12 Nov 2024)
 

@@ -7,14 +7,24 @@ export function cn(...inputs: ClassValue[]) {
 
 export function inr(n: number | null | undefined): string {
   if (n === null || n === undefined) return "-";
-  return "Rs " + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  const frac = Math.abs(n % 1) > 0.004;
+  return "Rs " + n.toLocaleString("en-IN", { minimumFractionDigits: frac ? 2 : 0, maximumFractionDigits: frac ? 2 : 0 });
 }
+
+// Rewrites "Rs 118,000" style amounts and ISO dates inside canned text.
+export function localizeText(s: string, dates: Record<string, string> = {}): string {
+  return s
+    .replace(/Rs\.? ?([\d,]+(?:\.\d+)?)/g, (_, v: string) => inr(Number(v.replace(/,/g, ""))))
+    .replace(/\b(\d{4}-\d{2}-\d{2})\b/g, (m) => fmtDate(dates[m] ?? m));
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function fmtDate(iso: string | null | undefined): string {
   if (!iso) return "-";
   const d = new Date(iso + "T00:00:00");
   if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 export function isoToday(offsetDays = 0): string {

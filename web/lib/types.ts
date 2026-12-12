@@ -147,6 +147,15 @@ export interface ModelInfo {
   train_rows: number;
   eval: { name: string; form_acc: number; field_acc: number; latency_ms: number }[];
   adaption: { dataset_id: string; win_rate: number };
+  // optional additions, absent on older servers
+  served?: string;
+  eval_set?: { n: number; file: string; latency: string; field_acc_note: string };
+  datasets?: { id: string; role: string; rows: number }[];
+  finetune?: {
+    tool: string; run_id: string; base: string; method: string; dataset_id: string;
+    best_win_rate_vs_base: number; served_live: boolean; note: string;
+  };
+  pipeline?: string[];
 }
 
 export type NoticeStatus = "new" | "reconciled" | "drafted" | "filed";
@@ -163,4 +172,6 @@ export interface StoredNotice {
   reply?: ReplyDraft;
   taxpayer?: Taxpayer;
   filed?: boolean;
+  // supplier GSTIN -> when the message went out and when to chase again (ISO date)
+  followups?: Record<string, { sentOn: string; followUp: string }>;
 }

@@ -92,10 +92,10 @@ ALIASES: dict[str, tuple[str, ...]] = {
               "vendorgstin", "suppliergst", "ctin", "gstinnumber", "partygstinuin"),
     "name": ("suppliername", "tradelegalname", "tradename", "legalname", "partyname", "vendorname",
              "particulars", "name", "supplier", "party", "vendor", "nameofsupplier"),
-    "inv_no": ("invoiceno", "invoicenumber", "invno", "invoice", "billno", "billnumber",
+    "inv_no": ("invoiceno", "invoicenumber", "invoicedetailsinvoicenumber", "invoicedetailsnumber", "invno", "invoice", "billno", "billnumber",
                "supplierinvoiceno", "supplierinvoicenumber", "referenceno", "refno", "vchno",
                "vouchernoofsupplier", "documentnumber", "docno", "invoicenoofsupplier"),
-    "inv_date": ("invoicedate", "invdate", "date", "billdate", "supplierinvoicedate",
+    "inv_date": ("invoicedate", "invdate", "invoicedetailsdate", "date", "billdate", "supplierinvoicedate",
                  "documentdate", "docdate", "refdate"),
     "taxable": ("taxablevalue", "taxableamount", "taxable", "taxablevalue", "basicvalue", "value",
                 "assessablevalue", "txval", "netamount", "amountbeforetax"),
@@ -127,16 +127,32 @@ def _match_field(header: str) -> Optional[str]:
     return None
 
 
+def _merged_header(prev: list[Any], row: list[Any]) -> list[Any]:
+    """Join a group header row (merged cells read as blanks) with the row under it."""
+    out, group = [], ""
+    for j, cell in enumerate(row):
+        top = prev[j] if j < len(prev) else None
+        if top not in (None, ""):
+            group = str(top).strip()
+        if cell in (None, ""):
+            out.append(top)
+        else:
+            out.append(f"{group} {cell}".strip())
+    return out
+
+
 def _find_header(rows: list[list[Any]]) -> tuple[int, dict[str, int]]:
     best: tuple[int, dict[str, int]] = (-1, {})
     for i, row in enumerate(rows[:40]):
-        mapping: dict[str, int] = {}
-        for j, cell in enumerate(row):
-            f = _match_field(_norm_header(cell))
-            if f and f not in mapping:
-                mapping[f] = j
-        if len(mapping) > len(best[1]):
-            best = (i, mapping)
+        # portal files can split a header over two rows, e.g. "Invoice details" above "Invoice number"
+        for cells in (row, _merged_header(rows[i - 1], row) if i else row):
+            mapping: dict[str, int] = {}
+            for j, cell in enumerate(cells):
+                f = _match_field(_norm_header(cell))
+                if f and f not in mapping:
+                    mapping[f] = j
+            if len(mapping) > len(best[1]):
+                best = (i, mapping)
     idx, mapping = best
     if "inv_no" not in mapping or not ({"igst", "cgst", "sgst"} & mapping.keys()):
         raise ApiError("bad_columns",

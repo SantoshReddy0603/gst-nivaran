@@ -429,12 +429,27 @@ def test_empty_notice_upload_is_clear_error():
     assert r.status_code == 400 and r.json()["error"]["code"] == "empty_file"
 
 
-def test_model_calls_fit_the_function_budget(monkeypatch):
-    seen = []
+def test_photo_request_keeps_to_time_budget(monkeypatch):
+    import time as _t
+    from app import extract as ex
+    text = pdf_text((S / "asmt10-itc/notice.pdf").read_bytes())
+    calls = []
+
+    def fake(*a, **k):
+        calls.append(k.get("timeout"))
+        if k.get("image"):
+            clock[0] += 19  # slow OCR eats most of the budget
+            return text
+        return None
+
+    clock = [0.0]
     monkeypatch.setenv("ADAPTION_API_KEY", "x")
-    monkeypatch.setattr(llm, "complete", lambda *a, **k: seen.append(k.get("timeout")))
-    extract_from_text("FORM GST ASMT-10\nWeak text")
-    from app.extract import extract_from_image
-    with pytest.raises(Exception):
-        extract_from_image(b"x", "image/png")
-    assert sum(seen) <= 27  # one OCR call and one extraction call stay under the 30 s limit
+    monkeypatch.setattr(llm, "complete", fake)
+    monkeypatch.setattr(_t, "monotonic", lambda: clock[0])
+    n = ex.extract_from_image(b"x", "image/png")
+    assert calls == [16] and n.form == "ASMT-10" and n.extracted_by == "rules"  # no second model call
+    calls.clear()
+    clock[0] = 0.0
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: (calls.append(k.get("timeout")), text if k.get("image") else None)[1])
+    ex.extract_from_image(b"x", "image/png")
+    assert calls[0] == 16 and calls[1] <= 12

@@ -67,6 +67,7 @@ export default function Home() {
         <p className="mt-4 flex items-start gap-2 text-sm text-white/80">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {t("privacy")}
         </p>
+        <p className="mt-2 text-sm text-white/80" data-testid="impact">{t("impactStat")}</p>
       </section>
 
       {busy && (
@@ -86,7 +87,7 @@ export default function Home() {
             {[0, 1, 2].map((i) => <Skeleton key={i} className="h-32" />)}
           </div>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-3">
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {samples.map((s) => (
               <li key={s.id}>
                 <button
