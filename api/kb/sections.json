@@ -1,0 +1,144 @@
+[
+  {
+    "id": "16(2)(aa)",
+    "title": "ITC only if supplier has reported the invoice (Section 16(2)(aa) CGST Act)",
+    "summary": "You can claim input tax credit only if the supplier has reported the invoice or debit note in their outward supply statement (GSTR-1/IFF) and the details have been communicated to you. In practice this means the invoice must show in your GSTR-2B. Added by Finance Act 2021, effective 1 Jan 2022.",
+    "status": "verified",
+    "sources": ["https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf"]
+  },
+  {
+    "id": "16(2)(ba)",
+    "title": "Details communicated under Section 38 not restricted (Section 16(2)(ba))",
+    "summary": "Added by Finance Act 2022: the ITC details communicated to you under Section 38 (GSTR-2A/2B) must not be restricted. It works together with clause (aa).",
+    "status": "verified",
+    "sources": ["https://gstcouncil.gov.in/sites/default/files/2024-04/finance_act_of_2022.pdf"]
+  },
+  {
+    "id": "16(2)(c)",
+    "title": "Tax must actually be paid to the government (Section 16(2)(c))",
+    "summary": "ITC is available only if the tax charged on the supply has actually been paid by the supplier to the government, in cash or through ITC. Finance Act 2022 removed the reference to Section 43A. A related proviso requires you to pay the supplier within 180 days or reverse the ITC with interest.",
+    "status": "verified",
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf",
+      "https://gstcouncil.gov.in/sites/default/files/2024-04/finance_act_of_2022.pdf"
+    ]
+  },
+  {
+    "id": "16(4)",
+    "title": "Time limit to claim ITC (Section 16(4))",
+    "summary": "ITC on an invoice or debit note cannot be claimed after 30 November following the end of the financial year to which it relates, or the date of filing the annual return, whichever is earlier. Finance Act 2022 changed the old limit (September return due date) to this. The commencement date of 1 Oct 2022 is from secondary sources. Finance Act (No.2) 2024 added Section 16(5) and 16(6) giving relief for FY 2017-18 to 2020-21 (returns filed up to 30 Nov 2021).",
+    "status": "verified (commencement date secondary)",
+    "sources": [
+      "https://gstcouncil.gov.in/sites/default/files/2024-04/finance_act_of_2022.pdf",
+      "https://d23z1tp9il9etb.cloudfront.net/download/gstlaw/acts/Relevant Extract of Finance Act, 2024 (No.2)-cgst.pdf"
+    ]
+  },
+  {
+    "id": "Rule 36(4)",
+    "title": "ITC limit against GSTR-2B (Rule 36(4) CGST Rules)",
+    "summary": "Until 2021 the rule allowed ITC beyond what the supplier reported up to 20 percent (9 Oct to 31 Dec 2019), 10 percent (2020) and 5 percent (2021) of eligible ITC. From 1 Jan 2022 the rule was substituted so ITC is allowed only for invoices and debit notes reflected in GSTR-2B. Notification 12/2024-CT added a reference to GSTR-1A. Exact current wording was not retrieved from an official consolidated text.",
+    "status": "partly verified (current verbatim text unverified)",
+    "sources": [
+      "https://www.gstcouncil.gov.in/sites/default/files/2024-06/circular-cgst-193.pdf",
+      "https://www.gstcouncil.gov.in/sites/default/files/2024-09/central-tax-12-2024-11072024.pdf"
+    ]
+  },
+  {
+    "id": "61",
+    "title": "Scrutiny of returns (Section 61)",
+    "summary": "The officer can examine your returns and tell you of the discrepancies he finds (ASMT-10) and ask for an explanation. If you give an acceptable explanation, no further action follows. If there is no satisfactory explanation within thirty days (or further time allowed), or you accept the discrepancy but do not correct it, he may start audit, special audit, inspection or demand proceedings under Section 73 or 74. Sub-section (3) now also refers to Section 74A.",
+    "status": "verified",
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf",
+      "https://d23z1tp9il9etb.cloudfront.net/download/gstlaw/acts/Relevant Extract of Finance Act, 2024 (No.2)-cgst.pdf"
+    ]
+  },
+  {
+    "id": "73",
+    "title": "Demand for non-fraud cases, periods up to FY 2023-24 (Section 73)",
+    "summary": "For tax not paid, short paid, wrongly refunded or ITC wrongly availed without fraud, the officer issues a show cause notice. Notice must be issued at least three months before the order time limit; order within three years from the due date of the annual return. If you pay tax and interest within thirty days of the notice, no penalty applies and the case ends. Otherwise penalty is 10 percent of the tax or Rs 10,000, whichever is higher. You can also pay before a notice (Section 73(5)) and avoid the notice for that amount. After Finance Act (No.2) 2024 the section applies only to periods up to FY 2023-24.",
+    "status": "verified",
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf",
+      "https://d23z1tp9il9etb.cloudfront.net/download/gstlaw/acts/Relevant Extract of Finance Act, 2024 (No.2)-cgst.pdf"
+    ]
+  },
+  {
+    "id": "74",
+    "title": "Demand for fraud, wilful misstatement or suppression, periods up to FY 2023-24 (Section 74)",
+    "summary": "Same subject as Section 73 but where fraud, wilful misstatement or suppression of facts to evade tax is alleged. The order time limit is five years from the annual return due date. Penalty equals the tax. Reduced penalty options exist: 15 percent if paid before notice, 25 percent if paid within thirty days of the notice, 50 percent if paid within thirty days of the order. Applies only to periods up to FY 2023-24 after the 2024 amendment.",
+    "status": "verified",
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf",
+      "https://d23z1tp9il9etb.cloudfront.net/download/gstlaw/acts/Relevant Extract of Finance Act, 2024 (No.2)-cgst.pdf"
+    ]
+  },
+  {
+    "id": "74A",
+    "title": "Single demand section from FY 2024-25 onward (Section 74A)",
+    "summary": "Section 74A, inserted by Finance Act (No.2) 2024, covers both fraud and non-fraud cases for FY 2024-25 onward. No notice if the tax is below Rs 1,000 in a financial year. Notice within 42 months of the annual return due date (or of an erroneous refund); order within 12 months of notice, extendable by up to 6 months. Non-fraud penalty: 10 percent of tax or Rs 10,000, whichever is higher; fraud penalty: 100 percent of tax. For non-fraud, paying tax and interest before notice avoids notice and penalty, and paying within 60 days of notice ends the case with no penalty. For fraud, penalty is 15 percent before notice, 25 percent within 60 days of notice, 50 percent within 60 days of the order. Rules 88D, 142 and others were amended from 1 Nov 2024 to refer to 74A. The exact notified date of the section itself (27 Sep 2024 vs 1 Nov 2024) is reported differently in secondary sources.",
+    "status": "verified from the Act text; effective date secondary",
+    "sources": [
+      "https://d23z1tp9il9etb.cloudfront.net/download/gstlaw/acts/Relevant Extract of Finance Act, 2024 (No.2)-cgst.pdf",
+      "https://gstcouncil.gov.in/sites/default/files/2024-10/ct-20-2024.pdf",
+      "https://taxguru.in/goods-and-service-tax/gst-section-74a-replaces-73-74-taxpayers.html"
+    ]
+  },
+  {
+    "id": "50",
+    "title": "Interest (Section 50) and the rate for ITC wrongly availed and utilised",
+    "summary": "Interest on late payment of tax under Section 50(1) is 18 percent a year. Interest on ITC wrongly availed and utilised under Section 50(3) is 24 percent a year. Both rates come from Notification 13/2017-CT (28 June 2017, in force from 1 July 2017). Finance Act 2022 substituted Section 50(3) from 1 July 2017 so interest applies only when the wrongly availed ITC has also been utilised. A reduction of the 50(3) rate was proposed but no notification confirming it was found; a 2026 High Court order records a demand at 24 percent. Rule 88B explains how the utilisation date is counted.",
+    "status": "verified for 18 and 24 percent as per the 2017 notification; later reduction not found",
+    "sources": [
+      "https://gstcouncil.gov.in/sites/default/files/2024-04/notfctn-13-central-tax-english.pdf",
+      "https://gstcouncil.gov.in/sites/default/files/2024-04/finance_act_of_2022.pdf",
+      "https://taxguru.in/goods-and-service-tax/interest-delayed-payment-tax-section-50-gst-act-analysis.html",
+      "https://www.gstcouncil.gov.in/sites/default/files/2024-06/circular-cgst-192.pdf"
+    ]
+  },
+  {
+    "id": "Rule 88D",
+    "title": "Difference between ITC in GSTR-3B and GSTR-2B (Rule 88D, DRC-01C)",
+    "summary": "If ITC availed in GSTR-3B exceeds ITC in GSTR-2B by the amount and percentage recommended by the GST Council, the system sends an intimation in Part A of DRC-01C. Within seven days you must pay the excess ITC with interest (DRC-03, details in Part B) or explain in Part B using the listed reasons. If you do neither, or the officer is not satisfied, a demand follows under Section 73, 74 or (from 1 Nov 2024) 74A. GSTR-1/IFF of later periods can be blocked under Rule 59(6)(e). The amount and percentage thresholds were not found as notified.",
+    "status": "verified (rule text); thresholds unverified",
+    "sources": [
+      "https://gstcouncil.gov.in/sites/default/files/2024-05/gst-ct-38-2023.pdf",
+      "https://gstcouncil.gov.in/sites/default/files/2024-10/ct-20-2024.pdf",
+      "https://taxguru.in/goods-and-service-tax/rule-88d-regulation-dealing-gstr-3b-gstr-2b-differences.html"
+    ]
+  },
+  {
+    "id": "29 and Rule 21/21A/22",
+    "title": "Cancellation of registration (Section 29, Rules 21, 21A, 22)",
+    "summary": "Section 29(2) lets the officer cancel registration for reasons such as not filing returns for the prescribed period (composition persons: annual return beyond three months of due date), contravention of the rules, not starting business within six months after voluntary registration, or fraud. Rule 21 lists grounds including no business at the declared address, invoices without supply, ITC taken in violation of Section 16 and GSTR-1 outward supplies exceeding GSTR-3B. A hearing is mandatory. Under Rule 22 the notice is REG-17, reply in REG-18 within 7 working days, order REG-19 within 30 days of the reply, or REG-20 to drop the case. Filing pending returns and paying dues drops cancellation for non-filing. Rule 21A allows suspension; the intimation under sub-rule (2A) allows 30 days to explain. Revocation (Rule 23) may be applied for within 90 days, extendable by up to 180 days, from 1 Oct 2023.",
+    "status": "verified (rules text as on 24.09.2021 plus Notification 38/2023)",
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf",
+      "https://cbic-gst.gov.in/pdf/24092021-CGST-Rules-2017-Part-A-Rules.pdf",
+      "https://gstcouncil.gov.in/sites/default/files/2024-05/gst-ct-38-2023.pdf"
+    ]
+  },
+  {
+    "id": "46",
+    "title": "Notice to return defaulters (Section 46, GSTR-3A)",
+    "summary": "If a registered person fails to file a return under Section 39, 44 or 45, a notice in GSTR-3A is issued requiring the return within fifteen days. If the return is still not filed after the notice, the officer can assess tax to the best of his judgment under Section 62.",
+    "status": "verified (Section); Rule 68 not opened",
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf"
+    ]
+  },
+  {
+    "id": "Circular 183/15/2022-GST",
+    "title": "Circular 183/15/2022-GST dated 27 Dec 2022",
+    "summary": "Guides officers on GSTR-3B ITC exceeding GSTR-2A for FY 2017-18 and 2018-19 in ongoing proceedings. The officer first asks for an invoice list and checks Section 16 conditions and reversals. If the difference per supplier per financial year is up to Rs 5 lakh, a certificate from the supplier that the supply was made and tax paid is enough; above Rs 5 lakh, a CA or CMA certificate with UDIN is needed. It covers cases such as supplier not filing GSTR-1, not reporting the invoice, or wrongly reporting it as B2C. It does not apply to closed matters.",
+    "status": "verified",
+    "sources": ["https://cbic-gst.gov.in/pdf/circular-183.pdf"]
+  },
+  {
+    "id": "Circular 193/05/2023-GST",
+    "title": "Circular 193/05/2023-GST dated 17 Jul 2023",
+    "summary": "Extends the approach of Circular 183 to 1 Apr 2019 to 31 Dec 2021. For 1 Apr 2019 to 8 Oct 2019 Circular 183 applies fully. For later months the old Rule 36(4) caps (20 percent, 10 percent, 5 percent) limit how much excess ITC can be allowed with certificates. From 1 Jan 2022 no ITC is allowed unless the invoice was reported by the supplier and appears in GSTR-2B. Applies only to ongoing proceedings.",
+    "status": "verified",
+    "sources": ["https://www.gstcouncil.gov.in/sites/default/files/2024-06/circular-cgst-193.pdf"]
+  }
+]

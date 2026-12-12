@@ -1,0 +1,9 @@
+{
+  "functions": {
+    "index.py": {
+      "includeFiles": "{app,kb,samples}/**",
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.py" }]
+}

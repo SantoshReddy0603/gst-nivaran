@@ -1,0 +1,291 @@
+[
+  {
+    "form": "ASMT-10",
+    "title": "Notice for intimation of discrepancies in return after scrutiny",
+    "issued_under": "Section 61 CGST Act; Rule 99(1) CGST Rules",
+    "what_it_means": "The tax officer checked your filed returns and found differences, for example between GSTR-1, GSTR-3B and GSTR-2B. You are being asked to explain them. It is not a demand for tax yet.",
+    "severity": "scrutiny",
+    "reply_form": "ASMT-11 (reply or acceptance of discrepancy). If the officer accepts your explanation he issues ASMT-12 and closes the matter.",
+    "reply_time_limit": "Within a period not exceeding 30 days from the date of service of the notice, or such further period as the officer permits (Section 61(3); Rule 99).",
+    "consequence_if_ignored": "If no satisfactory explanation is given in 30 days (or you accept the discrepancy but do not correct it in your return for the month of acceptance), the officer may start action under Section 65 (audit), 66 (special audit), 67 (inspection) or go on to determine tax under Section 73 or 74 (Section 74A for FY 2024-25 onward).",
+    "typical_triggers": [
+      "ITC claimed in GSTR-3B higher than ITC in GSTR-2B",
+      "Outward supplies in GSTR-1 different from GSTR-3B",
+      "E-way bill turnover different from declared turnover",
+      "Mismatch between GSTR-3B and annual return GSTR-9",
+      "Wrong or ineligible ITC (blocked credit, Section 17(5))"
+    ],
+    "what_to_prepare": [
+      "GSTR-1, GSTR-3B, GSTR-2B for the period in the notice",
+      "Reconciliation of 3B ITC against 2B, invoice by invoice",
+      "Purchase invoices, proof of receipt of goods, payment proof to suppliers",
+      "Proof of corrected entries or tax paid with interest (DRC-03) if you agree with any difference",
+      "Supplier-wise list for any ITC not in 2B (see Circulars 183/15/2022 and 193/05/2023 for old periods)"
+    ],
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf",
+      "https://cbic-gst.gov.in/pdf/24092021-CGST-Rules-2017-Part-A-Rules.pdf"
+    ]
+  },
+  {
+    "form": "DRC-01A",
+    "title": "Intimation of tax ascertained as payable (pre-show-cause notice)",
+    "issued_under": "Section 73(5)/74(5)/74A(8)/74A(9) CGST Act; Rule 142(1A) and (2A) CGST Rules",
+    "what_it_means": "Before issuing a formal show cause notice, the officer tells you in Part A the tax he thinks is payable. You can pay it (with interest, and penalty where stated) or give your submissions in Part B. Paying early can avoid a notice or penalty.",
+    "severity": "pre_demand",
+    "reply_form": "Part B of DRC-01A for submissions or part payment; payment itself is made through DRC-03 (acknowledged in DRC-04).",
+    "reply_time_limit": "Rule 142(1A)/(2A) fix no number of days; the date by which to pay or respond is the date written in the Part A intimation. Treat that date as the deadline.",
+    "consequence_if_ignored": "The officer can issue a show cause notice in DRC-01 under Section 73(1), 74(1) or 74A(1), with interest and penalty. Under Section 74A (FY 2024-25 onward) the earlier you pay, the lower the penalty.",
+    "typical_triggers": [
+      "Tax short paid or not paid found during scrutiny or audit",
+      "ITC availed or utilised wrongly",
+      "Differences between returns that the taxpayer did not explain"
+    ],
+    "what_to_prepare": [
+      "Computation of tax, interest (Section 50) and penalty shown in Part A",
+      "Your own reconciliation and documents for any part you dispute",
+      "Challan or DRC-03 details for any amount you agree to pay"
+    ],
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/24092021-CGST-Rules-2017-Part-A-Rules.pdf",
+      "https://gstcouncil.gov.in/sites/default/files/2024-10/ct-20-2024.pdf",
+      "https://d23z1tp9il9etb.cloudfront.net/download/gstlaw/acts/Relevant Extract of Finance Act, 2024 (No.2)-cgst.pdf"
+    ]
+  },
+  {
+    "form": "DRC-01",
+    "title": "Show cause notice (summary of notice)",
+    "issued_under": "Section 73(1)/74(1)/74A(1) CGST Act (also 52, 76, 122-127, 129, 130); Rule 142(1)(a) CGST Rules",
+    "what_it_means": "A formal show cause notice asking why the stated tax, interest and penalty should not be demanded from you. The full notice is attached to DRC-01. This is a legal demand step and needs a proper written reply.",
+    "severity": "demand",
+    "reply_form": "DRC-06 (reply to show cause notice), with a further representation/hearing as allowed. Payment, if you agree, through DRC-03. The final order comes in DRC-07.",
+    "reply_time_limit": "Rule 142(4) sets no fixed days; the reply date is the one stated in the notice. Under Section 73(8) (up to FY 2023-24) paying tax and interest within 30 days of the notice ends the matter with no penalty; under Section 74A(8) a similar 60-day window applies for non-fraud cases.",
+    "consequence_if_ignored": "The officer decides ex parte and issues an order in DRC-07 with tax, interest and penalty (10 percent of tax or Rs 10,000, whichever is higher, for non-fraud under 73 and 74A; higher for fraud). Recovery follows, including bank attachment.",
+    "typical_triggers": [
+      "Unanswered ASMT-10 or DRC-01A",
+      "ITC mismatch GSTR-2B vs GSTR-3B",
+      "Supplier non-payment or fake invoice allegations",
+      "Audit findings (ADT-02)"
+    ],
+    "what_to_prepare": [
+      "The full notice and annexures, checked against section and period",
+      "Invoice-wise reconciliation and supporting documents",
+      "Check the limitation: notice must come within 3 years (Section 73) or 5 years (Section 74) from annual return due date, or 42 months under Section 74A, and the order within 12 months of notice under 74A",
+      "Written reply with grounds, legal citations and a request for personal hearing"
+    ],
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf",
+      "https://cbic-gst.gov.in/pdf/24092021-CGST-Rules-2017-Part-A-Rules.pdf",
+      "https://gstcouncil.gov.in/sites/default/files/2024-10/ct-20-2024.pdf",
+      "https://d23z1tp9il9etb.cloudfront.net/download/gstlaw/acts/Relevant Extract of Finance Act, 2024 (No.2)-cgst.pdf"
+    ]
+  },
+  {
+    "form": "DRC-01B",
+    "title": "Intimation of difference in liability: GSTR-1 (or GSTR-1A) vs GSTR-3B",
+    "issued_under": "Rule 88C CGST Rules",
+    "what_it_means": "The system found that tax declared in GSTR-1 is higher than tax paid in GSTR-3B, beyond a limit set by the authorities. You must pay the difference or explain it. It is an automated alert, not a human-issued notice.",
+    "severity": "pre_demand",
+    "reply_form": "Part B of DRC-01B (explain) and/or payment through DRC-03.",
+    "reply_time_limit": "7 days (per secondary sources; the primary text of Rule 88C was not retrievable, see SOURCES.md unverified list).",
+    "consequence_if_ignored": "GSTR-1 for later periods can be blocked (Rule 59(6)(d)), and the officer can proceed to recover the amount (DRC-01D, Section 79) or issue a demand notice.",
+    "typical_triggers": [
+      "Output tax in GSTR-1 higher than in GSTR-3B for the same month",
+      "Invoices reported in GSTR-1 but liability not paid through 3B"
+    ],
+    "what_to_prepare": [
+      "GSTR-1 (and GSTR-1A) and GSTR-3B for the month",
+      "Reason for difference, such as timing or amended invoices, with proof",
+      "DRC-03 payment with interest for any real shortfall"
+    ],
+    "sources": [
+      "https://gstcouncil.gov.in/sites/default/files/2024-05/gst-ct-38-2023.pdf",
+      "https://www.gstcouncil.gov.in/sites/default/files/2024-09/central-tax-12-2024-11072024.pdf"
+    ]
+  },
+  {
+    "form": "DRC-01C",
+    "title": "Intimation of difference in ITC claimed in GSTR-3B vs GSTR-2B",
+    "issued_under": "Rule 88D CGST Rules (inserted by Notification 38/2023-CT dated 4 Aug 2023)",
+    "what_it_means": "ITC you took in GSTR-3B is higher than ITC shown in GSTR-2B by more than the amount and percentage the GST Council recommends. The system intimates you in Part A (and by email). You must pay the excess ITC with interest or give a reason.",
+    "severity": "pre_demand",
+    "reply_form": "Part B of DRC-01C to state reasons, and/or DRC-03 to pay the excess ITC with Section 50 interest (payment details also go in Part B).",
+    "reply_time_limit": "Within 7 days of the intimation (Rule 88D).",
+    "consequence_if_ignored": "The officer can determine the amount under Section 73, 74 or 74A (74A from 1 Nov 2024), and GSTR-1/IFF of later periods can be blocked (Rule 59(6)(e)) until you pay or reply. Recovery can follow through DRC-01D under Section 79.",
+    "typical_triggers": [
+      "ITC in GSTR-3B Table 4 higher than GSTR-2B",
+      "ITC claimed on invoices not appearing in GSTR-2B"
+    ],
+    "what_to_prepare": [
+      "GSTR-2B and GSTR-3B for the month",
+      "Reason from the permitted list, such as ITC of an earlier month not availed earlier, import or SEZ credit not in 2B, with proof",
+      "DRC-03 payment with interest if the claim cannot be justified"
+    ],
+    "sources": [
+      "https://gstcouncil.gov.in/sites/default/files/2024-05/gst-ct-38-2023.pdf",
+      "https://gstcouncil.gov.in/sites/default/files/2024-10/ct-20-2024.pdf",
+      "https://taxguru.in/goods-and-service-tax/rule-88d-regulation-dealing-gstr-3b-gstr-2b-differences.html"
+    ]
+  },
+  {
+    "form": "DRC-01D",
+    "title": "Intimation of recovery from electronic credit ledger or cash ledger",
+    "issued_under": "Section 79 CGST Act; Rule 142B CGST Rules",
+    "what_it_means": "When you do not pay or explain a DRC-01B or DRC-01C amount, the officer can tell you that the amount will be recovered from your ledgers.",
+    "severity": "demand",
+    "reply_form": "Reply in the portal form or pay through DRC-03.",
+    "reply_time_limit": "7 days (Notification 38/2023-CT as summarised; confirm on the notice itself).",
+    "consequence_if_ignored": "Recovery under Section 79, which can include debit of ledgers and bank attachment.",
+    "typical_triggers": [
+      "No reply or payment to DRC-01B or DRC-01C"
+    ],
+    "what_to_prepare": [
+      "Proof of payment or reply already filed",
+      "Reconciliation supporting your stand"
+    ],
+    "sources": [
+      "https://gstcouncil.gov.in/sites/default/files/2024-05/gst-ct-38-2023.pdf"
+    ]
+  },
+  {
+    "form": "REG-03",
+    "title": "Notice for seeking additional information or clarification on a registration application",
+    "issued_under": "Section 25 CGST Act; Rule 9(2) CGST Rules",
+    "what_it_means": "The officer needs more documents or clarification before approving a new GST registration. Your application is on hold until you reply.",
+    "severity": "compliance",
+    "reply_form": "REG-04 (clarification, information or documents).",
+    "reply_time_limit": "Within 7 working days from the date of receipt of the notice (Rule 9(2), rules as on 24.09.2021).",
+    "consequence_if_ignored": "The application can be rejected in REG-05.",
+    "typical_triggers": [
+      "Address proof or rent agreement unclear",
+      "Photo or identity mismatch",
+      "Doubts about the business place"
+    ],
+    "what_to_prepare": [
+      "Clear address proof (rent agreement, electricity bill, consent letter)",
+      "Identity and photos of promoters",
+      "Bank account proof"
+    ],
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/24092021-CGST-Rules-2017-Part-A-Rules.pdf"
+    ]
+  },
+  {
+    "form": "REG-31",
+    "title": "Intimation of suspension of registration and of discrepancies (with demand to explain)",
+    "issued_under": "Rule 21A CGST Rules (sub-rule (2A) as amended by Notification 38/2023-CT and 12/2024-CT)",
+    "what_it_means": "Your registration is suspended or about to be, often because GSTR-1 shows more outward supplies than GSTR-3B, or ITC is out of line with the rules. You get a chance to explain.",
+    "severity": "cancellation",
+    "reply_form": "Reply on the portal against the REG-31 intimation.",
+    "reply_time_limit": "30 days from the date of intimation (Rule 21A(2A) as summarised from the notifications).",
+    "consequence_if_ignored": "A show cause notice for cancellation (REG-17) can follow. While suspended you cannot make supplies or claim refunds.",
+    "typical_triggers": [
+      "GSTR-1 outward supplies exceed GSTR-3B beyond the limit",
+      "ITC taken in violation of Section 16 or Rule 86B"
+    ],
+    "what_to_prepare": [
+      "Reconciliation of GSTR-1 and GSTR-3B",
+      "Payment proof for any short-paid tax with interest"
+    ],
+    "sources": [
+      "https://gstcouncil.gov.in/sites/default/files/2024-05/gst-ct-38-2023.pdf",
+      "https://www.gstcouncil.gov.in/sites/default/files/2024-09/central-tax-12-2024-11072024.pdf",
+      "https://cbic-gst.gov.in/pdf/24092021-CGST-Rules-2017-Part-A-Rules.pdf"
+    ]
+  },
+  {
+    "form": "REG-17",
+    "title": "Show cause notice for cancellation of registration",
+    "issued_under": "Section 29(2) CGST Act; Rule 22(1) CGST Rules",
+    "what_it_means": "The officer proposes to cancel your GST registration and gives reasons, for example not filing returns for the prescribed period, no business at the declared address, wrongful ITC, or issuing invoices without supply.",
+    "severity": "cancellation",
+    "reply_form": "REG-18 (reply to the show cause notice). If the officer is satisfied he drops the case in REG-20; otherwise he cancels in REG-19.",
+    "reply_time_limit": "Within 7 working days from the date of service of the notice (Rule 22(1)). The officer passes the order within 30 days of your reply.",
+    "consequence_if_ignored": "Registration is cancelled in REG-19. You can apply for revocation (REG-21) within 90 days of the cancellation order, extendable by up to 180 days (Rule 23 as amended from 1 Oct 2023).",
+    "typical_triggers": [
+      "Returns not filed (composition: beyond three months for the annual return; others: for the prescribed continuous period)",
+      "Business not found at the registered address",
+      "ITC claimed in violation of Section 16",
+      "Registration taken but business not started within 6 months (voluntary)"
+    ],
+    "what_to_prepare": [
+      "File all pending returns and pay dues, interest and late fee (this drops cancellation for non-filing)",
+      "Address proof and proof of business activity",
+      "Reply on REG-18 with documents on the portal"
+    ],
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/24092021-CGST-Rules-2017-Part-A-Rules.pdf",
+      "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf",
+      "https://gstcouncil.gov.in/sites/default/files/2024-05/gst-ct-38-2023.pdf"
+    ]
+  },
+  {
+    "form": "GSTR-3A",
+    "title": "Notice to a return defaulter",
+    "issued_under": "Section 46 CGST Act; Rule 68 CGST Rules",
+    "what_it_means": "You did not file a required return (GSTR-3B, GSTR-1 or annual return). The system or officer asks you to file it now.",
+    "severity": "compliance",
+    "reply_form": "File the missing return (for example GSTR-3B) with tax, interest and late fee.",
+    "reply_time_limit": "Within fifteen days of the notice (Section 46).",
+    "consequence_if_ignored": "The officer can assess your tax to the best of his judgment under Section 62 (ASMT-13), within five years of the annual return due date, and can start cancellation of registration.",
+    "typical_triggers": [
+      "GSTR-3B or GSTR-1 not filed for a tax period",
+      "Annual return GSTR-9 not filed when due"
+    ],
+    "what_to_prepare": [
+      "Books and sales and purchase data for the missing period",
+      "Cash for tax, interest and late fee",
+      "Filed return acknowledgement as proof"
+    ],
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf"
+    ]
+  },
+  {
+    "form": "CMP-05",
+    "title": "Show cause notice to a composition taxpayer",
+    "issued_under": "Section 10 CGST Act; Rule 6(4) CGST Rules",
+    "what_it_means": "The officer thinks you are not eligible for the composition scheme (for example turnover over the limit or ineligible supplies) and asks why you should not be moved to the regular scheme.",
+    "severity": "compliance",
+    "reply_form": "CMP-06 (reply); the officer decides in CMP-07.",
+    "reply_time_limit": "Within 15 days of receipt of the notice (Rule 6(4), rules as on 24.09.2021). The officer's order follows within 30 days of the reply.",
+    "consequence_if_ignored": "Your composition option is withdrawn, and you may be liable to pay tax at regular rates (with interest and penalty) from the date of ineligibility.",
+    "typical_triggers": [
+      "Turnover crossed the composition limit",
+      "Inter-state or other disallowed supplies made",
+      "Returns not filed"
+    ],
+    "what_to_prepare": [
+      "Turnover statement for the year",
+      "Proof that you stayed within the scheme's conditions",
+      "Records of ineligible supplies, if any"
+    ],
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/24092021-CGST-Rules-2017-Part-A-Rules.pdf"
+    ]
+  },
+  {
+    "form": "ADT-01",
+    "title": "Notice for conducting audit",
+    "issued_under": "Section 65(3) CGST Act; Rule 101(2) CGST Rules",
+    "what_it_means": "The department will audit your books and records at your premises or its office. You get advance notice and must produce records.",
+    "severity": "scrutiny",
+    "reply_form": "No reply form; produce records on the audit date. Findings are communicated in ADT-02.",
+    "reply_time_limit": "Notice must be given at least fifteen working days before the audit starts (Section 65(3)). The audit should finish within three months of starting, extendable by up to six more months (Section 65(4)).",
+    "consequence_if_ignored": "Non-cooperation can lead to inspection or search under Section 67 and a demand on available records. Findings in ADT-02 can result in DRC-01A or DRC-01.",
+    "typical_triggers": [
+      "Selected under the department's audit plan",
+      "Risk flags such as ITC mismatch or low tax payment"
+    ],
+    "what_to_prepare": [
+      "Books of accounts, sales and purchase registers, invoices",
+      "GSTR-1, 3B, 2B, 9 and 9C with reconciliations",
+      "Bank statements and e-way bills",
+      "A named person to handle the audit"
+    ],
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf",
+      "https://cbic-gst.gov.in/pdf/24092021-CGST-Rules-2017-Part-A-Rules.pdf"
+    ]
+  }
+]

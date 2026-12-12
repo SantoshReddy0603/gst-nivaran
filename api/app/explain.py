@@ -1,0 +1,240 @@
+"""Plain-language explanation of a notice: templates (en, hi) plus optional model rewrite."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+from pydantic import BaseModel
+
+from . import kb, llm
+from .models import Citation, Deadline, Explanation, NoticeExtraction
+
+IST = timezone(timedelta(hours=5, minutes=30))
+SPEECH = {"en": "en-IN", "hi": "hi-IN", "kn": "kn-IN", "ta": "ta-IN", "te": "te-IN", "mr": "mr-IN",
+          "gu": "gu-IN", "bn": "bn-IN"}
+LANG_NAME = {"en": "English", "hi": "Hindi", "kn": "Kannada", "ta": "Tamil", "te": "Telugu",
+             "mr": "Marathi", "gu": "Gujarati", "bn": "Bengali"}
+
+# kb section ids and labels cited per form
+CITES: dict[str, list[tuple[str, str]]] = {
+    "ASMT-10": [("61", "Section 61, CGST Act"), ("16(2)(aa)", "Section 16(2)(aa), CGST Act")],
+    "DRC-01A": [("74A", "Section 74A, CGST Act"), ("50", "Section 50, CGST Act")],
+    "DRC-01": [("73", "Section 73, CGST Act"), ("74A", "Section 74A, CGST Act")],
+    "DRC-01C": [("Rule 88D", "Rule 88D, CGST Rules")],
+    "REG-17": [("29 and Rule 21/21A/22", "Section 29 and Rule 22, CGST Act and Rules")],
+    "GSTR-3A": [("46", "Section 46, CGST Act")],
+}
+
+RULE_TEXT = {
+    "ASMT-10": ("30 days from service of notice (Section 61(3), Rule 99)",
+                "नोटिस मिलने की तारीख़ से 30 दिन (धारा 61(3), नियम 99)"),
+    "DRC-01A": ("Date written in the notice (Rule 142(1A) fixes no number of days)",
+                "नोटिस में लिखी तारीख़ (नियम 142(1A) में दिनों की संख्या तय नहीं है)"),
+    "DRC-01": ("Date stated in the notice (Rule 142(4))", "नोटिस में लिखी तारीख़ (नियम 142(4))"),
+    "REG-17": ("7 working days from service of notice (Rule 22(1))",
+               "नोटिस मिलने से 7 कार्य-दिवस (नियम 22(1))"),
+}
+
+
+def money(v: Optional[float]) -> str:
+    if v is None:
+        return ""
+    s = f"{v:,.0f}" if float(v).is_integer() else f"{v:,.2f}"
+    return "Rs " + s
+
+
+class Texts(BaseModel):
+    headline: str
+    what_it_means: str
+    if_ignored: str
+    steps: list[str]
+    documents_needed: list[str]
+
+
+def _period(n: NoticeExtraction, hi: bool) -> str:
+    return n.tax_period.label if n.tax_period and n.tax_period.label else ("संबंधित अवधि" if hi else "the notice period")
+
+
+def template_en(n: NoticeExtraction) -> Texts:
+    amt = n.amounts.tax if n.amounts else None
+    due = n.reply_due_date or "the date in the notice"
+    rf = n.reply_form or "the reply form"
+    per = _period(n, False)
+    e = kb.notice_entry(n.form)
+    if n.form == "ASMT-10":
+        what = (f"The tax officer checked your returns for {per} and found that the input tax credit (ITC) "
+                f"you claimed in GSTR-3B is more than the ITC shown in GSTR-2B"
+                + (f", a difference of {money(amt)}" if amt else "") +
+                ". This is a request to explain, not yet a demand for tax.")
+        steps = [f"Note the reply date: {due}.",
+                 "Match your purchase register against GSTR-2B invoice by invoice (the Reconcile step does this).",
+                 "Ask suppliers whose invoices are missing in GSTR-2B to file or amend their GSTR-1.",
+                 "If you accept any part, reverse that ITC or pay the tax and interest through DRC-03.",
+                 f"File your reply in {rf} on the portal with supporting documents, after a CA review."]
+        docs = [f"GSTR-1, GSTR-3B and GSTR-2B for {per}", "Purchase register",
+                "Purchase invoices, proof of receipt of goods and payment proof", "Supplier correspondence"]
+    elif n.form == "DRC-01A":
+        what = ("Before issuing a formal show cause notice, the officer has told you the tax he believes is "
+                "payable" + (f": {money(amt)}" if amt else "") +
+                ". You can pay it through DRC-03, or give your side in Part B if you disagree.")
+        steps = [f"Note the date to pay or reply: {due}.",
+                 "Check the officer's computation of tax and interest against your own reconciliation.",
+                 "Pay the amount you accept through DRC-03.",
+                 "Give reasons and documents for any disputed amount in Part B of DRC-01A.",
+                 "Have a CA review before filing."]
+        docs = ["Computation shown in Part A of the notice", "Your ITC reconciliation with GSTR-2B",
+                "Invoices and payment proof for disputed items", "DRC-03 challan for any amount paid"]
+    elif n.form == "REG-17":
+        what = ("The officer is asking why your GST registration should not be cancelled. The notice "
+                "says you have not filed returns for a continuous period." )
+        steps = [f"Note the reply date: {due} (7 working days from service).",
+                 "File all pending returns (GSTR-3B, GSTR-1) with tax, interest and late fee.",
+                 f"File your reply in {rf} with proof of the returns filed.",
+                 "Attend the hearing if one is fixed, and keep the acknowledgement.",
+                 "Have a CA review before filing."]
+        docs = ["Filed return acknowledgements (ARN)", "Proof of tax, interest and late fee paid",
+                "Reason for the delay, if any"]
+    else:
+        what = (e["what_it_means"] if e else "The tax department has sent you a notice that needs a reply.")
+        steps = [f"Note the reply date: {due}.", "Read the notice fully and list what it asks for.",
+                 "Collect the documents it refers to.", f"Prepare and file your reply ({rf}).",
+                 "Have a CA review before filing."]
+        docs = list(e["what_to_prepare"]) if e else ["The notice", "Returns and records for the period"]
+    ignored = (e["consequence_if_ignored"] if e else
+               "Ignoring the notice can lead to an order against you, with interest and penalty.")
+    ignored = re.split(r"(?<=\.)\s", ignored)
+    headline = f"{n.form or 'GST'} notice: {n.form_title or 'reply needed'}"
+    return Texts(headline=headline, what_it_means=what, if_ignored=" ".join(ignored[:2]),
+                 steps=steps, documents_needed=docs)
+
+
+def template_hi(n: NoticeExtraction) -> Texts:
+    amt = n.amounts.tax if n.amounts else None
+    due = n.reply_due_date or "नोटिस में लिखी तारीख़"
+    rf = n.reply_form or "उचित फ़ॉर्म"
+    per = _period(n, True)
+    a = f" ({money(amt)})" if amt else ""
+    ca = "दाखिल करने से पहले अपने CA से जाँच करा लें।"
+    if n.form == "ASMT-10":
+        return Texts(
+            headline="आपके रिटर्न में अंतर मिला है: कर अधिकारी ने स्पष्टीकरण माँगा है (ASMT-10)",
+            what_it_means=(f"कर अधिकारी ने {per} के आपके रिटर्न की जाँच की और पाया कि GSTR-3B में लिया गया "
+                           f"इनपुट टैक्स क्रेडिट (ITC) GSTR-2B में दिखने वाले ITC से ज़्यादा है{a}। यह अभी कर की "
+                           "माँग नहीं है, केवल स्पष्टीकरण माँगा गया है।"),
+            if_ignored=("समय पर जवाब न देने पर अधिकारी आगे की कार्यवाही कर सकता है, जैसे ऑडिट या जाँच, "
+                        "या कर, ब्याज और जुर्माने की माँग।"),
+            steps=[f"जवाब की अंतिम तारीख़ नोट करें: {due}।",
+                   "अपने खरीद रजिस्टर को GSTR-2B से बीजक-दर-बीजक मिलाएँ (यह ऐप यही करता है)।",
+                   "जिन सप्लायर के बीजक GSTR-2B में नहीं दिख रहे, उनसे GSTR-1 दाखिल या संशोधित करने को कहें।",
+                   "जो अंतर आप मानते हैं, उसका ITC वापस करें या DRC-03 से कर और ब्याज जमा करें।",
+                   f"पोर्टल पर {rf} में सहायक दस्तावेज़ों के साथ जवाब दें। {ca}"],
+            documents_needed=[f"{per} के GSTR-1, GSTR-3B और GSTR-2B", "खरीद रजिस्टर",
+                              "खरीद बीजक, माल मिलने और भुगतान का प्रमाण", "सप्लायर से हुआ पत्राचार"])
+    if n.form == "DRC-01A":
+        return Texts(
+            headline="कर देनदारी की पूर्व-सूचना (DRC-01A): भुगतान करें या भाग B में जवाब दें",
+            what_it_means=("कारण बताओ नोटिस जारी करने से पहले अधिकारी ने आपको बताया है कि उनके अनुसार "
+                           f"आपसे कर{a} देय है। आप यह राशि DRC-03 से जमा कर सकते हैं, या सहमत न होने पर "
+                           "भाग B में अपना पक्ष रख सकते हैं।"),
+            if_ignored=("जवाब या भुगतान न करने पर अधिकारी कारण बताओ नोटिस (DRC-01) जारी कर सकता है, "
+                        "जिसमें ब्याज और जुर्माना जुड़ सकता है।"),
+            steps=[f"भुगतान या जवाब की तारीख़ नोट करें: {due}।",
+                   "अधिकारी की कर और ब्याज की गणना को अपने मिलान से जाँचें।",
+                   "जो राशि आप मानते हैं, उसे DRC-03 से जमा करें।",
+                   "जिस राशि पर असहमति है, उसके कारण और दस्तावेज़ DRC-01A के भाग B में दें।",
+                   ca],
+            documents_needed=["नोटिस के भाग A में दी गई गणना", "GSTR-2B के साथ आपका ITC मिलान",
+                              "विवादित बीजकों के कागज़ात और भुगतान का प्रमाण", "जमा की गई राशि का DRC-03 चालान"])
+    if n.form == "REG-17":
+        return Texts(
+            headline="पंजीकरण रद्द करने का कारण बताओ नोटिस (REG-17): 7 कार्य-दिवस में REG-18 में जवाब दें",
+            what_it_means=("अधिकारी पूछ रहा है कि आपका GST पंजीकरण रद्द क्यों न किया जाए। नोटिस के अनुसार आपने "
+                           "लगातार लंबी अवधि तक रिटर्न दाखिल नहीं किए हैं।"),
+            if_ignored=("समय पर जवाब न देने पर पंजीकरण रद्द हो सकता है। फिर आप GST चालान जारी नहीं कर पाएँगे, "
+                        "और बकाया कर, ब्याज व विलंब शुल्क की देनदारी बनी रहेगी।"),
+            steps=[f"जवाब की अंतिम तारीख़ नोट करें: {due} (नोटिस मिलने से 7 कार्य-दिवस)।",
+                   "सभी बकाया रिटर्न (GSTR-3B, GSTR-1) कर, ब्याज और विलंब शुल्क के साथ दाखिल करें।",
+                   f"रिटर्न दाखिल करने के प्रमाण के साथ {rf} में जवाब दें।",
+                   "सुनवाई की तारीख़ तय हो तो उपस्थित हों और पावती सँभालकर रखें।",
+                   ca],
+            documents_needed=["दाखिल रिटर्न की पावती (ARN)", "भरे गए कर, ब्याज और विलंब शुल्क का प्रमाण",
+                              "देरी का कारण, यदि कोई हो"])
+    return Texts(
+        headline=f"GST विभाग का नोटिस ({n.form or 'नोटिस'}): जवाब देना ज़रूरी है",
+        what_it_means=("कर विभाग ने आपको एक नोटिस भेजा है जिसका निर्धारित समय में जवाब देना ज़रूरी है। "
+                       "नोटिस में माँगी गई जानकारी और दस्तावेज़ ध्यान से पढ़ें।"),
+        if_ignored="जवाब न देने पर आपके विरुद्ध आदेश पारित हो सकता है, जिसमें ब्याज और जुर्माना शामिल हो सकता है।",
+        steps=[f"जवाब की अंतिम तारीख़ नोट करें: {due}।", "नोटिस पूरा पढ़ें और माँगी गई चीज़ों की सूची बनाएँ।",
+               "संबंधित दस्तावेज़ इकट्ठा करें।", f"{rf} में जवाब तैयार कर दाखिल करें।", ca],
+        documents_needed=["नोटिस की प्रति", f"{per} के रिटर्न और रिकॉर्ड"])
+
+
+def build_deadline(n: NoticeExtraction, hi: bool, today: Optional[datetime] = None) -> Deadline:
+    days = None
+    if n.reply_due_date:
+        now = (today or datetime.now(IST)).date()
+        days = (datetime.fromisoformat(n.reply_due_date).date() - now).days
+    en_rule, hi_rule = RULE_TEXT.get(n.form or "", ("Date stated in the notice", "नोटिस में लिखी तारीख़"))
+    return Deadline(date=n.reply_due_date, days_left=days, rule=hi_rule if hi else en_rule)
+
+
+def build_citations(n: NoticeExtraction) -> list[Citation]:
+    out = []
+    for sid, label in CITES.get(n.form or "", []):
+        c = kb.cite(sid, label)
+        if c:
+            out.append(Citation(**c))
+    return out
+
+
+def _llm_rewrite(n: NoticeExtraction, base: Texts, lang: str) -> Optional[Texts]:
+    entry = kb.notice_entry(n.form)
+    sections = [s for s in (kb.section(i) for i, _ in CITES.get(n.form or "", [])) if s]
+    instructions = (
+        f"You write short, simple explanations of Indian GST notices for small traders, in {LANG_NAME[lang]}. "
+        "Use ONLY the facts in the KB ENTRY, SECTIONS, NOTICE and DRAFT given. Do not add any new legal "
+        "claim, section number, deadline, amount or penalty. Keep numbers and dates exactly as given. "
+        "Reply with one JSON object with keys headline, what_it_means (2-4 sentences), if_ignored "
+        "(1-2 sentences), steps (list of strings), documents_needed (list of strings). No prose outside JSON.")
+    payload = json.dumps({
+        "KB_ENTRY": entry, "SECTIONS": sections,
+        "NOTICE": n.model_dump(by_alias=True, exclude={"raw_text"}), "DRAFT": base.model_dump(),
+    }, ensure_ascii=False)
+    out = llm.complete(instructions, payload, max_tokens=1800)
+    m = re.search(r"\{.*\}", out or "", re.S)
+    if not m:
+        return None
+    try:
+        return Texts.model_validate(json.loads(m.group(0)))
+    except Exception:
+        return None
+
+
+CACHE_FILE = Path(__file__).parent / "cache" / "explain.json"
+
+
+def _cached(n: NoticeExtraction, lang: str) -> Optional[Texts]:
+    """Pre-generated explanation for a built-in sample notice (matched by form and reference no)."""
+    if not CACHE_FILE.exists() or not n.reference_no:
+        return None
+    hit = json.loads(CACHE_FILE.read_text(encoding="utf-8")).get(f"{n.form}|{n.reference_no}", {}).get(lang)
+    return Texts.model_validate(hit) if hit else None
+
+
+def explain(n: NoticeExtraction, lang: str = "en", today: Optional[datetime] = None,
+            use_cache: bool = True) -> Explanation:
+    hit = _cached(n, lang) if use_cache else None
+    if hit:
+        return Explanation(lang=lang, speech_lang=SPEECH[lang], deadline=build_deadline(n, lang == "hi", today),
+                           citations=build_citations(n), **hit.model_dump())
+    texts = template_hi(n) if lang == "hi" else template_en(n)
+    used = "hi" if lang == "hi" else "en"
+    rewritten = _llm_rewrite(n, texts, lang) if llm.enabled() else None
+    if rewritten:
+        texts, used = rewritten, lang
+    # without a model only en and hi are available; the reply says which language it is in
+    return Explanation(lang=used, speech_lang=SPEECH[used], deadline=build_deadline(n, used == "hi", today),
+                       citations=build_citations(n), **texts.model_dump())

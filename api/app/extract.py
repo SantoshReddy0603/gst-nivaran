@@ -1,0 +1,351 @@
+"""Rule-based notice extraction (no API key needed) and the extraction pipeline."""
+from __future__ import annotations
+
+import io
+import re
+from datetime import date, datetime, timedelta
+from typing import Optional
+
+import pdfplumber
+
+from .errors import ApiError
+from .gstin import GSTIN_RE
+from .models import Amounts, ByHead, Discrepancy, NoticeExtraction, TaxPeriod
+from .parsing import to_date, to_float
+
+# form -> (title, severity, reply form, default sections, reply days or None, working days?)
+FORMS: dict[str, dict] = {
+    "ASMT-10": dict(title="Notice for intimating discrepancies in the return after scrutiny",
+                    severity="scrutiny", reply="ASMT-11", sections=["Section 61", "Rule 99"], days=30),
+    "DRC-01A": dict(title="Intimation of tax ascertained as being payable (pre-show-cause notice)",
+                    severity="pre_demand", reply="DRC-01A Part B", sections=["Rule 142(1A)"], days=None),
+    "DRC-01": dict(title="Show cause notice for demand of tax", severity="demand", reply="DRC-06",
+                   sections=["Rule 142(1)"], days=None),
+    "DRC-01B": dict(title="Intimation of difference in liability reported in GSTR-1 and GSTR-3B",
+                    severity="pre_demand", reply="DRC-01B Part B", sections=["Rule 88C"], days=7),
+    "DRC-01C": dict(title="Intimation of difference in ITC claimed in GSTR-3B and available in GSTR-2B",
+                    severity="pre_demand", reply="DRC-01C Part B", sections=["Rule 88D"], days=7),
+    "REG-17": dict(title="Show cause notice for cancellation of registration", severity="cancellation",
+                   reply="REG-18", sections=["Section 29(2)", "Rule 22"], days=7, working=True),
+    "REG-03": dict(title="Notice for seeking clarification in respect of the registration application",
+                   severity="compliance", reply="REG-04", sections=["Rule 9(2)"], days=7, working=True),
+    "REG-31": dict(title="Intimation of suspension of registration", severity="cancellation",
+                   reply="Portal reply to REG-31", sections=["Rule 21A"], days=30),
+    "GSTR-3A": dict(title="Notice to return defaulter", severity="compliance",
+                    reply="File the pending return", sections=["Section 46"], days=15),
+    "CMP-05": dict(title="Show cause notice for denial of composition option", severity="compliance",
+                   reply="CMP-06", sections=["Rule 6(4)"], days=15),
+}
+FORM_RE = re.compile(r"\b(ASMT|DRC|REG|GSTR|CMP|ADT)\s*[-‐-–]?\s*(\d{1,2}[A-D]?)\b", re.I)
+MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+DATE_RE = (r"(\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{4}-\d{2}-\d{2}|"
+           r"\d{1,2}[ -](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ -,]*\d{2,4})")
+NUM = r"\d[\d,]*(?:\.\d+)?"
+
+
+def pdf_text(data: bytes) -> str:
+    try:
+        with pdfplumber.open(io.BytesIO(data)) as pdf:
+            return "\n".join((p.extract_text() or "") for p in pdf.pages)
+    except Exception as exc:
+        raise ApiError("bad_pdf", f"Could not read the PDF: {exc}", 422)
+
+
+def detect_form(text: str) -> Optional[str]:
+    # prefer an explicit "FORM GST XXX-NN" heading, longest known name first
+    cands = [f"{a.upper()}-{n.upper()}" for a, n in FORM_RE.findall(text)]
+    for c in cands:
+        if c in FORMS:
+            return c
+    return cands[0] if cands else None
+
+
+def _first(pattern: str, text: str, flags: int = re.I | re.M) -> Optional[str]:
+    m = re.search(pattern, text, flags)
+    return m.group(1).strip() if m else None
+
+
+def _iso(s: Optional[str]) -> Optional[str]:
+    d = to_date(s)
+    if d is None and s:
+        m = re.match(r"(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ -,]*(\d{2,4})", s)
+        if m:
+            y = int(m.group(3))
+            d = date(y + 2000 if y < 100 else y, MONTHS.index(m.group(2).lower()) + 1, int(m.group(1)))
+    return d.isoformat() if d else None
+
+
+def add_working_days(d: date, n: int) -> date:
+    while n:
+        d += timedelta(days=1)
+        if d.weekday() < 5:
+            n -= 1
+    return d
+
+
+def _month_range(text: str) -> Optional[tuple[date, date]]:
+    mm = "|".join(m for m in ("january february march april may june july august september october "
+                              "november december").split())
+    m = re.search(rf"\b({mm})\s+(\d{{4}})\s*(?:to|-|till)\s*({mm})\s+(\d{{4}})", text, re.I)
+    if not m:
+        return None
+    full = "january february march april may june july august september october november december".split()
+    a, b = full.index(m.group(1).lower()) + 1, full.index(m.group(3).lower()) + 1
+    y2 = int(m.group(4))
+    nxt = date(y2 + (b == 12), b % 12 + 1, 1)
+    return date(int(m.group(2)), a, 1), nxt - timedelta(days=1)
+
+
+def _tax_period(text: str) -> Optional[TaxPeriod]:
+    fy = re.search(r"\b(?:FY|F\.Y\.|financial year)\s*[:\-]?\s*(\d{4})\s*[-–/]\s*(\d{2,4})", text, re.I)
+    rng = re.search(rf"{DATE_RE}\s*(?:to|-|till)\s*{DATE_RE}", text, re.I)
+    if fy:
+        y = int(fy.group(1))
+        return TaxPeriod(**{"from": f"{y}-04-01", "to": f"{y + 1}-03-31",
+                            "label": f"FY {y}-{str(y + 1)[-2:]}"})
+    mr = _month_range(text)
+    if mr:
+        label = f"{mr[0].strftime('%b %Y')} to {mr[1].strftime('%b %Y')}"
+        return TaxPeriod(**{"from": mr[0].isoformat(), "to": mr[1].isoformat(), "label": label})
+    if rng:
+        a, b = _iso(rng.group(1)), _iso(rng.group(2))
+        if a and b:
+            return TaxPeriod(**{"from": a, "to": b, "label": f"{a} to {b}"})
+    return None
+
+
+def _nums(line: str) -> list[float]:
+    return [to_float(x) for x in re.findall(NUM, line)]
+
+
+def _amounts(text: str) -> Optional[Amounts]:
+    # OCR output may draw tables as | a | b |; drop the pipes and separator rows
+    lines = [re.sub(r"\s*\|\s*", "  ", ln).strip() for ln in text.splitlines()
+             if not re.fullmatch(r"[\s|:\-]+", ln)]
+    heads = ("igst", "cgst", "sgst", "cess")
+    diff = next((ln for ln in lines if re.match(r"(?:total\s+)?(?:difference|excess)\b", ln, re.I)
+                 and len(_nums(ln)) >= 4), None)
+    if diff:
+        n = _nums(diff)
+        by = ByHead(**dict(zip(heads, n[:4])))
+        total = n[4] if len(n) >= 5 else sum(n[:4])
+        return Amounts(tax=total, interest=0.0, penalty=0.0, total=total, by_head=by)
+    # tax / interest / penalty / total table (DRC style)
+    tot = next((ln for ln in lines if re.match(r"total\b", ln, re.I) and len(_nums(ln)) >= 4), None)
+    if tot:
+        n = _nums(tot)
+        by = {}
+        for h in heads:
+            row = next((ln for ln in lines if re.match(h + r"\b", ln, re.I) and _nums(ln)), None)
+            by[h] = _nums(row)[0] if row else 0.0
+        return Amounts(tax=n[0], interest=n[1], penalty=n[2], total=n[3], by_head=ByHead(**by))
+    tot_diff = _first(rf"total\s+difference[^:\n]*:\s*Rs\.?\s*({NUM})", text)
+    if tot_diff:
+        t = to_float(tot_diff)
+        return Amounts(tax=t, interest=0.0, penalty=0.0, total=t)
+    tax = _first(rf"\btax\s*(?:amount)?\s*(?:of|:)?\s*Rs\.?\s*({NUM})", text)
+    if tax:
+        i = _first(rf"interest\s*(?:of|:)?\s*Rs\.?\s*({NUM})", text)
+        p = _first(rf"penalty\s*(?:of|:)?\s*Rs\.?\s*({NUM})", text)
+        t, i2, p2 = to_float(tax), to_float(i), to_float(p)
+        return Amounts(tax=t, interest=i2, penalty=p2, total=t + i2 + p2)
+    return None
+
+
+def _discrepancies(text: str, form: Optional[str], amounts: Optional[Amounts]) -> list[Discrepancy]:
+    low = text.lower()
+    amt = amounts.tax if amounts else None
+    if "gstr-3b" in low and "gstr-2b" in low:
+        return [Discrepancy(description="ITC claimed in GSTR-3B exceeds ITC available in GSTR-2B",
+                            amount=amt)]
+    if form == "REG-17" or "not filed returns" in low:
+        return [Discrepancy(description="Returns not filed for a continuous period of six months",
+                            amount=None)]
+    return []
+
+
+def _sections(text: str, default: list[str]) -> list[str]:
+    found: list[str] = []
+    sec = r"(\d{1,3}[A-Z]?(?:\s?\(\w{1,3}\))*)"
+    for m in re.finditer(rf"\bsection[s]?\s+{sec}(?:\s*(?:/|,|and)\s*{sec})*", text, re.I):
+        for g in re.findall(sec, m.group(0)):
+            found.append("Section " + g.replace(" ", ""))
+    for m in re.finditer(r"\brule[s]?\s+(\d{1,3}[A-Z]?(?:\s?\(\w{1,3}\))*)", text, re.I):
+        found.append("Rule " + m.group(1).replace(" ", ""))
+    out: list[str] = []
+    for s in found + default:
+        if s not in out:
+            out.append(s)
+    # drop a bare section when a more specific clause of the same section is listed
+    return [s for s in out if not any(o != s and o.startswith(s + "(") for o in out)]
+
+
+def confidence(found: list[bool], has_form: bool) -> float:
+    """Share of expected fields found; below 1.0 whenever any is missing."""
+    if not has_form:
+        return 0.2
+    return round(0.3 + 0.69 * sum(found) / len(found), 2) if not all(found) else 1.0
+
+
+def extract_rules(text: str) -> NoticeExtraction:
+    form = detect_form(text)
+    info = FORMS.get(form or "", {})
+    gstin = None
+    m = re.search(r"GSTIN[^\n:]*[:\-]?\s*(\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z])", text, re.I)
+    if m:
+        gstin = m.group(1).upper()
+    else:
+        m = GSTIN_RE.search(text)
+        gstin = m.group(0) if m else None
+    name = _first(r"^\s*(?:legal\s+name|name(?:\s+of\s+(?:the\s+)?(?:taxpayer|person))?|trade\s+name)\s*[:\-]\s*(.+)$", text)
+    ref = _first(r"(?:reference\s*no\.?|ref\.?\s*no\.?|notice\s*no\.?)\s*[:\-]?\s*([A-Z0-9][A-Z0-9/\-]{5,})", text)
+    issue = _iso(_first(rf"^\s*(?:date(?:\s+of\s+issue)?)\s*[:\-]\s*{DATE_RE}", text))
+    due = _iso(_first(rf"(?:last\s+date[^:\n]*|due\s+date|reply\s+(?:on\s+or\s+)?before|on\s+or\s+before)\s*[:\-]?\s*{DATE_RE}", text))
+    if not due and issue and info.get("days"):
+        d0 = date.fromisoformat(issue)
+        due = (add_working_days(d0, info["days"]) if info.get("working")
+               else d0 + timedelta(days=info["days"])).isoformat()
+    amounts = _amounts(text)
+    period = _tax_period(text)
+    found = [bool(form), bool(gstin), bool(ref), bool(issue), bool(due), bool(period), bool(name)]
+    if info.get("severity") in ("scrutiny", "pre_demand", "demand"):
+        found.append(amounts is not None)  # money notices must carry amounts
+    note = NoticeExtraction(
+        form=form, form_title=info.get("title"), severity=info.get("severity"), gstin=gstin,
+        legal_name=name, reference_no=ref, issue_date=issue, reply_due_date=due, tax_period=period,
+        sections=_sections(text, info.get("sections", [])) if form else [], amounts=amounts,
+        discrepancies=_discrepancies(text, form, amounts), reply_form=info.get("reply"),
+        confidence=confidence(found, bool(form)), extracted_by="rules", raw_text=text[:4000])
+    return note
+
+
+# ---- pipeline ----------------------------------------------------------------
+
+LLM_INSTRUCTIONS = (
+    "You extract fields from an Indian GST notice. Reply with one JSON object only, no prose. Keys: "
+    "form (e.g. ASMT-10), form_title, severity (scrutiny|pre_demand|demand|cancellation|compliance), "
+    "gstin, legal_name, reference_no, issue_date (YYYY-MM-DD), reply_due_date (YYYY-MM-DD), "
+    "tax_period {from, to, label}, sections (list like 'Section 61'), "
+    "amounts {tax, interest, penalty, total, by_head {igst, cgst, sgst, cess}} in rupees as numbers, "
+    "discrepancies [{description, amount}], reply_form. Use null for anything not in the text. "
+    "Never invent values."
+)
+
+
+def _checked_amounts(a: Optional[Amounts]) -> Optional[Amounts]:
+    """Cross-check money fields: total = tax + interest + penalty, heads add up to the tax."""
+    if a is None:
+        return None
+    a = a.model_copy(deep=True)
+    heads = sum(a.by_head.model_dump().values()) if a.by_head else 0.0
+    if a.tax is None and heads:
+        a.tax = round(heads, 2)
+    if a.tax is None:
+        return None
+    a.interest = a.interest or 0.0
+    a.penalty = a.penalty or 0.0
+    calc = round(a.tax + a.interest + a.penalty, 2)
+    if a.total is None:
+        a.total = calc
+    elif abs(a.total - calc) > 1:
+        return None  # figures contradict each other; do not trust them
+    if a.by_head and abs(heads - a.tax) > 1:
+        a.by_head = None
+    return a
+
+
+def merge(rules: NoticeExtraction, model: NoticeExtraction, model_id: str) -> NoticeExtraction:
+    """Rules win on exact fields, the model fills gaps, amounts are cross-checked."""
+    from .gstin import is_valid
+    r, m = rules.model_dump(by_alias=True), model.model_dump(by_alias=True)
+    out = dict(r)
+    used = False  # True when the model supplied at least one value
+    for k, v in m.items():
+        if k in ("raw_text", "extracted_by", "confidence", "amounts", "discrepancies"):
+            continue
+        if r.get(k) in (None, "", []) and v not in (None, "", []):
+            if k == "gstin" and not is_valid(str(v)):
+                continue
+            out[k], used = v, True
+    if r.get("gstin") and not is_valid(r["gstin"]) and m.get("gstin") and is_valid(m["gstin"]):
+        out["gstin"], used = m["gstin"], True
+    mine = _checked_amounts(rules.amounts)
+    if mine is None or mine.by_head is None:
+        theirs = _checked_amounts(model.amounts)
+        if theirs and (mine is None or theirs.tax == mine.tax):
+            mine, used = theirs, True
+    out["amounts"] = mine.model_dump() if mine else None
+    discs = [d.model_dump() for d in (rules.discrepancies or model.discrepancies)]
+    if not rules.discrepancies and model.discrepancies:
+        used = True
+    for d in discs:
+        if d["amount"] is None and mine and len(discs) == 1 and rules.form != "REG-17":
+            d["amount"] = mine.tax
+    out["discrepancies"] = discs
+    note = NoticeExtraction.model_validate(out)
+    info = FORMS.get(note.form or "", {})
+    found = [bool(note.form), bool(note.gstin), bool(note.reference_no), bool(note.issue_date),
+             bool(note.reply_due_date), bool(note.tax_period), bool(note.legal_name)]
+    if info.get("severity") in ("scrutiny", "pre_demand", "demand"):
+        found.append(note.amounts is not None)
+    note.confidence = confidence(found, bool(note.form))
+    note.extracted_by = model_id  # the model output was parsed and cross-checked against the rules
+    return note
+
+
+def _llm_extract(text: str) -> Optional[tuple[NoticeExtraction, str]]:
+    import json
+
+    from . import llm
+    model_id = llm.extract_model()
+    out = llm.complete(LLM_INSTRUCTIONS, text[:6000], model=model_id)
+    m = re.search(r"\{.*\}", out or "", re.S)
+    if not m:
+        return None
+    try:
+        data = json.loads(m.group(0))
+        data = {k: v for k, v in data.items() if k in NoticeExtraction.model_fields}
+        data.pop("raw_text", None)
+        return NoticeExtraction.model_validate(data), model_id
+    except Exception:
+        return None
+
+
+def extract_from_text(text: str, use_model: bool = True) -> NoticeExtraction:
+    from . import llm
+    base = extract_rules(text)
+    if not (use_model and llm.enabled()):
+        return base
+    got = _llm_extract(text)
+    return merge(base, got[0], got[1]) if got else base
+
+
+def extract_from_image(data: bytes, mime: str) -> NoticeExtraction:
+    from . import llm
+    if not llm.enabled():
+        raise ApiError("ocr_unavailable",
+                       "Reading photos needs the OCR model, which is not configured on this server. "
+                       "Upload the PDF or paste the notice text instead.", 503)
+    text = llm.complete("Transcribe all text in this image exactly, line by line. Output only the text.",
+                        "Transcribe this GST notice.", image=(data, mime), max_tokens=3000, timeout=45)
+    if not text:
+        raise ApiError("ocr_unavailable", "The OCR model could not read this image.", 503)
+    return extract_from_text(text)
+
+
+MAX_BYTES = 4 * 1024 * 1024
+
+
+def extract_from_file(name: str, ctype: str, data: bytes) -> NoticeExtraction:
+    if len(data) > MAX_BYTES:
+        raise ApiError("file_too_large", "File is larger than 4 MB.", 413)
+    n = (name or "").lower()
+    if data[:5] == b"%PDF-" or n.endswith(".pdf"):
+        text = pdf_text(data)
+        if len(text.strip()) < 40:  # scanned PDF with no text layer
+            raise ApiError("ocr_unavailable", "This PDF has no text layer. Upload a photo (JPG/PNG) "
+                           "when OCR is available, or paste the text.", 422)
+        return extract_from_text(text)
+    if data[:3] == b"\xff\xd8\xff" or data[:8] == b"\x89PNG\r\n\x1a\n":
+        return extract_from_image(data, "image/png" if data[:2] == b"\x89P" else "image/jpeg")
+    raise ApiError("unsupported_file", "Upload a PDF, JPG or PNG file.", 415)
