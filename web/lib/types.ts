@@ -158,6 +158,28 @@ export interface ModelInfo {
   pipeline?: string[];
 }
 
+export type OutwardStatus = "short_paid" | "excess_paid" | "matched";
+
+export interface OutwardTax extends HeadAmounts {
+  taxable?: number;
+  total: number;
+}
+
+export interface OutwardResult {
+  summary: {
+    months: number;
+    short_paid_months: number;
+    short_paid_total: number;
+    short_paid_by_head: HeadAmounts;
+    excess_paid_total: number;
+    gstr1_total: number;
+    gstr3b_total: number;
+  };
+  rows: { period: string; gstr1: OutwardTax; gstr3b: OutwardTax; difference: OutwardTax; status: OutwardStatus; note: string }[];
+  next_steps: string[];
+  citations: Citation[];
+}
+
 export type NoticeStatus = "new" | "reconciled" | "drafted" | "filed";
 
 // Browser-only record kept in localStorage.
