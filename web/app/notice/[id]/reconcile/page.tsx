@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { reconcileFiles, sampleReconcile } from "@/lib/api";
 import { updateNotice, useNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
+import { FileField } from "@/components/FileField";
 import { Button, Card, ErrorState, LinkButton, PageSkeleton, SectionTitle } from "@/components/ui";
 import { NoticeNav } from "@/components/NoticeNav";
 import { ReconResult } from "@/components/ReconResult";
@@ -87,11 +88,11 @@ export default function ReconcilePage() {
               <SectionTitle>{t("yourFiles")}</SectionTitle>
               <div>
                 <label htmlFor="b2" className="mb-1 block text-sm font-semibold">{t("gstr2bLabel")}</label>
-                <input id="b2" data-testid="gstr2b-input" type="file" multiple accept=".json,.xlsx,application/json" onChange={(e) => setB2(Array.from(e.target.files ?? []))} className="block w-full rounded-lg border border-line p-2 text-sm" />
+                <FileField id="b2" testId="gstr2b-input" multiple accept=".json,.xlsx,application/json" onFiles={setB2} />
               </div>
               <div>
                 <label htmlFor="reg" className="mb-1 block text-sm font-semibold">{t("registerLabel")}</label>
-                <input id="reg" data-testid="register-input" type="file" accept=".xlsx,.csv" onChange={(e) => setReg(e.target.files?.[0] ?? null)} className="block w-full rounded-lg border border-line p-2 text-sm" />
+                <FileField id="reg" testId="register-input" accept=".xlsx,.csv" onFiles={(f) => setReg(f[0] ?? null)} />
               </div>
               <Button type="submit" disabled={busy || !reg || !b2.length}>
                 {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("findMismatch")}

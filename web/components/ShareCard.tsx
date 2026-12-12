@@ -8,7 +8,7 @@ import { fmtDate } from "@/lib/utils";
 import { Button, Card } from "./ui";
 
 export function ShareCard({ rec }: { rec: StoredNotice }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [copied, setCopied] = useState(false);
   const [err, setErr] = useState(false);
 
@@ -30,7 +30,7 @@ export function ShareCard({ rec }: { rec: StoredNotice }) {
   async function whatsapp() {
     setErr(false);
     try {
-      const msg = t("shareMsg").replace("{form}", rec.notice.form ?? "GST").replace("{date}", fmtDate(rec.notice.reply_due_date));
+      const msg = t("shareMsg").replace("{form}", rec.notice.form ?? "GST").replace("{date}", fmtDate(rec.notice.reply_due_date, lang));
       window.open(`https://wa.me/?text=${encodeURIComponent(`${msg}\n${await link()}`)}`, "_blank", "noopener");
     } catch {
       setErr(true);

@@ -17,7 +17,7 @@ const CLS: Record<NoticeStatus, string> = {
 };
 
 function Followups({ n }: { n: StoredNotice }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const total = n.reconciliation?.suppliers.length ?? 0;
   if (!total) return null;
   const f = Object.values(n.followups ?? {});
@@ -25,13 +25,13 @@ function Followups({ n }: { n: StoredNotice }) {
   return (
     <p className="mt-1 text-sm text-muted" data-testid="followups">
       {t("suppliersMessaged").replace("{n}", String(f.length)).replace("{m}", String(total))}
-      {next && <> &middot; {t("nextFollowUp")} {fmtDate(next)}</>}
+      {next && <> &middot; {t("nextFollowUp")} {fmtDate(next, lang)}</>}
     </p>
   );
 }
 
 export default function Inbox() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const list = useNotices();
   const label: Record<NoticeStatus, string> = {
     new: t("statusNew"), reconciled: t("statusReconciled"), drafted: t("statusDrafted"), filed: t("statusFiled"),
@@ -59,7 +59,7 @@ export default function Inbox() {
                       <Badge className={CLS[st]} data-testid="status">{label[st]}</Badge>
                     </div>
                     <p className="mt-1 text-sm text-muted">
-                      {n.notice.tax_period?.label ?? ""} &middot; {t("replyBy")} {fmtDate(n.notice.reply_due_date)}
+                      {n.notice.tax_period?.label ?? ""} &middot; {t("replyBy")} {fmtDate(n.notice.reply_due_date, lang)}
                     </p>
                     <Followups n={n} />
                     <p className="mt-1">{n.filed ? <span className="text-sm text-muted">{t("filed")}</span> : <DaysLeft due={n.notice.reply_due_date} />}</p>

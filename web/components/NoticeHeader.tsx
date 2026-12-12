@@ -3,12 +3,12 @@ import { CalendarPlus } from "lucide-react";
 import type { NoticeExtraction } from "@/lib/types";
 import { daysLeft, fmtDate, inr } from "@/lib/utils";
 import { downloadIcs } from "@/lib/ics";
-import { useLang } from "@/lib/i18n";
+import { tOr, useLang } from "@/lib/i18n";
 import { Button, Card } from "./ui";
 import { SeverityBadge } from "./SeverityBadge";
 
 export function DaysLeft({ due, big }: { due: string | null; big?: boolean }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const d = daysLeft(due);
   if (d === null) return <span className="text-muted">-</span>;
   const urgent = d < 7;
@@ -24,7 +24,7 @@ export function DaysLeft({ due, big }: { due: string | null; big?: boolean }) {
 }
 
 export function NoticeHeader({ n }: { n: NoticeExtraction }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const d = daysLeft(n.reply_due_date);
   return (
     <Card className="space-y-4">
@@ -33,10 +33,10 @@ export function NoticeHeader({ n }: { n: NoticeExtraction }) {
         <SeverityBadge severity={n.severity} />
         {n.extracted_by === "mock" && <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">Sample</span>}
       </div>
-      {n.form_title && <p className="text-sm text-muted">{n.form_title}</p>}
+      {n.form_title && <p className="text-sm text-muted">{tOr(t, lang, "ft" + (n.form ?? "").replace("-", ""), n.form_title)}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("replyBy")} {fmtDate(n.reply_due_date)}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("replyBy")} {fmtDate(n.reply_due_date, lang)}</p>
           <div className={`mt-1 rounded-lg p-3 ${d !== null && d < 7 ? "bg-red-50" : "bg-brand-soft"}`}>
             <DaysLeft due={n.reply_due_date} big />
           </div>

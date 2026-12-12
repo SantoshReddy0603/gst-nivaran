@@ -37,7 +37,7 @@ const FOLLOW_UP_DAYS = 3;
 export function ReconResult({ r, onReset, id, followups = {} }: {
   r: Reconciliation; onReset: () => void; id: string; followups?: NonNullable<StoredNotice["followups"]>;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const s = r.summary;
   const setFollow = (gstin: string, v: { sentOn: string; followUp: string } | null) => {
     const next = { ...followups };
@@ -132,7 +132,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
                   <td className="px-3 py-2"><StatusBadge s={x.status} /></td>
                   <td className="px-3 py-2"><p className="font-medium">{x.supplier_name}</p><p className="text-xs text-muted">{x.supplier_gstin}</p>{x.gstr2b_gstin && x.gstr2b_gstin !== x.supplier_gstin && <p className="text-xs text-orange-800">In 2B under {x.gstr2b_gstin}</p>}</td>
                   <td className="px-3 py-2">{x.invoice_no}</td>
-                  <td className="whitespace-nowrap px-3 py-2">{fmtDate(x.invoice_date)}</td>
+                  <td className="whitespace-nowrap px-3 py-2">{fmtDate(x.invoice_date, lang)}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-right">{inr(cell(x) ? cell(x)!.igst + cell(x)!.cgst + cell(x)!.sgst + cell(x)!.cess : 0)}</td>
                   <td className={`whitespace-nowrap px-3 py-2 text-right font-semibold ${x.itc_at_risk ? "text-red-700" : ""}`}>{inr(x.itc_at_risk)}</td>
                 </tr>
@@ -150,7 +150,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
               </div>
               <p className="mt-2 font-medium">{x.supplier_name}</p>
               {x.gstr2b_gstin && x.gstr2b_gstin !== x.supplier_gstin && <p className="text-xs text-orange-800">Books: {x.supplier_gstin}. GSTR-2B: {x.gstr2b_gstin}</p>}
-              <p className="text-xs text-muted">{x.invoice_no} &middot; {fmtDate(x.invoice_date)}</p>
+              <p className="text-xs text-muted">{x.invoice_no} &middot; {fmtDate(x.invoice_date, lang)}</p>
               <p className="mt-1 text-xs text-muted">{x.note}</p>
             </li>
           ))}
@@ -200,7 +200,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
                   </div>
                   {f && (
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                      <span className="text-muted">{t("sentOn")} {fmtDate(f.sentOn)}.</span>
+                      <span className="text-muted">{t("sentOn")} {fmtDate(f.sentOn, lang)}.</span>
                       <label htmlFor={`fu-${sp.gstin}`} className="font-medium">{t("followUpBy")}</label>
                       <input
                         id={`fu-${sp.gstin}`} type="date" value={f.followUp} min={isoToday()}

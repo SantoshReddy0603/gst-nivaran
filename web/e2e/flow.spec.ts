@@ -154,3 +154,16 @@ test("outward check: sample shows short-paid months", async ({ page }) => {
   const [f] = await Promise.all([page.waitForEvent("download"), page.getByTestId("outward-template").click()]);
   expect(f.suggestedFilename()).toBe("outward-template.csv");
 });
+
+test("Hindi notice page translates title, discrepancy, deadline and month", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("gstn.lang", "hi"));
+  await page.goto("/");
+  await page.getByTestId("sample-asmt10-itc").click();
+  await expect(page.getByText("स्क्रूटनी के बाद रिटर्न में विसंगतियों की सूचना का नोटिस")).toBeVisible();
+  await expect(page.getByText("नोटिस मिलने के 30 दिन के भीतर")).toBeVisible();
+  await expect(page.getByText("GSTR-2B में उपलब्ध ITC से अधिक है")).toBeVisible();
+  await expect(page.getByText(/\d+ जन॰ 2027/).first()).toBeVisible();
+  await expect(page.getByTestId("days-left").first()).not.toContainText(/days? left/);
+  await page.getByRole("link", { name: "Find the mismatch" }).or(page.locator('a[href$="/reconcile"]').first()).first().click();
+  await expect(page.getByText("कोई फाइल नहीं चुनी गई").first()).toBeVisible();
+});

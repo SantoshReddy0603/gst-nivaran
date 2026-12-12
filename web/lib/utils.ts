@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import type { Lang } from "./types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -20,16 +21,31 @@ export function localizeText(s: string, dates: Record<string, string> = {}): str
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export function fmtDate(iso: string | null | undefined): string {
+export function fmtDate(iso: string | null | undefined, lang: Lang = "en"): string {
   if (!iso) return "-";
   const d = new Date(iso + "T00:00:00");
   if (isNaN(d.getTime())) return iso;
+  if (lang !== "en") {
+    // Latin digits, like the amounts, with the month name in the chosen language
+    return new Intl.DateTimeFormat(`${lang}-IN-u-nu-latn`, { day: "numeric", month: "short", year: "numeric" }).format(d);
+  }
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+// Turns "3 Jan 2027" inside API text into the chosen language's month name.
+export function localizeDates(s: string, lang: Lang): string {
+  if (lang === "en") return s;
+  return s.replace(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})\b/g, (_, d: string, m: string, y: string) =>
+    fmtDate(`${y}-${String(MONTHS.indexOf(m) + 1).padStart(2, "0")}-${d.padStart(2, "0")}`, lang),
+  );
+}
+
 // "2025-07" -> "Jul 2025"
-export function monthLabel(ym: string): string {
+export function monthLabel(ym: string, lang: Lang = "en"): string {
   const [y, m] = ym.split("-");
+  if (lang !== "en" && /^\d{4}-\d{2}$/.test(ym)) {
+    return new Intl.DateTimeFormat(`${lang}-IN-u-nu-latn`, { month: "short", year: "numeric" }).format(new Date(`${ym}-01T00:00:00`));
+  }
   const name = MONTHS[Number(m) - 1];
   return name ? `${name} ${y}` : ym;
 }

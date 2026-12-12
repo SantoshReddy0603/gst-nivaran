@@ -6,6 +6,7 @@ import { outwardFiles, outwardSample, outwardTemplate } from "@/lib/api";
 import { useLang, type Dict } from "@/lib/i18n";
 import { download, inr, monthLabel } from "@/lib/utils";
 import type { OutwardResult, OutwardStatus } from "@/lib/types";
+import { FileField } from "@/components/FileField";
 import { Badge, Button, Card, EmptyState, ErrorState, SectionTitle } from "@/components/ui";
 
 const CHIP: Record<OutwardStatus, string> = {
@@ -31,7 +32,7 @@ const CITE_KEYS: Record<string, keyof Dict> = {
 const HEADS = ["igst", "cgst", "sgst", "cess"] as const;
 
 export default function OutwardPage() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [g1, setG1] = useState<File | null>(null);
   const [g3, setG3] = useState<File | null>(null);
   const [res, setRes] = useState<OutwardResult | null>(null);
@@ -80,11 +81,11 @@ export default function OutwardPage() {
           <SectionTitle>{t("yourFiles")}</SectionTitle>
           <div>
             <label htmlFor="g1" className="mb-1 block text-sm font-semibold">{t("gstr1Label")}</label>
-            <input id="g1" data-testid="gstr1-input" type="file" accept=".csv,.xlsx,.json" onChange={(e) => setG1(e.target.files?.[0] ?? null)} className="block w-full rounded-lg border border-line p-2 text-sm" />
+            <FileField id="g1" testId="gstr1-input" accept=".csv,.xlsx,.json" onFiles={(f) => setG1(f[0] ?? null)} />
           </div>
           <div>
             <label htmlFor="g3" className="mb-1 block text-sm font-semibold">{t("gstr3bLabel")}</label>
-            <input id="g3" data-testid="gstr3b-input" type="file" accept=".csv,.xlsx,.json" onChange={(e) => setG3(e.target.files?.[0] ?? null)} className="block w-full rounded-lg border border-line p-2 text-sm" />
+            <FileField id="g3" testId="gstr3b-input" accept=".csv,.xlsx,.json" onFiles={(f) => setG3(f[0] ?? null)} />
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button type="submit" disabled={busy || !g1 || !g3}>
@@ -142,7 +143,7 @@ export default function OutwardPage() {
                 <tbody className="divide-y divide-line" data-testid="outward-rows">
                   {res.rows.map((r) => (
                     <tr key={r.period} title={r.note}>
-                      <td className="whitespace-nowrap px-3 py-2 font-medium">{monthLabel(r.period)}</td>
+                      <td className="whitespace-nowrap px-3 py-2 font-medium">{monthLabel(r.period, lang)}</td>
                       <td className="px-3 py-2"><Badge className={CHIP[r.status]}>{label[r.status]}</Badge></td>
                       <td className="whitespace-nowrap px-3 py-2 text-right">{inr(r.gstr1.total)}</td>
                       <td className="whitespace-nowrap px-3 py-2 text-right">{inr(r.gstr3b.total)}</td>
@@ -156,7 +157,7 @@ export default function OutwardPage() {
               {res.rows.map((r) => (
                 <li key={r.period} className="rounded-xl border border-line bg-white p-3">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-medium">{monthLabel(r.period)}</span>
+                    <span className="font-medium">{monthLabel(r.period, lang)}</span>
                     <Badge className={CHIP[r.status]}>{label[r.status]}</Badge>
                   </div>
                   <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 text-sm">
