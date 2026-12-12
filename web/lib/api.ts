@@ -34,7 +34,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError("Could not reach the server. Check your connection and try again.");
   }
   if (!res.ok) {
-    let msg = `Request failed (${res.status}).`;
+    let msg = res.status === 413
+      ? "The upload is too large. Keep the files under 4 MB in total and try again."
+      : `Request failed (${res.status}).`;
     try {
       const j = await res.json();
       if (j?.error?.message) msg = j.error.message;
