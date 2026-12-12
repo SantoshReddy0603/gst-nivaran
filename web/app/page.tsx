@@ -7,7 +7,7 @@ import { prepareUpload } from "@/lib/image";
 import { createNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
 import type { NoticeExtraction, Sample } from "@/lib/types";
-import { Badge, Button, Card, ErrorState, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, ErrorState, LinkButton, Skeleton } from "@/components/ui";
 
 export default function Home() {
   const { t } = useLang();
@@ -129,6 +129,16 @@ export default function Home() {
             ref={camRef} type="file" hidden accept="image/*" capture="environment"
             onChange={(e) => onFile(e.target.files?.[0])} aria-label={t("takePhoto")}
           />
+        </Card>
+      </section>
+
+      <section aria-labelledby="out-h">
+        <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 id="out-h" className="text-base font-semibold">{t("outwardTitle")}</h2>
+            <p className="text-sm text-muted">{t("outwardCard")}</p>
+          </div>
+          <LinkButton href="/outward" variant="outline">{t("outwardOpen")}</LinkButton>
         </Card>
       </section>
 

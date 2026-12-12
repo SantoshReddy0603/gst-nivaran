@@ -8,7 +8,7 @@ export function cn(...inputs: ClassValue[]) {
 export function inr(n: number | null | undefined): string {
   if (n === null || n === undefined) return "-";
   const frac = Math.abs(n % 1) > 0.004;
-  return "Rs " + n.toLocaleString("en-IN", { minimumFractionDigits: frac ? 2 : 0, maximumFractionDigits: frac ? 2 : 0 });
+  return (n < 0 ? "-Rs " : "Rs ") + Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: frac ? 2 : 0, maximumFractionDigits: frac ? 2 : 0 });
 }
 
 // Rewrites "Rs 118,000" style amounts and ISO dates inside canned text.
@@ -25,6 +25,13 @@ export function fmtDate(iso: string | null | undefined): string {
   const d = new Date(iso + "T00:00:00");
   if (isNaN(d.getTime())) return iso;
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+// "2025-07" -> "Jul 2025"
+export function monthLabel(ym: string): string {
+  const [y, m] = ym.split("-");
+  const name = MONTHS[Number(m) - 1];
+  return name ? `${name} ${y}` : ym;
 }
 
 export function isoToday(offsetDays = 0): string {

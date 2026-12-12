@@ -138,3 +138,19 @@ test("batch supplier follow-ups are tracked and shown in the inbox", async ({ pa
   await page.reload();
   await expect(page.getByTestId("followups")).toContainText("next follow-up");
 });
+
+test("outward check: sample shows short-paid months", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Check outward tax" }).click();
+  await expect(page).toHaveURL(/\/outward$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("GSTR-1 vs GSTR-3B");
+  await page.getByRole("button", { name: "Try sample files" }).click();
+  await expect(page.getByTestId("short-total")).toHaveText("Rs 36,000");
+  await expect(page.getByTestId("excess-total")).toHaveText("Rs 1,000");
+  const rows = page.getByTestId("outward-rows").locator("tr");
+  await expect(rows).toHaveCount(6);
+  await expect(rows.nth(3)).toContainText("Jul 2025");
+  await expect(rows.nth(3)).toContainText("Short paid");
+  const [f] = await Promise.all([page.waitForEvent("download"), page.getByTestId("outward-template").click()]);
+  expect(f.suggestedFilename()).toBe("outward-template.csv");
+});

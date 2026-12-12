@@ -1,5 +1,5 @@
 import type {
-  Explanation, Lang, ModelInfo, NoticeExtraction, Reconciliation, ReplyDraft, Sample, Taxpayer,
+  Explanation, Lang, ModelInfo, NoticeExtraction, OutwardResult, Reconciliation, ReplyDraft, Sample, Taxpayer,
 } from "./types";
 import { daysLeft, fmtDate, inr, isoToday, localizeText } from "./utils";
 import { makePdf } from "./mockpdf";
@@ -10,6 +10,7 @@ import reconMock from "../mocks/reconciliation-asmt10-itc.json";
 import n1 from "../mocks/notice-asmt10-itc.json";
 import n2 from "../mocks/notice-drc01a-itc.json";
 import n3 from "../mocks/notice-reg17-nonfiling.json";
+import outwardMock from "../mocks/outward.json";
 import n4 from "../mocks/notice-drc01-scn.json";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
@@ -39,6 +40,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
       if (j?.error?.message) msg = j.error.message;
       const friendly: Record<string, string> = {
         empty_file: "That file is empty. Please choose the file again.",
+        missing_file: "Please choose both the GSTR-1 and the GSTR-3B file.",
         bad_register: "We could not read the purchase register. Please upload it as .xlsx or .csv.",
         empty_register: "The purchase register has a header but no invoice rows. Please check the file.",
       };
@@ -216,6 +218,43 @@ export async function replyPdf(draft: ReplyDraft, reconciliation: Reconciliation
   } catch (e) {
     if (e instanceof ApiError) throw e;
     return mock();
+  }
+}
+
+export function outwardSample(): Promise<OutwardResult> {
+  return withFallback(
+    () => call<OutwardResult>("/api/reconcile/outward", json({ sample_id: "outward-short" })),
+    async () => {
+      await wait(500);
+      return outwardMock as unknown as OutwardResult;
+    },
+  );
+}
+
+export function outwardFiles(gstr1: File, gstr3b: File): Promise<OutwardResult> {
+  const fd = new FormData();
+  fd.append("gstr1", gstr1);
+  fd.append("gstr3b", gstr3b);
+  return withFallback(
+    () => call<OutwardResult>("/api/reconcile/outward", { method: "POST", body: fd }),
+    async () => {
+      await wait(800);
+      return outwardMock as unknown as OutwardResult;
+    },
+    false,
+  );
+}
+
+const TEMPLATE = "Period,Taxable value,IGST,CGST,SGST,Cess\n2025-04,500000,0,45000,45000,0\n2025-05,520000,36000,28800,28800,0\n";
+
+export async function outwardTemplate(): Promise<string> {
+  if (FORCE_MOCKS) return TEMPLATE;
+  try {
+    const res = await fetch(BASE + "/api/reconcile/outward/template");
+    if (!res.ok) throw new Error();
+    return await res.text();
+  } catch {
+    return TEMPLATE;
   }
 }
 
