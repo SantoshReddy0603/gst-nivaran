@@ -14,9 +14,19 @@ export function Header() {
         </Link>
         <nav className="flex items-center gap-1 text-sm font-medium" aria-label="Main">
           <Link href="/inbox" className="rounded-md px-2 py-2 hover:bg-brand-soft sm:px-3">{t("inbox")}</Link>
-          <Link href="/how-it-works" className="rounded-md px-2 py-2 hover:bg-brand-soft sm:px-3">
+          <Link
+            href="/how-it-works"
+            aria-label={t("howItWorks")}
+            title={t("howItWorks")}
+            className="rounded-md px-2 py-2 hover:bg-brand-soft sm:px-3"
+          >
             <span className="hidden sm:inline">{t("howItWorks")}</span>
-            <span className="sm:hidden">?</span>
+            <span
+              aria-hidden
+              className="grid h-6 w-6 place-items-center rounded-full border border-brand text-xs font-bold text-brand sm:hidden"
+            >
+              ?
+            </span>
           </Link>
         </nav>
         <label className="sr-only" htmlFor="lang">{t("language")}</label>

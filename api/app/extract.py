@@ -4,10 +4,11 @@ from __future__ import annotations
 import io
 import re
 from datetime import date, datetime, timedelta
-from typing import Optional
+from typing import Any, Optional
 
 import pdfplumber
 
+from . import kb
 from .errors import ApiError
 from .gstin import GSTIN_RE
 from .models import Amounts, ByHead, Discrepancy, NoticeExtraction, TaxPeriod
@@ -47,8 +48,8 @@ def pdf_text(data: bytes) -> str:
     try:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
             return "\n".join((p.extract_text() or "") for p in pdf.pages)
-    except Exception as exc:
-        raise ApiError("bad_pdf", f"Could not read the PDF: {exc}", 422)
+    except Exception:
+        raise ApiError("bad_pdf", "Could not read the PDF. Upload a text PDF or a clear photo.", 422)
 
 
 def detect_form(text: str) -> Optional[str]:
@@ -293,6 +294,38 @@ def merge(rules: NoticeExtraction, model: NoticeExtraction, model_id: str) -> No
     return note
 
 
+_CTRL = re.compile(r"[\x00-\x1f\x7f]")
+_ISO = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _s(v: Any, n: int) -> Optional[str]:
+    return _CTRL.sub(" ", v).strip()[:n] or None if isinstance(v, str) else None
+
+
+def clean_model_fields(data: dict) -> dict:
+    """Keep only well-formed model values; the notice text is untrusted and can steer the model."""
+    out: dict = {}
+    form = _s(data.get("form"), 20)
+    out["form"] = form if form in FORMS or (form and kb.notice_entry(form) and form.upper() == form) else None
+    for k, n in (("form_title", 120), ("legal_name", 150), ("reference_no", 60), ("reply_form", 80), ("gstin", 15)):
+        out[k] = _s(data.get(k), n)
+    if data.get("severity") in ("scrutiny", "pre_demand", "demand", "cancellation", "compliance"):
+        out["severity"] = data["severity"]
+    for k in ("issue_date", "reply_due_date"):
+        v = _s(data.get(k), 10)
+        out[k] = v if v and _ISO.fullmatch(v) else None
+    tp = data.get("tax_period")
+    if isinstance(tp, dict):
+        out["tax_period"] = {"from": _s(tp.get("from"), 10), "to": _s(tp.get("to"), 10), "label": _s(tp.get("label"), 40)}
+    secs = data.get("sections")
+    out["sections"] = [x for x in (_s(v, 40) for v in secs[:10]) if x] if isinstance(secs, list) else []
+    out["amounts"] = data.get("amounts") if isinstance(data.get("amounts"), dict) else None
+    ds = data.get("discrepancies")
+    out["discrepancies"] = [{"description": _s(d.get("description"), 300) or "", "amount": d.get("amount")}
+                            for d in ds[:20] if isinstance(d, dict)] if isinstance(ds, list) else []
+    return out
+
+
 def _llm_extract(text: str, timeout: float = 12) -> Optional[tuple[NoticeExtraction, str]]:
     import json
 
@@ -304,9 +337,7 @@ def _llm_extract(text: str, timeout: float = 12) -> Optional[tuple[NoticeExtract
         return None
     try:
         data = json.loads(m.group(0))
-        data = {k: v for k, v in data.items() if k in NoticeExtraction.model_fields}
-        data.pop("raw_text", None)
-        return NoticeExtraction.model_validate(data), model_id
+        return NoticeExtraction.model_validate(clean_model_fields(data)), model_id
     except Exception:
         return None
 

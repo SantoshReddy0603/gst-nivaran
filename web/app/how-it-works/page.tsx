@@ -7,12 +7,17 @@ import { useLang } from "@/lib/i18n";
 import { Badge, Card, ErrorState, SectionTitle, Skeleton } from "@/components/ui";
 
 const STEPS = [
-  ["Upload", "PDF or photo of the notice"],
-  ["Extract", "Rules read text PDFs; gemma-4-31b-it reads photos and the rest"],
-  ["Explain", "Plain language in 8 Indian languages"],
-  ["Reconcile", "Fixed matching engine, invoice by invoice"],
-  ["Reply", "Cited draft for your CA to review"],
-];
+  ["hwS1t", "hwS1"],
+  ["hwS2t", "hwS2"],
+  ["hwS3t", "hwS3"],
+  ["hwS4t", "hwS4"],
+  ["hwS5t", "hwS5"],
+] as const;
+
+const RECON = [
+  ["reconEngine", "97.9%", "4.6%"],
+  ["reconBase", "80.5%", "22.8%"],
+] as const;
 
 const pct = (v: number) => (v <= 1 ? (v * 100).toFixed(1) : v.toFixed(1)) + "%";
 const short = (id: string) => id.slice(0, 8);
@@ -38,14 +43,14 @@ export default function HowItWorks() {
       <h1 className="text-2xl font-bold">{t("howItWorks")}</h1>
 
       <section aria-labelledby="pipe">
-        <SectionTitle id="pipe">The pipeline</SectionTitle>
+        <SectionTitle id="pipe">{t("hwPipeline")}</SectionTitle>
         <ol className="flex flex-col items-stretch gap-1 md:flex-row md:gap-2">
           {STEPS.map(([title, text], i) => (
             <Fragment key={title}>
-              <li className={`flex-1 rounded-xl border p-4 ${title === "Extract" || title === "Reconcile" ? "border-brand bg-brand-soft" : "border-line bg-white"}`}>
-                <p className="text-xs font-semibold text-muted">Step {i + 1}</p>
-                <p className="font-bold text-brand">{title}</p>
-                <p className="mt-1 text-sm text-muted">{text}</p>
+              <li className={`flex-1 rounded-xl border p-4 ${i === 1 || i === 3 ? "border-brand bg-brand-soft" : "border-line bg-white"}`}>
+                <p className="text-xs font-semibold text-muted">{t("hwStep")} {i + 1}</p>
+                <p className="font-bold text-brand">{t(title)}</p>
+                <p className="mt-1 text-sm text-muted">{t(text)}</p>
               </li>
               {i < STEPS.length - 1 && (
                 <li aria-hidden className="grid place-items-center text-muted">
@@ -57,8 +62,32 @@ export default function HowItWorks() {
         </ol>
       </section>
 
+      <section aria-labelledby="recon">
+        <SectionTitle id="recon">{t("reconTitle")}</SectionTitle>
+        <Card className="space-y-3">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <caption className="mb-2 text-left text-sm text-muted">{t("reconCaption")}</caption>
+              <thead className="bg-paper text-xs uppercase text-muted">
+                <tr><th className="px-3 py-2 text-left">{t("reconMethod")}</th><th className="px-3 py-2 text-right">{t("reconLines")}</th><th className="px-3 py-2 text-right">{t("reconItc")}</th></tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {RECON.map(([k, acc, err]) => (
+                  <tr key={k}>
+                    <td className="px-3 py-2 font-medium">{t(k)}</td>
+                    <td className="px-3 py-2 text-right">{acc}</td>
+                    <td className="px-3 py-2 text-right">{err}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-sm text-muted">{t("reconMiss")}</p>
+        </Card>
+      </section>
+
       <section aria-labelledby="model">
-        <SectionTitle id="model">Model card</SectionTitle>
+        <SectionTitle id="model">{t("hwModelCard")}</SectionTitle>
         {err ? (
           <ErrorState message={err} onRetry={load} title={t("errorTitle")} retryLabel={t("retry")} />
         ) : !m ? (
@@ -66,10 +95,10 @@ export default function HowItWorks() {
         ) : (
           <Card className="space-y-5">
             <dl className="grid gap-3 text-sm sm:grid-cols-3">
-              <div><dt className="text-muted">Live extractor</dt><dd className="font-semibold break-words">{m.model}</dd></div>
-              <div><dt className="text-muted">Base model</dt><dd className="font-semibold break-words">{m.base_model}</dd></div>
+              <div><dt className="text-muted">{t("hwLive")}</dt><dd className="font-semibold break-words">{m.model}</dd></div>
+              <div><dt className="text-muted">{t("hwBaseModel")}</dt><dd className="font-semibold break-words">{m.base_model}</dd></div>
               {m.train_rows > 0 && (
-                <div><dt className="text-muted">Training rows</dt><dd className="font-semibold">{m.train_rows.toLocaleString("en-IN")}</dd></div>
+                <div><dt className="text-muted">{t("hwRows")}</dt><dd className="font-semibold">{m.train_rows.toLocaleString("en-IN")}</dd></div>
               )}
             </dl>
             {m.served && <p className="text-sm">{m.served}</p>}
@@ -81,7 +110,7 @@ export default function HowItWorks() {
                     {m.eval_set ? `Held-out set of ${m.eval_set.n} notices. ${m.eval_set.field_acc_note.charAt(0).toUpperCase()}${m.eval_set.field_acc_note.slice(1)}. Latency is ${m.eval_set.latency}.` : "Held-out notices"}
                   </caption>
                   <thead className="bg-paper text-xs uppercase text-muted">
-                    <tr><th className="px-3 py-2 text-left">Model</th><th className="px-3 py-2 text-right">Form accuracy</th><th className="px-3 py-2 text-right">Field accuracy</th><th className="px-3 py-2 text-right">Latency</th></tr>
+                    <tr><th className="px-3 py-2 text-left">{t("hwModel")}</th><th className="px-3 py-2 text-right">{t("hwForm")}</th><th className="px-3 py-2 text-right">{t("hwField")}</th><th className="px-3 py-2 text-right">{t("hwLatency")}</th></tr>
                   </thead>
                   <tbody className="divide-y divide-line">
                     {m.eval.map((r) => (
@@ -102,7 +131,7 @@ export default function HowItWorks() {
 
       {m && (m.pipeline || m.datasets || ft) && (
         <section aria-labelledby="adapt">
-          <SectionTitle id="adapt">Built with Adaption</SectionTitle>
+          <SectionTitle id="adapt">{t("hwAdaption")}</SectionTitle>
           <Card className="space-y-5">
             {m.pipeline && (
               <ol className="space-y-2">
@@ -129,7 +158,7 @@ export default function HowItWorks() {
               <div className="rounded-lg bg-brand-soft p-4 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-semibold text-brand-dark">{ft.tool}: {ft.base} ({ft.method})</p>
-                  <Badge className="bg-white text-brand-dark">{ft.served_live ? "Served live" : "Not served live"}</Badge>
+                  <Badge className="bg-white text-brand-dark">{ft.served_live ? t("hwServed") : t("hwNotServed")}</Badge>
                 </div>
                 <p className="mt-2">Won <strong>{pct(ft.best_win_rate_vs_base)}</strong> of comparisons against its base model. Run <span className="font-mono text-xs">{short(ft.run_id)}</span>.</p>
                 <p className="mt-1 text-muted">{ft.note}</p>
@@ -140,13 +169,13 @@ export default function HowItWorks() {
       )}
 
       <section aria-labelledby="priv">
-        <SectionTitle id="priv">Privacy and limits</SectionTitle>
+        <SectionTitle id="priv">{t("hwPrivacy")}</SectionTitle>
         <Card>
           <ul className="list-disc space-y-2 pl-5 text-sm">
-            <li>{t("privacy")} Your list of notices stays in this browser only and can be deleted from the inbox.</li>
-            <li>The mismatch table comes from a fixed matching engine, not from a language model, so the same files always give the same result.</li>
-            <li>Extraction can make mistakes on blurry photos. Check the details and use &quot;Looks wrong? Edit&quot;.</li>
-            <li>Explanations in Indian languages are machine-generated. Check important dates against the notice itself.</li>
+            <li>{t("privacy")} {t("hwP1")}</li>
+            <li>{t("hwP2")}</li>
+            <li>{t("hwP3")}</li>
+            <li>{t("hwP4")}</li>
             <li className="font-semibold">{t("disclaimer")}</li>
           </ul>
         </Card>

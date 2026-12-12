@@ -29,9 +29,10 @@ def extract(sid):
 
 
 def test_health_and_cors():
-    r = client.get("/api/health", headers={"Origin": "https://example.com"})
+    r = client.get("/api/health", headers={"Origin": "https://gst-nivaran.vercel.app"})
     assert r.json() == {"status": "ok", "version": "0.1.0", "model": "rules"}
-    assert r.headers["access-control-allow-origin"] == "*"
+    assert r.headers["access-control-allow-origin"] == "https://gst-nivaran.vercel.app"
+    assert "access-control-allow-origin" not in client.get("/api/health", headers={"Origin": "https://example.com"}).headers
 
 
 def test_samples_list_and_files():

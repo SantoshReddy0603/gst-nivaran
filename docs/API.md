@@ -3,7 +3,10 @@
 Base URL: `NEXT_PUBLIC_API_URL` (local: `http://localhost:8000`). All JSON bodies are UTF-8. Dates are ISO `YYYY-MM-DD`. Money is in rupees as numbers (two decimals). The API is stateless: nothing a user uploads is stored.
 
 Errors always look like `{"error": {"code": "string", "message": "human readable"}}` with a 4xx/5xx status.
-Codes added for uploads: `empty_file` (empty upload), `bad_register` (not a readable .xlsx/.csv), `empty_register` (header but no invoice rows), `ocr_unavailable`, `file_too_large`, `unsupported_file`, `bad_pdf`, `bad_columns`.
+Codes added for uploads: `empty_file` (empty upload), `bad_register` (not a readable .xlsx/.csv), `empty_register` (header but no invoice rows), `ocr_unavailable`, `file_too_large`, `unsupported_file`, `bad_pdf`, `bad_columns`, `too_many_rows` (413, over 200,000 rows in a sheet).
+Limits: notice file 4 MB, other uploads 10 MB each, whole request 40 MB, pasted notice text 200,000 characters, unpacked .xlsx 80 MB.
+
+CORS: allowed origins are `http://localhost:3000`, `http://127.0.0.1:3000`, `http://localhost:3001` and `https://*.vercel.app`; methods GET, POST, OPTIONS. Set `GST_CORS_ORIGINS` (comma separated) and `GST_CORS_REGEX` on the server to change them.
 
 ## GET /api/health
 `{"status": "ok", "version": "0.1.0", "model": "string"}`

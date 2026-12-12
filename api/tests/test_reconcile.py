@@ -289,3 +289,16 @@ def test_group_header_over_short_subheaders():
     from app.parsing import rows_to_invoices
     got = rows_to_invoices(rows)
     assert got[0].inv_no == "A1" and got[0].cgst == 90
+
+
+def test_one_digit_typo_on_same_date_matches_with_note():
+    rec = reconcile([inv("INV/177")], [inv("INV/178")])
+    assert [r["status"] for r in rec["rows"]] == ["matched"]
+    assert "INV/178" in rec["rows"][0]["note"]
+    assert rec["summary"]["excess_itc"] == 0
+
+
+def test_same_amount_bill_a_month_later_stays_apart():
+    rec = reconcile([inv("GST/24-25/0037", d=date(2024, 8, 1))], [inv("GST/24-25/0039", d=date(2024, 9, 1))])
+    assert statuses(rec) == {"GST/24-25/0037": "missing_in_2b", "GST/24-25/0039": "missing_in_books"}
+    assert rec["summary"]["excess_itc"] == 18000

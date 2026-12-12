@@ -1,18 +1,15 @@
 """GSTR-1 vs GSTR-3B outward tax comparison, month by month and tax head by tax head."""
 from __future__ import annotations
 
-import io
 import json
 import re
 from collections import defaultdict
 from datetime import date
 from typing import Any, Optional
 
-from openpyxl import load_workbook
-
 from . import kb
 from .errors import ApiError
-from .parsing import _decode, _match_field, _norm_header, _sheet_rows, period_of, read_csv, to_float
+from .parsing import _decode, _match_field, _norm_header, _sheet_rows, open_workbook, period_of, read_csv, to_float
 
 HEADS = ("igst", "cgst", "sgst", "cess")
 TOLERANCE = 1.0  # rupees; below this a month counts as matching (rounding)
@@ -83,7 +80,7 @@ def parse_summary(filename: str, data: bytes) -> list[dict]:
         if name.endswith(".json") or data.lstrip()[:1] in (b"{", b"["):
             return rows_from_json(json.loads(_decode(data)))
         if name.endswith((".xlsx", ".xlsm")):
-            wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
+            wb = open_workbook(data)
             err: Optional[ApiError] = None
             for ws in wb.worksheets:
                 try:
