@@ -3,11 +3,25 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ExternalLink, Square, Volume2 } from "lucide-react";
 import type { Explanation as Ex } from "@/lib/types";
 import { hasVoice, speak, speechSupported, stopSpeech } from "@/lib/speech";
-import { useLang } from "@/lib/i18n";
+import { tOr, useLang } from "@/lib/i18n";
+import { localizeDates } from "@/lib/utils";
 import { Button, Card, SectionTitle } from "./ui";
 
-export function ExplanationPanel({ e }: { e: Ex }) {
-  const { t } = useLang();
+const RULE = { ruleASMT10: 1, ruleDRC01A: 1, ruleDRC01: 1, ruleREG17: 1 };
+
+export function ExplanationPanel({ e: raw, form }: { e: Ex; form: string | null }) {
+  const { t, lang } = useLang();
+  const L = (s: string) => localizeDates(s, lang);
+  const e: Ex = {
+    ...raw,
+    headline: L(raw.headline),
+    what_it_means: L(raw.what_it_means),
+    if_ignored: L(raw.if_ignored),
+    steps: raw.steps.map(L),
+    documents_needed: raw.documents_needed.map(L),
+  };
+  const ruleKey = "rule" + (form ?? "").replace("-", "");
+  const rule = raw.deadline.rule && tOr(t, lang, ruleKey in RULE ? ruleKey : "ruleDefault", L(raw.deadline.rule));
   const supported = useSyncExternalStore(() => () => {}, speechSupported, () => false);
   const [playing, setPlaying] = useState(false);
   const [noVoice, setNoVoice] = useState(false);
@@ -49,7 +63,7 @@ export function ExplanationPanel({ e }: { e: Ex }) {
           <p className="font-semibold">{t("ifIgnored")}</p>
           <p>{e.if_ignored}</p>
         </div>
-        {e.deadline.rule && <p className="mt-3 text-sm text-muted">{e.deadline.rule}</p>}
+        {rule && <p className="mt-3 text-sm text-muted">{rule}</p>}
       </Card>
       <Card>
         <SectionTitle>{t("steps")}</SectionTitle>

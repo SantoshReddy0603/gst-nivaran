@@ -10,7 +10,7 @@ import { DaysLeft } from "@/components/NoticeHeader";
 import { SeverityBadge } from "@/components/SeverityBadge";
 
 export default function SharePage() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [p, setP] = useState<SharePayload | null | undefined>(undefined);
   const [copied, setCopied] = useState(false);
 
@@ -47,7 +47,7 @@ export default function SharePage() {
         {n.title && <p className="text-sm text-muted">{n.title}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("replyBy")} {fmtDate(n.due)}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("replyBy")} {fmtDate(n.due, lang)}</p>
             <div className={`mt-1 rounded-lg p-3 ${d !== null && d < 7 ? "bg-red-50" : "bg-brand-soft"}`}><DaysLeft due={n.due} big /></div>
           </div>
           <div>
@@ -57,7 +57,7 @@ export default function SharePage() {
         </div>
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
           {([
-            ["GSTIN", n.gstin], [t("taxpayer"), n.name], [t("refNo"), n.ref], [t("taxPeriod"), n.period], [t("issuedOn"), n.issued ? fmtDate(n.issued) : null],
+            ["GSTIN", n.gstin], [t("taxpayer"), n.name], [t("refNo"), n.ref], [t("taxPeriod"), n.period], [t("issuedOn"), n.issued ? fmtDate(n.issued, lang) : null],
           ] as const).map(([k, v]) => v && (
             <div key={k}><dt className="text-muted">{k}</dt><dd className="font-medium break-words">{v}</dd></div>
           ))}
@@ -95,7 +95,7 @@ export default function SharePage() {
                   <tr key={inv + i}>
                     <td className="px-3 py-2"><Badge className={STATUS[s]?.cls}>{STATUS[s]?.label ?? s}</Badge></td>
                     <td className="px-3 py-2"><p className="font-medium">{name}</p><p className="text-xs text-muted">{gstin}</p></td>
-                    <td className="whitespace-nowrap px-3 py-2">{inv}<p className="text-xs text-muted">{fmtDate(date)}</p></td>
+                    <td className="whitespace-nowrap px-3 py-2">{inv}<p className="text-xs text-muted">{fmtDate(date, lang)}</p></td>
                     <td className={`whitespace-nowrap px-3 py-2 text-right font-semibold ${risk ? "text-red-700" : ""}`}>{inr(risk)}</td>
                   </tr>
                 ))}

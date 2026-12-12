@@ -3,13 +3,18 @@ import { useState } from "react";
 import { Pencil } from "lucide-react";
 import type { NoticeExtraction } from "@/lib/types";
 import { fmtDate, inr } from "@/lib/utils";
-import { useLang } from "@/lib/i18n";
+import { tOr, useLang } from "@/lib/i18n";
 import { Button, Card, SectionTitle } from "./ui";
 
 const num = (s: string) => (s.trim() === "" || isNaN(Number(s)) ? 0 : Number(s));
 
+const DISC: Record<string, string> = {
+  "ITC claimed in GSTR-3B exceeds ITC available in GSTR-2B": "discItc",
+  "Returns not filed for a continuous period of six months": "discNonfiling",
+};
+
 export function FieldsTable({ n, onSave }: { n: NoticeExtraction; onSave: (n: NoticeExtraction) => void }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState<Record<string, string>>({});
   const a = n.amounts;
@@ -48,8 +53,8 @@ export function FieldsTable({ n, onSave }: { n: NoticeExtraction; onSave: (n: No
     ["GSTIN", "gstin", n.gstin ?? "-"],
     [t("refNo"), "reference_no", n.reference_no ?? "-"],
     [t("taxPeriod"), "period", n.tax_period?.label ?? "-"],
-    [t("issuedOn"), "", fmtDate(n.issue_date)],
-    [t("replyDue"), "due", fmtDate(n.reply_due_date), "date"],
+    [t("issuedOn"), "", fmtDate(n.issue_date, lang)],
+    [t("replyDue"), "due", fmtDate(n.reply_due_date, lang), "date"],
     [t("sections"), "sections", n.sections.join(", ") || "-"],
     [t("tax"), "tax", inr(a?.tax), "number"],
     [t("interest"), "interest", inr(a?.interest), "number"],
@@ -91,7 +96,7 @@ export function FieldsTable({ n, onSave }: { n: NoticeExtraction; onSave: (n: No
         <div className="mt-3 rounded-lg bg-accent-soft p-3 text-sm">
           <p className="font-semibold">{t("discrepancy")}</p>
           {n.discrepancies.map((d, i) => (
-            <p key={i}>{d.description}{d.amount ? ` (${inr(d.amount)})` : ""}</p>
+            <p key={i}>{tOr(t, lang, DISC[d.description] ?? "", d.description)}{d.amount ? ` (${inr(d.amount)})` : ""}</p>
           ))}
         </div>
       )}

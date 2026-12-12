@@ -225,6 +225,26 @@ const en = {
   outCite73: "Section 73",
   outCite74A: "Section 74A",
   outCite61: "Section 61 scrutiny",
+  ruleASMT10: "30 days from service of notice (Section 61(3), Rule 99)",
+  ruleDRC01A: "Date written in the notice (Rule 142(1A) fixes no number of days)",
+  ruleDRC01: "Date stated in the notice (Rule 142(4))",
+  ruleREG17: "7 working days from service of notice (Rule 22(1))",
+  ruleDefault: "Date stated in the notice",
+  discItc: "ITC claimed in GSTR-3B exceeds ITC available in GSTR-2B",
+  discNonfiling: "Returns not filed for a continuous period of six months",
+  fileNone: "No file chosen",
+  ftASMT10: "Notice for intimation of discrepancies in return after scrutiny",
+  ftDRC01A: "Intimation of tax ascertained as payable (pre-show-cause notice)",
+  ftDRC01: "Show cause notice for demand of tax",
+  ftDRC01B: "Intimation of difference in liability: GSTR-1 vs GSTR-3B",
+  ftDRC01C: "Intimation of difference in ITC claimed in GSTR-3B vs GSTR-2B",
+  ftDRC01D: "Intimation of recovery from electronic credit ledger or cash ledger",
+  ftREG03: "Notice for seeking additional information or clarification on a registration application",
+  ftREG31: "Intimation of suspension of registration and of discrepancies",
+  ftREG17: "Show cause notice for cancellation of registration",
+  ftGSTR3A: "Notice to a return defaulter",
+  ftCMP05: "Show cause notice to a composition taxpayer",
+  ftADT01: "Notice for conducting audit",
 };
 
 export type Dict = typeof en;
@@ -440,6 +460,26 @@ const hi: Dict = {
   outCite73: "Section 73",
   outCite74A: "Section 74A",
   outCite61: "Section 61 जांच",
+  ruleASMT10: "नोटिस मिलने के 30 दिन के भीतर (Section 61(3), Rule 99)",
+  ruleDRC01A: "नोटिस में लिखी तारीख (Rule 142(1A) में दिनों की संख्या तय नहीं है)",
+  ruleDRC01: "नोटिस में बताई गई तारीख (Rule 142(4))",
+  ruleREG17: "नोटिस मिलने के 7 कार्य दिवसों के भीतर (Rule 22(1))",
+  ruleDefault: "नोटिस में बताई गई तारीख",
+  discItc: "GSTR-3B में दावा किया गया ITC, GSTR-2B में उपलब्ध ITC से अधिक है",
+  discNonfiling: "लगातार छह महीने तक रिटर्न फाइल नहीं किया गया",
+  fileNone: "कोई फाइल नहीं चुनी गई",
+  ftASMT10: "स्क्रूटनी के बाद रिटर्न में विसंगतियों की सूचना का नोटिस",
+  ftDRC01A: "देय टैक्स की गणना की सूचना (कारण बताओ नोटिस से पहले)",
+  ftDRC01: "टैक्स की मांग के लिए कारण बताओ नोटिस",
+  ftDRC01B: "लायबिलिटी में अंतर की सूचना: GSTR-1 बनाम GSTR-3B",
+  ftDRC01C: "GSTR-3B बनाम GSTR-2B में दावा किए गए ITC के अंतर की सूचना",
+  ftDRC01D: "इलेक्ट्रॉनिक क्रेडिट लेजर या कैश लेजर से रिकवरी की सूचना",
+  ftREG03: "रजिस्ट्रेशन आवेदन पर अतिरिक्त जानकारी या स्पष्टीकरण मांगने का नोटिस",
+  ftREG31: "रजिस्ट्रेशन सस्पेंशन और विसंगतियों की सूचना",
+  ftREG17: "रजिस्ट्रेशन रद्द करने के लिए कारण बताओ नोटिस",
+  ftGSTR3A: "रिटर्न डिफॉल्टर को नोटिस",
+  ftCMP05: "कंपोजिशन टैक्सपेयर को कारण बताओ नोटिस",
+  ftADT01: "ऑडिट करने के लिए नोटिस",
 };
 
 export type TKey = keyof Dict;
@@ -479,3 +519,8 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
 }
 
 export const useLang = () => useContext(LangCtx);
+
+// Translated text for a notice-specific key (form title, rule, discrepancy); English keeps what the API sent.
+export function tOr(t: (k: TKey) => string, lang: Lang, key: string, fallback: string): string {
+  return lang !== "en" && key in en ? t(key as TKey) : fallback;
+}

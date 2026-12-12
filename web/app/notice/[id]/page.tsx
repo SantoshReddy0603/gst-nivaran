@@ -68,7 +68,7 @@ export default function NoticePage() {
               <Skeleton className="h-6 w-3/4" /><Skeleton /><Skeleton /><Skeleton className="w-2/3" /><Skeleton className="h-24" />
             </Card>
           ) : (
-            <ExplanationPanel key={ex.lang + ex.headline} e={ex} />
+            <ExplanationPanel key={ex.lang + ex.headline} e={ex} form={rec.notice.form} />
           )}
         </div>
         <div className="space-y-4 lg:order-1">
