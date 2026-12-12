@@ -321,6 +321,35 @@ def make_drc01a(path: Path, rec: dict, issued: date, due: date) -> None:
     p.save()
 
 
+def make_drc01(path: Path, rec: dict, issued: date, due: date) -> None:
+    p = Page(path, "DRC-01", "[See rule 142(1)(a)]", "Summary of the show cause notice")
+    p.head()
+    addressee(p, rec["ref"], dmy(issued))
+    p.line("Tax period: FY 2024-25 (01-04-2024 to 31-03-2025)", bold=True)
+    p.y -= 4
+    p.para("Subject: Show cause notice under section 74A(1) of the Central Goods and Services Tax Act, 2017 "
+           "and the Karnataka Goods and Services Tax Act, 2017.")
+    p.para("Whereas it appears that you have availed input tax credit in FORM GSTR-3B in excess of the credit "
+           "available in FORM GSTR-2B and that the tax, interest and penalty mentioned below are payable by "
+           "you. You are hereby required to show cause as to why the said amounts should not be demanded "
+           "from you.")
+    a = rec["by_head"]
+    rows = [["Particulars (Rs)", "Tax", "Interest", "Penalty", "Total"]]
+    for h in ("igst", "cgst", "sgst"):
+        rows.append([h.upper(), inr(a[h]), inr(rec["interest"] / 3), inr(rec["penalty"] / 3),
+                     inr(a[h] + (rec["interest"] + rec["penalty"]) / 3)])
+    total = rec["tax"] + rec["interest"] + rec["penalty"]
+    rows.append(["Total", inr(rec["tax"]), inr(rec["interest"]), inr(rec["penalty"]), inr(total)])
+    p.table(rows, [150, 90, 90, 80, 90], bold_last=True)
+    p.para("You may pay the amount you accept through FORM GST DRC-03 and intimate the proper officer. "
+           "Otherwise, furnish your reply in FORM GST DRC-06 with supporting documents on or before the date "
+           "given below. If you fail to reply, the matter will be decided ex parte on the basis of the "
+           "available records.")
+    p.line(f"Last date to reply in FORM GST DRC-06: {dmy(due)}", bold=True)
+    sign(p, "Circle - Sample, State Tax Ward 99")
+    p.save()
+
+
 def make_reg17(path: Path, rec: dict, issued: date, due: date, hearing: date) -> None:
     p = Page(path, "REG-17", "[See rule 22(1)]", "Show cause notice for cancellation of registration")
     p.head()
@@ -370,7 +399,8 @@ def main() -> None:
     d1 = HERE / "asmt10-itc"
     d2 = HERE / "drc01a-itc"
     d3 = HERE / "reg17-nonfiling"
-    for d in (d1, d2, d3):
+    d4 = HERE / "drc01-scn"
+    for d in (d1, d2, d3, d4):
         d.mkdir(exist_ok=True)
     write_register(d1 / "purchase_register.xlsx", books)
     write_2b(d1 / "gstr2b.json", b2b)
@@ -396,6 +426,9 @@ def main() -> None:
                                     "interest": 14160.0}, date(2026, 12, 7), date(2026, 12, 22))
     make_reg17(d3 / "notice.pdf", {"ref": "ZA2912260000954"}, date(2026, 12, 8), date(2026, 12, 17),
                date(2026, 12, 24))
+    make_drc01(d4 / "notice.pdf", {"ref": "ZD2912260009152", "by_head": {"igst": 40000.0, "cgst": 40000.0,
+               "sgst": 40000.0}, "tax": 120000.0, "interest": 15600.0, "penalty": 12000.0},
+               date(2026, 12, 9), date(2027, 1, 8))
     print("excess ITC (= notice difference):", diff, rec["summary"]["counts"])
     (HERE / "meta.json").write_text(json.dumps({
         "asmt10-itc": {"notice_amount": diff["total"], "period": ["2024-04-01", "2025-03-31"]}}, indent=1))
