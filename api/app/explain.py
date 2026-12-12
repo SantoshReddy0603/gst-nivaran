@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -39,11 +40,41 @@ RULE_TEXT = {
 }
 
 
+def indian(v: float, decimals: int) -> str:
+    """Indian digit grouping: 1234567.5 -> 12,34,567.50 (decimals=2)."""
+    s = f"{abs(v):.{decimals}f}"
+    whole, _, frac = s.partition(".")
+    if len(whole) > 3:
+        head, tail, parts = whole[:-3], whole[-3:], []
+        while len(head) > 2:
+            parts.insert(0, head[-2:])
+            head = head[:-2]
+        whole = ",".join(([head] if head else []) + parts + [tail])
+    return ("-" if v < 0 else "") + whole + ("." + frac if frac else "")
+
+
 def money(v: Optional[float]) -> str:
     if v is None:
         return ""
-    s = f"{v:,.0f}" if float(v).is_integer() else f"{v:,.2f}"
-    return "Rs " + s
+    return "Rs " + indian(v, 0 if float(v).is_integer() else 2)
+
+
+ISO_DATE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+
+
+def human_date(iso: str) -> str:
+    """2027-01-03 -> 3 Jan 2027; anything else is returned unchanged."""
+    try:
+        d = datetime.fromisoformat(iso).date()
+    except ValueError:
+        return iso
+    return f"{d.day} {d.strftime('%b %Y')}"
+
+
+def humanize_dates(t: "Texts") -> "Texts":
+    sub = lambda s: ISO_DATE.sub(lambda m: human_date(m.group(0)), s)
+    return Texts(headline=sub(t.headline), what_it_means=sub(t.what_it_means), if_ignored=sub(t.if_ignored),
+                 steps=[sub(x) for x in t.steps], documents_needed=[sub(x) for x in t.documents_needed])
 
 
 class Texts(BaseModel):
@@ -97,6 +128,17 @@ def template_en(n: NoticeExtraction) -> Texts:
                  "Have a CA review before filing."]
         docs = ["Filed return acknowledgements (ARN)", "Proof of tax, interest and late fee paid",
                 "Reason for the delay, if any"]
+    elif n.form == "DRC-01":
+        what = ("This is a formal show cause notice. The officer says tax" + (f" of {money(amt)}" if amt else "") +
+                ", with interest and penalty, is payable and asks why it should not be demanded from you. "
+                "It is a legal demand step and needs a written reply.")
+        steps = [f"Note the reply date: {due}.",
+                 "Check the tax, interest and penalty in the notice against your own reconciliation.",
+                 "Pay through DRC-03 any amount you accept.",
+                 f"File your reply in {rf} with grounds, documents and a request for a personal hearing.",
+                 "Have a CA review before filing."]
+        docs = ["The full notice and its annexures", "Invoice-wise ITC reconciliation with GSTR-2B",
+                "Invoices, proof of receipt of goods and payment proof", "DRC-03 challan for any amount paid"]
     else:
         what = (e["what_it_means"] if e else "The tax department has sent you a notice that needs a reply.")
         steps = [f"Note the reply date: {due}.", "Read the notice fully and list what it asks for.",
@@ -148,6 +190,21 @@ def template_hi(n: NoticeExtraction) -> Texts:
                    ca],
             documents_needed=["नोटिस के भाग A में दी गई गणना", "GSTR-2B के साथ आपका ITC मिलान",
                               "विवादित बीजकों के कागज़ात और भुगतान का प्रमाण", "जमा की गई राशि का DRC-03 चालान"])
+    if n.form == "DRC-01":
+        return Texts(
+            headline="कारण बताओ नोटिस (DRC-01): DRC-06 में जवाब दें",
+            what_it_means=("यह औपचारिक कारण बताओ नोटिस है। अधिकारी के अनुसार ब्याज और जुर्माने सहित कर"
+                           f"{a} देय है, और वह पूछ रहा है कि यह राशि आपसे क्यों न वसूली जाए। यह क़ानूनी माँग का "
+                           "चरण है, इसलिए लिखित जवाब ज़रूरी है।"),
+            if_ignored=("जवाब न देने पर अधिकारी आपकी बात सुने बिना आदेश (DRC-07) जारी कर सकता है, जिसमें कर, "
+                        "ब्याज और जुर्माना होगा, और फिर वसूली हो सकती है।"),
+            steps=[f"जवाब की अंतिम तारीख़ नोट करें: {due}।",
+                   "नोटिस में दिए कर, ब्याज और जुर्माने को अपने मिलान से जाँचें।",
+                   "जो राशि आप मानते हैं, उसे DRC-03 से जमा करें।",
+                   f"{rf} में कारणों, दस्तावेज़ों और व्यक्तिगत सुनवाई के अनुरोध के साथ जवाब दें।",
+                   ca],
+            documents_needed=["पूरा नोटिस और उसके संलग्नक", "GSTR-2B के साथ बीजक-वार ITC मिलान",
+                              "बीजक, माल मिलने और भुगतान का प्रमाण", "जमा की गई राशि का DRC-03 चालान"])
     if n.form == "REG-17":
         return Texts(
             headline="पंजीकरण रद्द करने का कारण बताओ नोटिस (REG-17): 7 कार्य-दिवस में REG-18 में जवाब दें",
@@ -216,11 +273,28 @@ def _llm_rewrite(n: NoticeExtraction, base: Texts, lang: str) -> Optional[Texts]
 CACHE_FILE = Path(__file__).parent / "cache" / "explain.json"
 
 
+@lru_cache(maxsize=1)
+def _sample_keys() -> dict[tuple, str]:
+    """(form, gstin, issue date) -> cache key for each built-in sample notice."""
+    from . import extract
+    out = {}
+    for pdf in sorted((Path(__file__).resolve().parents[1] / "samples").glob("*/notice.pdf")):
+        s = extract.extract_from_text(extract.pdf_text(pdf.read_bytes()), use_model=False)
+        if s.form and s.gstin and s.issue_date and s.reference_no:
+            out[(s.form, s.gstin, s.issue_date)] = f"{s.form}|{s.reference_no}"
+    return out
+
+
 def _cached(n: NoticeExtraction, lang: str) -> Optional[Texts]:
-    """Pre-generated explanation for a built-in sample notice (matched by form and reference no)."""
-    if not CACHE_FILE.exists() or not n.reference_no:
+    """Pre-generated explanation for a built-in sample notice. Matched by form and reference no, or,
+    when a photo misreads the reference no, by form, GSTIN and issue date."""
+    if not CACHE_FILE.exists():
         return None
-    hit = json.loads(CACHE_FILE.read_text(encoding="utf-8")).get(f"{n.form}|{n.reference_no}", {}).get(lang)
+    data = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+    key = f"{n.form}|{n.reference_no}" if n.reference_no else None
+    if key not in data:
+        key = _sample_keys().get((n.form, n.gstin, n.issue_date))
+    hit = data.get(key, {}).get(lang) if key else None
     return Texts.model_validate(hit) if hit else None
 
 
@@ -228,6 +302,7 @@ def explain(n: NoticeExtraction, lang: str = "en", today: Optional[datetime] = N
             use_cache: bool = True) -> Explanation:
     hit = _cached(n, lang) if use_cache else None
     if hit:
+        hit = humanize_dates(hit)
         return Explanation(lang=lang, speech_lang=SPEECH[lang], deadline=build_deadline(n, lang == "hi", today),
                            citations=build_citations(n), **hit.model_dump())
     texts = template_hi(n) if lang == "hi" else template_en(n)
@@ -235,6 +310,7 @@ def explain(n: NoticeExtraction, lang: str = "en", today: Optional[datetime] = N
     rewritten = _llm_rewrite(n, texts, lang) if llm.enabled() else None
     if rewritten:
         texts, used = rewritten, lang
+    texts = humanize_dates(texts)
     # without a model only en and hi are available; the reply says which language it is in
     return Explanation(lang=used, speech_lang=SPEECH[used], deadline=build_deadline(n, used == "hi", today),
                        citations=build_citations(n), **texts.model_dump())

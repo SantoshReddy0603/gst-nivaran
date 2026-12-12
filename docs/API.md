@@ -3,6 +3,7 @@
 Base URL: `NEXT_PUBLIC_API_URL` (local: `http://localhost:8000`). All JSON bodies are UTF-8. Dates are ISO `YYYY-MM-DD`. Money is in rupees as numbers (two decimals). The API is stateless: nothing a user uploads is stored.
 
 Errors always look like `{"error": {"code": "string", "message": "human readable"}}` with a 4xx/5xx status.
+Codes added for uploads: `empty_file` (empty upload), `bad_register` (not a readable .xlsx/.csv), `empty_register` (header but no invoice rows), `ocr_unavailable`, `file_too_large`, `unsupported_file`, `bad_pdf`, `bad_columns`.
 
 ## GET /api/health
 `{"status": "ok", "version": "0.1.0", "model": "string"}`
@@ -12,6 +13,7 @@ List of built-in sample cases (all marked SAMPLE, fake GSTINs).
 ```json
 [{"id": "asmt10-itc", "title": "ASMT-10: ITC mismatch FY 2024-25", "form": "ASMT-10", "has_reconciliation": true}]
 ```
+Built-in samples: `asmt10-itc` (with reconciliation files), `drc01a-itc`, `reg17-nonfiling`, `drc01-scn` (DRC-01 show cause notice, no reconciliation files).
 
 ## GET /api/samples/{id}/files/{name}
 Downloads a sample file. `name` is one of `notice.pdf`, `gstr2b.json`, `purchase_register.xlsx`.
@@ -99,4 +101,6 @@ Returns `{"form": "ASMT-11", "subject": "...", "body": "plain text with paragrap
 Body: the `/api/reply/draft` response plus `reconciliation` (optional). Returns `application/pdf` (reply letter + annexure table).
 
 ## GET /api/model
-How the extraction model was built and how it scores: `{"model": "...", "base_model": "...", "train_rows": 0, "eval": [{"name": "fine-tuned", "form_acc": 0, "field_acc": 0, "latency_ms": 0}], "adaption": {"dataset_id": "...", "win_rate": 0}}`
+How the extraction model was built and how it scores: `{"model": "...", "base_model": "...", "train_rows": 1495, "eval": [{"name": "...", "form_acc": 1.0, "field_acc": 0.763, "latency_ms": 3770}], "adaption": {"dataset_id": "...", "win_rate": 0.683}}`.
+Optional additions (older clients can ignore them): `served` (string, what answers live requests), `eval_set` (`{n, file, latency, field_acc_note}`), `datasets` (`[{id, role, rows}]`), `finetune` (`{tool, run_id, base, method, dataset_id, best_win_rate_vs_base, served_live, note}`), `pipeline` (list of step strings).
+Numbers are from `ml/out/eval.json` (60 held-out synthetic notices) and the AutoScientist run; the fine-tuned checkpoint is not served live.

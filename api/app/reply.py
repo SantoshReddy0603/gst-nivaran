@@ -14,7 +14,7 @@ from reportlab.lib.units import mm
 from reportlab.platypus import (PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle)
 
 from . import kb
-from .explain import CITES
+from .explain import CITES, indian, money
 from .models import Citation, NoticeExtraction, ReplyDraft, ReplyPdfRequest, Taxpayer
 
 DISCLAIMER = "Draft for review with your CA before filing."
@@ -26,12 +26,17 @@ STATUS_LABEL = {"matched": "Matched", "missing_in_2b": "Not in GSTR-2B", "missin
 
 
 def inr(v: float) -> str:
-    return f"Rs {v:,.2f}"
+    return money(float(v))
+
+
+def _num(v: float) -> str:
+    return indian(float(v), 2)
 
 
 def _fmt_date(iso: Optional[str]) -> str:
     try:
-        return date.fromisoformat(iso).strftime("%d-%m-%Y") if iso else "-"
+        d = date.fromisoformat(iso) if iso else None
+        return f"{d.day} {d.strftime('%b %Y')}" if d else "-"
     except ValueError:
         return iso or "-"
 
@@ -126,11 +131,12 @@ def draft_reply(notice: NoticeExtraction, recon: Optional[dict], taxpayer: Taxpa
                "REG-17": f"Reply in FORM GST REG-18 to show cause notice {ref} dated {issued} for cancellation "
                          f"of registration"}.get(notice.form or "",
                                                  f"Reply to {nform} {ref} dated {issued}")
+    legal_or_dash = taxpayer.name or notice.legal_name or "-"
     head = ("To,\nThe Proper Officer\nOffice of the State Tax / Central Tax Officer having jurisdiction\n\n"
-            f"Taxpayer: {name}\nGSTIN: {gstin}\nAddress: {taxpayer.address or '-'}\n\n"
+            f"Taxpayer: {legal_or_dash}\nGSTIN: {gstin or '-'}\nAddress: {taxpayer.address or '-'}\n\n"
             f"Reference: {nform} no. {ref} dated {issued}")
     paras = [head, "Respected Sir/Madam,", f"Subject: {subject}", "1. Facts"]
-    fact = (f"The taxpayer, {name} (GSTIN {gstin}), received the above {nform}"
+    fact = (f"The taxpayer, {name}" + (f" (GSTIN {gstin})" if gstin else "") + f", received the above {nform}"
             + (f" for {period}" if notice.tax_period else "") + ".")
     if amt:
         fact += f" The notice refers to an amount of {inr(amt)}."
@@ -170,7 +176,11 @@ def draft_reply(notice: NoticeExtraction, recon: Optional[dict], taxpayer: Taxpa
     else:
         prayer = ("It is prayed that the explanation above be accepted, that the proceedings be dropped to the "
                   "extent explained, and that a personal hearing be granted before any adverse order is passed.")
-    paras += [prayer, f"Yours faithfully,\n\n{taxpayer.signatory or name}\nAuthorised signatory, {name}\nGSTIN: {gstin}"]
+    legal = taxpayer.name or notice.legal_name
+    sign = [taxpayer.signatory or legal or "", "Authorised signatory" + (f", {legal}" if legal else "")]
+    if gstin:
+        sign.append(f"GSTIN: {gstin}")
+    paras += [prayer, "Yours faithfully,\n\n" + "\n".join(x for x in sign if x)]
     annex = (["Annexure A: invoice-wise reconciliation (purchase register vs GSTR-2B)"] if recon else [])
     annex.append("Annexure B: copy of the notice")
     return ReplyDraft(form=form, subject=subject, body="\n\n".join(paras), annexures=annex,
@@ -244,11 +254,11 @@ def _annexure(rec: dict, st: dict) -> list:
         sup = f"{escape(str(r.get('supplier_name') or ''))[:28]}<br/>{escape(str(r.get('supplier_gstin') or ''))}"
         data.append([str(i), Paragraph(sup, sp), Paragraph(escape(str(r.get("invoice_no", ""))), sp),
                      _fmt_date(r.get("invoice_date")), STATUS_LABEL.get(r.get("status", ""), r.get("status", "")),
-                     f"{_tax(r.get('books')):,.2f}", f"{_tax(r.get('gstr2b')):,.2f}",
-                     f"{float(r.get('itc_at_risk', 0) or 0):,.2f}"])
-    data.append(["", "Total", "", "", "", f"{sum(_tax(r.get('books')) for r in rows):,.2f}",
-                 f"{sum(_tax(r.get('gstr2b')) for r in rows):,.2f}",
-                 f"{sum(float(r.get('itc_at_risk', 0) or 0) for r in rows):,.2f}"])
+                     f"{_num(_tax(r.get('books')))}", f"{_num(_tax(r.get('gstr2b')))}",
+                     f"{_num(r.get('itc_at_risk', 0) or 0)}"])
+    data.append(["", "Total", "", "", "", _num(sum(_tax(r.get('books')) for r in rows)),
+                 _num(sum(_tax(r.get('gstr2b')) for r in rows)),
+                 _num(sum(float(r.get('itc_at_risk', 0) or 0) for r in rows))])
     t = Table(data, repeatRows=1, colWidths=[8 * mm, 42 * mm, 28 * mm, 18 * mm, 26 * mm, 18 * mm, 18 * mm, 18 * mm])
     style = [("FONTSIZE", (0, 0), (-1, -1), 7), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
              ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef6")),

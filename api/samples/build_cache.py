@@ -17,12 +17,14 @@ SAMPLES = Path(__file__).resolve().parent
 def main() -> None:
     if not llm.enabled():
         sys.exit("ADAPTION_API_KEY is not set")
-    cache: dict = {}
-    for sid in ("asmt10-itc", "drc01a-itc", "reg17-nonfiling"):
+    cache: dict = json.loads(CACHE_FILE.read_text(encoding="utf-8")) if CACHE_FILE.exists() else {}
+    for sid in ("asmt10-itc", "drc01a-itc", "reg17-nonfiling", "drc01-scn"):
         n = extract.extract_from_text(extract.pdf_text((SAMPLES / sid / "notice.pdf").read_bytes()),
                                       use_model=False)
         entry = cache.setdefault(f"{n.form}|{n.reference_no}", {})
         for lang in LANG_NAME:
+            if lang in entry:  # keep text already generated
+                continue
             base = template_hi(n) if lang == "hi" else template_en(n)
             texts = None
             for _ in range(2):  # one retry on a bad or empty answer
