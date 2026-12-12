@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { ExternalLink } from "lucide-react";
 import { outwardFiles, outwardSample, outwardTemplate } from "@/lib/api";
@@ -50,6 +50,13 @@ export default function OutwardPage() {
       setBusy(false);
     }
   }
+
+  // the DRC-01B sample notice links here to run the sample files straight away
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).get("sample")) return;
+    const h = setTimeout(() => run(() => outwardSample()), 0);
+    return () => clearTimeout(h);
+  }, []);
 
   const label: Record<OutwardStatus, string> = {
     short_paid: t("outShort"), excess_paid: t("outExcess"), matched: t("outMatched"),

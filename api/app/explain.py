@@ -24,7 +24,8 @@ CITES: dict[str, list[tuple[str, str]]] = {
     "ASMT-10": [("61", "Section 61, CGST Act"), ("16(2)(aa)", "Section 16(2)(aa), CGST Act")],
     "DRC-01A": [("74A", "Section 74A, CGST Act"), ("50", "Section 50, CGST Act")],
     "DRC-01": [("73", "Section 73, CGST Act"), ("74A", "Section 74A, CGST Act")],
-    "DRC-01C": [("Rule 88D", "Rule 88D, CGST Rules")],
+    "DRC-01C": [("Rule 88D", "Rule 88D, CGST Rules"), ("50", "Section 50, CGST Act")],
+    "DRC-01B": [("50", "Section 50, CGST Act")],
     "REG-17": [("29 and Rule 21/21A/22", "Section 29 and Rule 22, CGST Act and Rules")],
     "GSTR-3A": [("46", "Section 46, CGST Act")],
 }
@@ -35,6 +36,9 @@ RULE_TEXT = {
     "DRC-01A": ("Date written in the notice (Rule 142(1A) fixes no number of days)",
                 "नोटिस में लिखी तारीख़ (नियम 142(1A) में दिनों की संख्या तय नहीं है)"),
     "DRC-01": ("Date stated in the notice (Rule 142(4))", "नोटिस में लिखी तारीख़ (नियम 142(4))"),
+    "DRC-01C": ("7 days from the intimation (Rule 88D)", "सूचना मिलने से 7 दिन (नियम 88D)"),
+    "DRC-01B": ("7 days from the intimation (Rule 88C; the rule text itself was not verified, the notice date governs)",
+                "सूचना मिलने से 7 दिन (नियम 88C; नियम का मूल पाठ जाँचा नहीं गया, नोटिस की तारीख़ मान्य है)"),
     "REG-17": ("7 working days from service of notice (Rule 22(1))",
                "नोटिस मिलने से 7 कार्य-दिवस (नियम 22(1))"),
 }
@@ -118,6 +122,31 @@ def template_en(n: NoticeExtraction) -> Texts:
                  "Have a CA review before filing."]
         docs = ["Computation shown in Part A of the notice", "Your ITC reconciliation with GSTR-2B",
                 "Invoices and payment proof for disputed items", "DRC-03 challan for any amount paid"]
+    elif n.form == "DRC-01C":
+        what = ("The system found that the ITC you took in GSTR-3B is more than the ITC shown in GSTR-2B"
+                + (f", a difference of {money(amt)}" if amt else "") +
+                ". You can pay the excess ITC with interest through DRC-03, or give your reasons in Part B of "
+                "DRC-01C. This is an automatic intimation, not yet a demand.")
+        steps = [f"Note the last date: {due} (7 days from the intimation).",
+                 "Match your purchase register against GSTR-2B invoice by invoice (the Reconcile step does this).",
+                 "Check whether the difference is due to ITC of an earlier month, import or SEZ credit that "
+                 "does not show in GSTR-2B, and keep proof.",
+                 "Pay the excess ITC with Section 50 interest through DRC-03 for any part you cannot justify.",
+                 f"Give your reasons and payment details in {rf} on the portal. Have a CA review before filing."]
+        docs = ["GSTR-2B and GSTR-3B for the period", "Purchase register",
+                "Proof for each reason you give (invoices, import or SEZ documents)", "DRC-03 challan for any amount paid"]
+    elif n.form == "DRC-01B":
+        what = ("The system found that the tax declared in GSTR-1 is more than the tax paid in GSTR-3B"
+                + (f", a difference of {money(amt)}" if amt else "") +
+                ". You can pay the difference with interest through DRC-03, or give your reasons in Part B of "
+                "DRC-01B. This is an automatic intimation, not yet a demand.")
+        steps = [f"Note the last date: {due} (7 days from the intimation, as per secondary sources).",
+                 "Compare GSTR-1 and GSTR-3B month by month and head by head (the Outward check does this).",
+                 "Check whether the difference is due to timing or amended invoices, and keep proof.",
+                 "Pay any real shortfall with interest through DRC-03.",
+                 f"Give your reasons and payment details in {rf} on the portal. Have a CA review before filing."]
+        docs = ["GSTR-1 (and GSTR-1A) and GSTR-3B for the months", "Reasons for the difference with proof",
+                "DRC-03 challan for any amount paid"]
     elif n.form == "REG-17":
         what = ("The officer is asking why your GST registration should not be cancelled. The notice "
                 "says you have not filed returns for a continuous period." )
@@ -205,6 +234,36 @@ def template_hi(n: NoticeExtraction) -> Texts:
                    ca],
             documents_needed=["पूरा नोटिस और उसके संलग्नक", "GSTR-2B के साथ बीजक-वार ITC मिलान",
                               "बीजक, माल मिलने और भुगतान का प्रमाण", "जमा की गई राशि का DRC-03 चालान"])
+    if n.form == "DRC-01C":
+        return Texts(
+            headline="ITC में अंतर की सूचना (DRC-01C): भाग B में जवाब दें या DRC-03 से भुगतान करें",
+            what_it_means=("सिस्टम ने पाया कि GSTR-3B में लिया गया ITC GSTR-2B में दिखने वाले ITC से ज़्यादा "
+                           f"है{a}। आप अधिक लिया गया ITC ब्याज सहित DRC-03 से जमा कर सकते हैं, या DRC-01C के "
+                           "भाग B में कारण बता सकते हैं। यह स्वचालित सूचना है, अभी माँग नहीं है।"),
+            if_ignored=("जवाब या भुगतान न करने पर अधिकारी धारा 73, 74 या 74A के तहत राशि तय कर सकता है, और "
+                        "आगे के GSTR-1/IFF रुक सकते हैं।"),
+            steps=[f"अंतिम तारीख़ नोट करें: {due} (सूचना से 7 दिन)।",
+                   "अपने खरीद रजिस्टर को GSTR-2B से बीजक-दर-बीजक मिलाएँ (यह ऐप यही करता है)।",
+                   "देखें कि अंतर पिछले महीने के ITC या आयात/SEZ के क्रेडिट के कारण तो नहीं है, और प्रमाण रखें।",
+                   "जिस हिस्से को आप सही नहीं ठहरा सकते, उसका ITC धारा 50 के ब्याज सहित DRC-03 से जमा करें।",
+                   f"{rf} में कारण और भुगतान का विवरण दें। {ca}"],
+            documents_needed=["अवधि के GSTR-2B और GSTR-3B", "खरीद रजिस्टर",
+                              "हर कारण का प्रमाण (बीजक, आयात या SEZ के कागज़ात)", "जमा की गई राशि का DRC-03 चालान"])
+    if n.form == "DRC-01B":
+        return Texts(
+            headline="देयता में अंतर की सूचना (DRC-01B): भाग B में जवाब दें या DRC-03 से भुगतान करें",
+            what_it_means=("सिस्टम ने पाया कि GSTR-1 में घोषित कर GSTR-3B में भरे गए कर से ज़्यादा है"
+                           f"{a}। आप अंतर ब्याज सहित DRC-03 से जमा कर सकते हैं, या DRC-01B के भाग B में कारण "
+                           "बता सकते हैं। यह स्वचालित सूचना है, अभी माँग नहीं है।"),
+            if_ignored=("जवाब या भुगतान न करने पर आगे के GSTR-1 रुक सकते हैं और अधिकारी राशि की वसूली कर सकता है "
+                        "या माँग का नोटिस जारी कर सकता है।"),
+            steps=[f"अंतिम तारीख़ नोट करें: {due} (सूचना से 7 दिन, गौण स्रोतों के अनुसार)।",
+                   "GSTR-1 और GSTR-3B को महीने-दर-महीने और कर-मद-दर-कर-मद मिलाएँ (आउटवर्ड जाँच यही करती है)।",
+                   "देखें कि अंतर समय के फ़र्क या संशोधित बीजकों के कारण तो नहीं है, और प्रमाण रखें।",
+                   "असली कमी हो तो उसे ब्याज सहित DRC-03 से जमा करें।",
+                   f"{rf} में कारण और भुगतान का विवरण दें। {ca}"],
+            documents_needed=["संबंधित महीनों के GSTR-1 (और GSTR-1A) और GSTR-3B", "अंतर के कारण और प्रमाण",
+                              "जमा की गई राशि का DRC-03 चालान"])
     if n.form == "REG-17":
         return Texts(
             headline="पंजीकरण रद्द करने का कारण बताओ नोटिस (REG-17): 7 कार्य-दिवस में REG-18 में जवाब दें",

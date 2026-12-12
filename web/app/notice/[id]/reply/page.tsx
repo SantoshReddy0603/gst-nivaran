@@ -2,10 +2,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Download, Loader2 } from "lucide-react";
+import { Download, Loader2, Package } from "lucide-react";
 import { draftReply, replyPdf } from "@/lib/api";
 import { updateNotice, useNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
+import { buildCaPack } from "@/lib/capack";
 import { download } from "@/lib/utils";
 import type { ReplyDraft, StoredNotice, Taxpayer } from "@/lib/types";
 import { Button, Card, ErrorState, LinkButton, PageSkeleton, SectionTitle } from "@/components/ui";
@@ -21,6 +22,7 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
   const [draft, setDraft] = useState<ReplyDraft | null>(rec.reply ?? null);
   const [busy, setBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [packBusy, setPackBusy] = useState(false);
   const [err, setErr] = useState("");
 
   async function make(e: React.FormEvent) {
@@ -49,6 +51,20 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
       setErr((x as Error).message);
     } finally {
       setPdfBusy(false);
+    }
+  }
+
+  async function pack() {
+    if (!draft) return;
+    setPackBusy(true);
+    setErr("");
+    try {
+      const { name, blob } = await buildCaPack(rec, draft);
+      download(name, blob);
+    } catch (x) {
+      setErr((x as Error).message);
+    } finally {
+      setPackBusy(false);
     }
   }
 
@@ -108,6 +124,9 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button onClick={pdf} disabled={pdfBusy}>
               {pdfBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />} {t("downloadPdf")}
+            </Button>
+            <Button variant="outline" onClick={pack} disabled={packBusy} data-testid="ca-pack">
+              {packBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Package className="h-4 w-4" aria-hidden />} {t("caPack")}
             </Button>
             <LinkButton href="/inbox" variant="outline">{t("myNotices")}</LinkButton>
           </div>

@@ -1,21 +1,22 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, FileText, Search, ShieldCheck, Upload, Loader2, Languages } from "lucide-react";
-import { extractFile, extractSample, getSamples } from "@/lib/api";
+import { Camera, Check, FileText, Search, ShieldCheck, Upload, Loader2, Languages } from "lucide-react";
+import { explain, extractFile, extractSample, getSamples } from "@/lib/api";
 import { prepareUpload } from "@/lib/image";
-import { createNotice } from "@/lib/store";
+import { createNotice, updateNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
 import type { NoticeExtraction, Sample } from "@/lib/types";
 import { Badge, Button, Card, ErrorState, LinkButton, Skeleton } from "@/components/ui";
 
 export default function Home() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const router = useRouter();
   const [samples, setSamples] = useState<Sample[] | null>(null);
   const [loadErr, setLoadErr] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState("");
+  const [step, setStep] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
 
@@ -28,15 +29,23 @@ export default function Home() {
     setTick((x) => x + 1);
   };
 
-  function finish(n: NoticeExtraction, sampleId?: string, hasRecon?: boolean) {
-    router.push(`/notice/${createNotice(n, sampleId, hasRecon)}`);
+  function finish(n: NoticeExtraction, sampleId?: string, hasRecon?: boolean, hasOutward?: boolean) {
+    router.push(`/notice/${createNotice(n, sampleId, hasRecon, hasOutward)}`);
   }
 
-  async function run(key: string, fn: () => Promise<NoticeExtraction>, sampleId?: string, hasRecon?: boolean) {
+  async function run(key: string, fn: () => Promise<NoticeExtraction>, sampleId?: string, hasRecon?: boolean, withSteps?: boolean, hasOutward?: boolean) {
     setBusy(key);
+    setStep(0);
     setErr("");
     try {
-      finish(await fn(), sampleId, hasRecon);
+      const n = await fn();
+      if (!withSteps) return finish(n, sampleId, hasRecon, hasOutward);
+      // uploads take a few seconds: explain here so the second step is real
+      setStep(1);
+      const e = await explain(n, lang, sampleId).catch(() => null);
+      const id = createNotice(n, sampleId, hasRecon, hasOutward);
+      if (e) updateNotice(id, { explanations: { [lang]: e } });
+      router.push(`/notice/${id}`);
     } catch (e) {
       setErr((e as Error).message);
       setBusy(null);
@@ -45,7 +54,7 @@ export default function Home() {
 
   const onFile = (f: File | undefined) => {
     if (!f) return;
-    run("upload", async () => extractFile(await prepareUpload(f)));
+    run("upload", async () => extractFile(await prepareUpload(f)), undefined, undefined, true);
   };
 
   return (
@@ -71,9 +80,19 @@ export default function Home() {
       </section>
 
       {busy && (
-        <p role="status" className="flex items-center gap-2 rounded-lg bg-brand-soft p-3 text-sm font-medium text-brand-dark">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {t("reading")}... {t("readingHint")}
-        </p>
+        <div role="status" className="space-y-2 rounded-lg bg-brand-soft p-3 text-sm font-medium text-brand-dark">
+          {busy === "upload" ? (
+            [t("stepReading"), t("stepExplaining")].map((label, i) => (
+              <p key={i} className={`flex items-center gap-2 ${i > step ? "opacity-50" : ""}`}>
+                {i < step ? <Check className="h-4 w-4" aria-hidden /> : i === step ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <span className="h-4 w-4" />}
+                {i + 1}. {label}{i === step ? "..." : ""}
+              </p>
+            ))
+          ) : (
+            <p className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {t("reading")}...</p>
+          )}
+          {busy === "upload" && <p className="font-normal">{t("readingHint")}</p>}
+        </div>
       )}
       {err && <ErrorState message={err} onRetry={() => setErr("")} />}
 
@@ -91,7 +110,7 @@ export default function Home() {
             {samples.map((s) => (
               <li key={s.id}>
                 <button
-                  onClick={() => run(s.id, () => extractSample(s.id), s.id, s.has_reconciliation)}
+                  onClick={() => run(s.id, () => extractSample(s.id), s.id, s.has_reconciliation, false, s.has_outward)}
                   disabled={!!busy}
                   data-testid={`sample-${s.id}`}
                   className="flex h-full w-full cursor-pointer flex-col items-start gap-2 rounded-xl border border-line bg-white p-4 text-left shadow-sm transition hover:border-brand hover:shadow-md disabled:opacity-60"

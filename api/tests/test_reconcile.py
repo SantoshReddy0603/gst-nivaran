@@ -302,3 +302,68 @@ def test_same_amount_bill_a_month_later_stays_apart():
     rec = reconcile([inv("GST/24-25/0037", d=date(2024, 8, 1))], [inv("GST/24-25/0039", d=date(2024, 9, 1))])
     assert statuses(rec) == {"GST/24-25/0037": "missing_in_2b", "GST/24-25/0039": "missing_in_books"}
     assert rec["summary"]["excess_itc"] == 18000
+
+
+def test_interest_per_invoice_at_both_rates():
+    rec = reconcile([inv("INV-1"), inv("INV-2", d=date(2024, 12, 31), igst=1000.0)], [inv("INV-2", d=date(2024, 12, 31), igst=1000.0)],
+                    today=date(2025, 9, 20))
+    it = rec["interest"]
+    assert it["as_of"] == "2025-09-20" and it["rates"] == {"low": 18.0, "high": 24.0}
+    assert len(it["lines"]) == 1  # the matched invoice carries no interest
+    ln = it["lines"][0]
+    assert ln["due_date"] == "2024-09-20" and ln["days"] == 365
+    assert ln["interest_18"] == 3240.0 and ln["interest_24"] == 4320.0
+    assert it["totals"] == {"itc_at_risk": 18000.0, "interest_18": 3240.0, "interest_24": 4320.0}
+    assert it["pay_later"]["days"] == 30 and it["pay_later"]["extra_18"] == 266.3
+    assert it["citation"]["label"].startswith("Section 50") and it["citation"]["url"]
+
+
+def test_interest_zero_before_due_date_and_dec_to_jan():
+    rec = reconcile([inv("INV-1", d=date(2025, 12, 5))], [], today=date(2026, 1, 10))
+    ln = rec["interest"]["lines"][0]
+    assert ln["due_date"] == "2026-01-20" and ln["days"] == 0 and ln["interest_18"] == 0
+    assert rec["interest"]["pay_later"]["extra_18"] > 0  # 10 days past the due date after 30 more days
+
+
+def test_supplier_risk_levels():
+    books = [inv("A1"), inv("A2"), inv("B1", G2), inv("B2", G2), inv("B3", G2), inv("B4", G2), inv("B5", G2)]
+    b2b = [inv("B2", G2), inv("B3", G2), inv("B4", G2), inv("B5", G2)]  # A1, A2 and B1 missing
+    sup = {s["gstin"]: s for s in reconcile(books, b2b)["suppliers"]}
+    assert sup[G1]["risk"] == "high" and sup[G1]["risk_share"] == 1.0 and sup[G1]["invoices_total"] == 2
+    assert sup[G2]["risk"] == "medium" and sup[G2]["risk_share"] == 0.2
+    low = reconcile([inv(f"C{i}", G2) for i in range(10)], [inv(f"C{i}", G2) for i in range(1, 10)])
+    assert low["suppliers"][0]["risk"] == "low"
+
+
+def test_section_16_4_flag_only_with_claim_period():
+    late = inv("L1", d=date(2024, 6, 1), period=date(2025, 12, 1))
+    ok = inv("L2", d=date(2024, 6, 2), period=date(2025, 11, 1))
+    rec = reconcile([late, ok], [inv("L1", d=date(2024, 6, 1)), inv("L2", d=date(2024, 6, 2))])
+    rows = {r["invoice_no"]: r for r in rec["rows"]}
+    assert rows["L1"]["late_claim"] == {"claimed_in": "2025-12", "last_period": "2025-11"}
+    assert "late_claim" not in rows["L2"]
+    assert rec["summary"]["late_claims"] == {"count": 1, "itc": 18000.0}
+    plain = reconcile([inv("P1")], [inv("P1")])
+    assert "late_claims" not in plain["summary"] and "late_claim" not in plain["rows"][0]
+
+
+def test_register_claim_period_column_is_read():
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["Supplier GSTIN", "Invoice No", "Invoice Date", "Taxable Value", "IGST", "ITC Claimed Period"])
+    ws.append([G1, "X1", "14-08-2024", 1000, 180, "Dec-2025"])
+    ws.append([G1, "X2", "14-08-2024", 1000, 180, "2025-10"])
+    buf = io.BytesIO()
+    wb.save(buf)
+    books = parse_register("r.xlsx", buf.getvalue())
+    assert [b.period for b in books] == [date(2025, 12, 1), date(2025, 10, 1)]
+
+
+def test_sample_register_has_two_late_claims_and_the_same_tie_out():
+    d = Path(__file__).resolve().parents[1] / "samples" / "asmt10-itc"
+    rec = reconcile(parse_register("r.xlsx", (d / "purchase_register.xlsx").read_bytes()),
+                    parse_gstr2b("g.json", (d / "gstr2b.json").read_bytes()), 66006.0,
+                    (date(2024, 4, 1), date(2025, 3, 31)))
+    late = {r["invoice_no"]: r["late_claim"]["claimed_in"] for r in rec["rows"] if "late_claim" in r}
+    assert late == {"A-0125": "2025-12", "SI-00166": "2026-01"}
+    assert rec["summary"]["late_claims"]["count"] == 2 and rec["summary"]["explained_amount"] == 66006.0

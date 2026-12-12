@@ -1,5 +1,6 @@
 """Score extraction on the frozen test set (data/test/test.jsonl, never used for training).
 Usage: python eval.py name=model_id [name=model_id ...]
+       python eval.py --app    (runs the app's own extraction, no form hint; writes out/eval_app.json)
 Every model is called through Adaption responses.create with the same instruction; the hosted gemma gets two
 few-shot examples from the seed set. Writes out/eval.json and updates out/model_card.json."""
 import json
@@ -30,7 +31,7 @@ def get(d, path):
 def same(path, a, b):
     if path.startswith("amounts."):
         try:
-            return abs(float(a) - float(b)) <= 1
+            return abs(float(0 if a is None else a) - float(b)) <= 1
         except (TypeError, ValueError):
             return False
     if path == "discrepancies":
@@ -74,6 +75,36 @@ def call(c, model, text):
     return parse(out), int((time.time() - t0) * 1000)
 
 
+def app_eval():
+    """Score the extraction the app really runs: rules, then the model, then validation and merge.
+    No instruction hint and no few-shot examples beyond what the app sends. Amounts the notice does not state
+    come back as null in the app, so null counts as equal to a reference 0."""
+    sys.path.insert(0, os.path.join(HERE, "..", "api"))
+    load_dotenv(os.path.join(HERE, "..", "api", ".env"))
+    from app.extract import extract_from_text, extract_rules
+    test = [json.loads(l) for l in open(os.path.join(HERE, "data/test/test.jsonl"), encoding="utf-8")]
+
+    def score(run):
+        form_ok, hits, lat, used = 0, 0, [], 0
+        for r in test:
+            t0 = time.time()
+            n = run(r["text"])
+            lat.append(int((time.time() - t0) * 1000))
+            pred = n.model_dump(by_alias=True)
+            used += n.extracted_by != "rules"
+            form_ok += pred.get("form") == r["target"]["form"]
+            hits += sum(same(p, get(pred, p), get(r["target"], p)) for p in FIELDS)
+        k = len(test)
+        return dict(n=k, form_acc=round(form_ok / k, 3), field_acc=round(hits / (k * len(FIELDS)), 3),
+                    model_used_rate=round(used / k, 3), latency_ms=int(sorted(lat)[len(lat) // 2]))
+
+    res = dict(run_at=datetime.now().astimezone().isoformat(timespec="seconds"), test_file="data/test/test.jsonl",
+               mode="app", app=score(extract_from_text), rules_only=score(extract_rules))
+    print(json.dumps(res, indent=2))
+    os.makedirs(os.path.join(HERE, "out"), exist_ok=True)
+    json.dump(res, open(os.path.join(HERE, "out/eval_app.json"), "w"), indent=2)
+
+
 def main(specs):
     c = Adaption()
     test = [json.loads(l) for l in open(os.path.join(HERE, "data/test/test.jsonl"), encoding="utf-8")]
@@ -108,4 +139,4 @@ def main(specs):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    app_eval() if sys.argv[1:] == ["--app"] else main(sys.argv[1:])

@@ -45,9 +45,9 @@ export function newId(): string {
   return Math.random().toString(36).slice(2, 10);
 }
 
-export function createNotice(notice: StoredNotice["notice"], sampleId?: string, hasRecon?: boolean): string {
+export function createNotice(notice: StoredNotice["notice"], sampleId?: string, hasRecon?: boolean, hasOutward?: boolean): string {
   const id = newId();
-  saveNotice({ id, createdAt: Date.now(), sampleId, hasRecon, notice, explanations: {} });
+  saveNotice({ id, createdAt: Date.now(), sampleId, hasRecon, hasOutward, notice, explanations: {} });
   return id;
 }
 

@@ -1,19 +1,36 @@
 {
   "model": "gemma-4-31b-it",
   "base_model": "gemma-4-31b-it",
-  "train_rows": 1495,
+  "train_rows": 0,
   "eval": [
-    {"name": "gemma-4-31b-it (live, few-shot)", "form_acc": 1.0, "field_acc": 0.763, "latency_ms": 3770}
+    {
+      "name": "gemma-4-31b-it (live, few-shot)",
+      "form_acc": 1.0,
+      "field_acc": 0.763,
+      "latency_ms": 3770
+    }
   ],
   "adaption": {
-    "dataset_id": "cc4d36db-4f0d-416e-9a41-1f87ead27169",
-    "win_rate": 0.683
+    "dataset_id": "dc97c70d-0db6-4ba4-8aaa-304b743c132f"
   },
-  "served": "gemma-4-31b-it via Adaption hosted inference, with few-shot examples drawn from our Adaption dataset. Rules extraction is the fallback and runs first for text PDFs.",
-  "eval_set": {"n": 60, "file": "ml/data/test/test.jsonl", "latency": "p50 per call, ms", "field_acc_note": "share of fields matching the reference across the 60 synthetic notices"},
+  "served": "gemma-4-31b-it hosted by Adaption with two few-shot examples from our seed dataset; no training rows. Rules extraction runs first for text PDFs and is the fallback.",
+  "eval_set": {
+    "n": 60,
+    "file": "ml/data/test/test.jsonl",
+    "latency": "p50 per call, ms",
+    "field_acc_note": "share of fields matching the reference across the 60 synthetic notices"
+  },
   "datasets": [
-    {"id": "dc97c70d-0db6-4ba4-8aaa-304b743c132f", "role": "seed", "rows": 120},
-    {"id": "cc4d36db-4f0d-416e-9a41-1f87ead27169", "role": "generated and validated, used for fine-tuning", "rows": 1495}
+    {
+      "id": "dc97c70d-0db6-4ba4-8aaa-304b743c132f",
+      "role": "seed",
+      "rows": 120
+    },
+    {
+      "id": "cc4d36db-4f0d-416e-9a41-1f87ead27169",
+      "role": "generated and validated, used for fine-tuning",
+      "rows": 1495
+    }
   ],
   "finetune": {
     "tool": "Adaption AutoScientist",
@@ -23,12 +40,37 @@
     "dataset_id": "cc4d36db-4f0d-416e-9a41-1f87ead27169",
     "best_win_rate_vs_base": 0.683,
     "served_live": false,
-    "note": "Checkpoint is downloadable as LoRA weights; the hosted API serves only its catalogue models, so the live extractor stays gemma-4-31b-it."
+    "note": "LoRA fine-tune trained on 1,495 rows and scored 0.683 win rate against its base model. It is not served live: the hosted API serves only its catalogue models, so live extraction stays on gemma-4-31b-it.",
+    "train_rows": 1495,
+    "local_eval": [
+      {
+        "name": "Qwen3.5-2B + Adaption LoRA",
+        "form_acc": 0.967,
+        "field_acc": 0.833,
+        "latency_ms": 16371
+      },
+      {
+        "name": "Qwen3.5-2B base",
+        "form_acc": null,
+        "field_acc": 0.744,
+        "latency_ms": 17958
+      }
+    ],
+    "local_eval_note": "Same 60 held-out synthetic notices, same prompt, no form hint, run on a laptop RTX 3050 6GB (bf16, greedy, ml/eval_finetune.py, ml/out/eval_finetune.json). Form codes like 'ASMT 10' are normalised to 'ASMT-10' as the app does; base form accuracy was not saved in normalised form. Latency is local, not hosted."
   },
   "pipeline": [
     "Seed dataset (120 rows) uploaded to Adaption",
-    "Validated synthetic notices grown to 1,495 rows",
-    "AutoScientist fine-tune of Qwen3.5-2B (LoRA) scored against its base",
-    "Live extraction: gemma-4-31b-it on Adaption with few-shot examples"
-  ]
+    "Validated synthetic notices grown to 1,495 rows (used only for the fine-tune)",
+    "AutoScientist fine-tune of Qwen3.5-2B (LoRA, 1,495 rows) scored against its base: 0.683 win rate, not served live",
+    "Live extraction: gemma-4-31b-it with few-shot examples on Adaption, no training rows"
+  ],
+  "app_eval": {
+    "n": 60,
+    "mode": "app extraction (rules + model + validation, no form hint)",
+    "form_acc": 0.967,
+    "field_acc": 0.902,
+    "model_used_rate": 1.0,
+    "latency_ms": 5264,
+    "note": "Same 60 synthetic notices as the hosted-model row. Rules alone score 0.570 field accuracy. The two form misses are OCR-garbled form codes."
+  }
 }

@@ -1,5 +1,5 @@
 "use client";
-import { CalendarPlus } from "lucide-react";
+import { CalendarPlus, Pencil } from "lucide-react";
 import type { NoticeExtraction } from "@/lib/types";
 import { daysLeft, fmtDate, inr } from "@/lib/utils";
 import { downloadIcs } from "@/lib/ics";
@@ -23,6 +23,16 @@ export function DaysLeft({ due, big }: { due: string | null; big?: boolean }) {
   );
 }
 
+const editNotice = () => window.dispatchEvent(new Event("edit-notice"));
+
+function AddIt({ label }: { label: string }) {
+  return (
+    <button onClick={editNotice} className="mt-1 flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-lg border border-dashed border-accent bg-accent-soft p-3 text-left text-sm font-semibold text-accent">
+      <Pencil className="h-4 w-4 shrink-0" aria-hidden /> {label}
+    </button>
+  );
+}
+
 export function NoticeHeader({ n }: { n: NoticeExtraction }) {
   const { t, lang } = useLang();
   const d = daysLeft(n.reply_due_date);
@@ -36,10 +46,19 @@ export function NoticeHeader({ n }: { n: NoticeExtraction }) {
       {n.form_title && <p className="text-sm text-muted">{tOr(t, lang, "ft" + (n.form ?? "").replace("-", ""), n.form_title)}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("replyBy")} {fmtDate(n.reply_due_date, lang)}</p>
-          <div className={`mt-1 rounded-lg p-3 ${d !== null && d < 7 ? "bg-red-50" : "bg-brand-soft"}`}>
-            <DaysLeft due={n.reply_due_date} big />
-          </div>
+          {n.reply_due_date ? (
+            <>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("replyBy")} {fmtDate(n.reply_due_date, lang)}</p>
+              <div className={`mt-1 rounded-lg p-3 ${d !== null && d < 7 ? "bg-red-50" : "bg-brand-soft"}`}>
+                <DaysLeft due={n.reply_due_date} big />
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("replyBy")}</p>
+              <AddIt label={t("deadlineMissing")} />
+            </>
+          )}
           {n.reply_due_date && (
             <Button variant="outline" size="sm" className="mt-2" onClick={() => downloadIcs({ form: n.form ?? "Notice", due: n.reply_due_date!, ref: n.reference_no })}>
               <CalendarPlus className="h-4 w-4" aria-hidden /> {t("addCalendar")}
@@ -48,7 +67,11 @@ export function NoticeHeader({ n }: { n: NoticeExtraction }) {
         </div>
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("amountInNotice")}</p>
-          <p className="mt-1 rounded-lg bg-paper p-3 text-3xl font-bold sm:text-4xl">{inr(n.amounts?.total)}</p>
+          {n.amounts?.total != null ? (
+            <p className="mt-1 rounded-lg bg-paper p-3 text-3xl font-bold sm:text-4xl">{inr(n.amounts.total)}</p>
+          ) : (
+            <AddIt label={t("amountMissing")} />
+          )}
         </div>
       </div>
     </Card>

@@ -19,7 +19,8 @@ from .models import Citation, NoticeExtraction, ReplyDraft, ReplyPdfRequest, Tax
 
 DISCLAIMER = "Draft for review with your CA before filing."
 BANNER = "DRAFT - review with your CA before filing"
-FORM_LABEL = {"ASMT-10": "ASMT-11", "DRC-01A": "DRC-01A Part B", "DRC-01": "DRC-06", "REG-17": "REG-18"}
+FORM_LABEL = {"ASMT-10": "ASMT-11", "DRC-01A": "DRC-01A Part B", "DRC-01": "DRC-06", "REG-17": "REG-18",
+              "DRC-01B": "DRC-01B Part B", "DRC-01C": "DRC-01C Part B"}
 STATUS_LABEL = {"matched": "Matched", "missing_in_2b": "Not in GSTR-2B", "missing_in_books": "Not in books",
                 "amount_mismatch": "Amount mismatch", "gstin_mismatch": "GSTIN mismatch",
                 "period_mismatch": "Period mismatch"}
@@ -115,26 +116,51 @@ def _cite_ids(form: Optional[str], with_itc: bool) -> list[tuple[str, str]]:
     return [(i, lab) for i, lab in ids if kb.section(i) and not (lab in seen or seen.add(lab))]
 
 
+def _is_itc(rec: Optional[dict]) -> bool:
+    """True for a purchase-register reconciliation (an outward GSTR-1 vs GSTR-3B result has no excess_itc)."""
+    return bool(rec) and "excess_itc" in (rec.get("summary") or {})
+
+
+def _outward_points(out: Optional[dict]) -> list[str]:
+    """Part B points for DRC-01B, from an outward (GSTR-1 vs GSTR-3B) comparison when one is sent."""
+    pts = ["(a) Part B states the reasons for the difference between the tax declared in GSTR-1 and the tax "
+           "paid in GSTR-3B, for example timing of payment or invoices amended later. The supporting "
+           "documents are annexed."]
+    short = [r for r in (out or {}).get("rows", []) if r.get("status") == "short_paid"]
+    if short:
+        total = float(((out or {}).get("summary") or {}).get("short_paid_total", 0) or 0)
+        months = ", ".join(r["period"] for r in short)
+        pts.append(f"(b) The taxpayer's month-wise comparison shows GSTR-1 above GSTR-3B in {months}, a total of "
+                   f"{inr(total)}.")
+    pts.append("(c) The taxpayer pays through FORM GST DRC-03, with interest, any real shortfall and gives the "
+               "payment details in Part B.")
+    return pts
+
+
 def draft_reply(notice: NoticeExtraction, recon: Optional[dict], taxpayer: Taxpayer) -> ReplyDraft:
     form = FORM_LABEL.get(notice.form or "", notice.reply_form or "Reply")
     name = taxpayer.name or notice.legal_name or "the taxpayer"
     gstin = taxpayer.gstin or notice.gstin or ""
-    ref, issued = notice.reference_no or "-", _fmt_date(notice.issue_date)
+    ref, issued = notice.reference_no or "", _fmt_date(notice.issue_date) if notice.issue_date else ""
+    on = (f" {ref}" if ref else "") + (f" dated {issued}" if issued else "")  # " ZD123 dated 3 Jan 2027", parts optional
     period = notice.tax_period.label if notice.tax_period and notice.tax_period.label else "the period in the notice"
     nform = notice.form or "notice"
     amt = notice.amounts.total if notice.amounts and notice.amounts.total is not None else None
     itc_case = notice.form in ("ASMT-10", "DRC-01A", "DRC-01", "DRC-01C") or bool(recon)
 
-    subject = {"ASMT-10": f"Reply in FORM GST ASMT-11 to notice {ref} dated {issued} (FORM GST ASMT-10), {period}",
-               "DRC-01A": f"Reply in Part B of FORM GST DRC-01A to intimation {ref} dated {issued}, {period}",
-               "DRC-01": f"Reply in FORM GST DRC-06 to show cause notice {ref} dated {issued}, {period}",
-               "REG-17": f"Reply in FORM GST REG-18 to show cause notice {ref} dated {issued} for cancellation "
+    subject = {"ASMT-10": f"Reply in FORM GST ASMT-11 to notice{on} (FORM GST ASMT-10), {period}",
+               "DRC-01A": f"Reply in Part B of FORM GST DRC-01A to intimation{on}, {period}",
+               "DRC-01": f"Reply in FORM GST DRC-06 to show cause notice{on}, {period}",
+               "DRC-01C": f"Reply in Part B of FORM GST DRC-01C to intimation{on}, {period}",
+               "DRC-01B": f"Reply in Part B of FORM GST DRC-01B to intimation{on}, {period}",
+               "REG-17": f"Reply in FORM GST REG-18 to show cause notice{on} for cancellation "
                          f"of registration"}.get(notice.form or "",
-                                                 f"Reply to {nform} {ref} dated {issued}")
-    legal_or_dash = taxpayer.name or notice.legal_name or "-"
+                                                 f"Reply to {nform}{on}")
+    who = [f"{k}: {v}" for k, v in (("Taxpayer", taxpayer.name or notice.legal_name), ("GSTIN", gstin),
+                                    ("Address", taxpayer.address)) if v]
     head = ("To,\nThe Proper Officer\nOffice of the State Tax / Central Tax Officer having jurisdiction\n\n"
-            f"Taxpayer: {legal_or_dash}\nGSTIN: {gstin or '-'}\nAddress: {taxpayer.address or '-'}\n\n"
-            f"Reference: {nform} no. {ref} dated {issued}")
+            + "".join(x + "\n" for x in who) + ("\n" if who else "")
+            + f"Reference: {nform}" + (f" no. {ref}" if ref else "") + (f" dated {issued}" if issued else ""))
     paras = [head, "Respected Sir/Madam,", f"Subject: {subject}", "1. Facts"]
     fact = (f"The taxpayer, {name}" + (f" (GSTIN {gstin})" if gstin else "") + f", received the above {nform}"
             + (f" for {period}" if notice.tax_period else "") + ".")
@@ -153,13 +179,25 @@ def draft_reply(notice: NoticeExtraction, recon: Optional[dict], taxpayer: Taxpa
                   "(b) The taxpayer is filing all pending returns with tax, interest and late fee, and will "
                   "furnish the acknowledgements before the date of hearing.",
                   "(c) No tax liability remains unpaid once the returns are filed, and the revenue is protected."]
-    elif recon:
+    elif notice.form == "DRC-01B":
+        paras += _outward_points(recon)
+    elif _is_itc(recon):
         pts, risk = _recon_points(recon, notice)
         paras += pts
+        if notice.form == "DRC-01C":
+            paras.append("(h) Part B states these reasons. The taxpayer pays through FORM GST DRC-03, with "
+                         "interest under section 50, the ITC that cannot be justified, and gives the payment "
+                         "details in Part B.")
         if notice.form == "DRC-01A":
             paras.append("(h) The taxpayer pays the amount it accepts through FORM GST DRC-03 and disputes the "
                          "balance for the reasons above. Payment of the accepted part is made without "
                          "prejudice to the taxpayer's rights.")
+    elif notice.form == "DRC-01C":
+        paras += ["(a) Part B states the reasons for the difference between the ITC availed in GSTR-3B and the "
+                  "ITC available in GSTR-2B, for example ITC of an earlier month not availed earlier, or import "
+                  "or SEZ credit that does not appear in GSTR-2B. The supporting documents are annexed.",
+                  "(b) The taxpayer pays through FORM GST DRC-03, with interest under section 50, the ITC that "
+                  "cannot be justified, and gives the payment details in Part B."]
     else:
         paras.append("(a) The taxpayer disputes the allegations in the notice and will furnish documents and "
                      "an invoice-wise reconciliation in support.")
@@ -181,7 +219,7 @@ def draft_reply(notice: NoticeExtraction, recon: Optional[dict], taxpayer: Taxpa
     if gstin:
         sign.append(f"GSTIN: {gstin}")
     paras += [prayer, "Yours faithfully,\n\n" + "\n".join(x for x in sign if x)]
-    annex = (["Annexure A: invoice-wise reconciliation (purchase register vs GSTR-2B)"] if recon else [])
+    annex = (["Annexure A: invoice-wise reconciliation (purchase register vs GSTR-2B)"] if _is_itc(recon) else [])
     annex.append("Annexure B: copy of the notice")
     return ReplyDraft(form=form, subject=subject, body="\n\n".join(paras), annexures=annex,
                       citations=cites, disclaimer=DISCLAIMER)
@@ -289,7 +327,7 @@ def render_pdf(req: ReplyPdfRequest) -> bytes:
         for a in req.annexures:
             story.append(Paragraph(escape(a), st["body"]))
     story.append(Paragraph(escape(req.disclaimer or DISCLAIMER), st["small"]))
-    if req.reconciliation and req.reconciliation.get("rows"):
+    if _is_itc(req.reconciliation) and req.reconciliation.get("rows"):
         story += _annexure(req.reconciliation, st)
     doc.build(story, onFirstPage=_decorate, onLaterPages=_decorate)
     return buf.getvalue()

@@ -1,10 +1,11 @@
 import type {
-  Explanation, Lang, ModelInfo, NoticeExtraction, OutwardResult, Reconciliation, ReplyDraft, Sample, Taxpayer,
+  Answer, Explanation, Lang, ModelInfo, NoticeExtraction, OutwardResult, Reconciliation, ReplyDraft, Sample, Taxpayer,
 } from "./types";
 import { daysLeft, fmtDate, inr, isoToday, localizeText } from "./utils";
 import { makePdf } from "./mockpdf";
 import samplesMock from "../mocks/samples.json";
 import explainMock from "../mocks/explain.json";
+import askMock from "../mocks/ask.json";
 import modelMock from "../mocks/model.json";
 import reconMock from "../mocks/reconciliation-asmt10-itc.json";
 import n1 from "../mocks/notice-asmt10-itc.json";
@@ -12,6 +13,8 @@ import n2 from "../mocks/notice-drc01a-itc.json";
 import n3 from "../mocks/notice-reg17-nonfiling.json";
 import outwardMock from "../mocks/outward.json";
 import n4 from "../mocks/notice-drc01-scn.json";
+import n5 from "../mocks/notice-drc01c-itc.json";
+import n6 from "../mocks/notice-drc01b-outward.json";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 const FORCE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "1";
@@ -23,6 +26,8 @@ const noticeMocks: Record<string, NoticeExtraction> = {
   "drc01a-itc": n2 as unknown as NoticeExtraction,
   "reg17-nonfiling": n3 as unknown as NoticeExtraction,
   "drc01-scn": n4 as unknown as NoticeExtraction,
+  "drc01c-itc": n5 as unknown as NoticeExtraction,
+  "drc01b-outward": n6 as unknown as NoticeExtraction,
 };
 const explainAll = explainMock as unknown as Record<string, Record<string, Explanation>>;
 
@@ -140,6 +145,22 @@ export function explain(notice: NoticeExtraction, lang: Lang, sampleId?: string)
   );
 }
 
+const askAll = askMock as unknown as Record<string, Record<string, string>>;
+
+export function askNotice(notice: NoticeExtraction, question: string, lang: Lang, sampleId?: string): Promise<Answer> {
+  return withFallback(
+    () => call<Answer>("/api/notice/ask", json({ notice, question, lang })),
+    async () => {
+      await wait(700);
+      const key = sampleId && askAll[sampleId] ? sampleId : "asmt10-itc";
+      const set = explainAll[key].en;
+      const text = askAll[key][question.trim().toLowerCase()] ?? "That is not stated in this notice. Please check with your CA.";
+      const was = set.deadline.date && notice.reply_due_date ? fmtDate(set.deadline.date) : null;
+      return { answer: was ? text.split(was).join(fmtDate(notice.reply_due_date)) : text, citations: set.citations, model: "rules" };
+    },
+  );
+}
+
 export function sampleReconcile(sampleId: string): Promise<Reconciliation> {
   return withFallback(
     () => call<Reconciliation>("/api/reconcile", json({ sample_id: sampleId })),
@@ -223,9 +244,9 @@ export async function replyPdf(draft: ReplyDraft, reconciliation: Reconciliation
   }
 }
 
-export function outwardSample(): Promise<OutwardResult> {
+export function outwardSample(id = "outward-short"): Promise<OutwardResult> {
   return withFallback(
-    () => call<OutwardResult>("/api/reconcile/outward", json({ sample_id: "outward-short" })),
+    () => call<OutwardResult>("/api/reconcile/outward", json({ sample_id: id })),
     async () => {
       await wait(500);
       return outwardMock as unknown as OutwardResult;

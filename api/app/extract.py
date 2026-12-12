@@ -37,7 +37,7 @@ FORMS: dict[str, dict] = {
     "CMP-05": dict(title="Show cause notice for denial of composition option", severity="compliance",
                    reply="CMP-06", sections=["Rule 6(4)"], days=15),
 }
-FORM_RE = re.compile(r"\b(ASMT|DRC|REG|GSTR|CMP|ADT)\s*[-‐-–]?\s*(\d{1,2}[A-D]?)\b", re.I)
+FORM_RE = re.compile(r"\b(ASMT|DRC|REG|GSTR|CMP|ADT|RFD|MOV|PMT|ITC)\s*[-‐-–]?\s*(\d{1,2}[A-D]?)\b", re.I)
 MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 DATE_RE = (r"(\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{4}-\d{2}-\d{2}|"
            r"\d{1,2}[ -](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ -,]*\d{2,4})")
@@ -119,6 +119,21 @@ def _nums(line: str) -> list[float]:
     return [to_float(x) for x in re.findall(NUM, line)]
 
 
+def _inline_amounts(text: str) -> Optional[Amounts]:
+    """Head amounts written in running text: 'CGST Rs 21,450 SGST Rs 21,450 IGST Rs 8,200 Total Rs 51,100'."""
+    heads = {}
+    for h, v in re.findall(rf"\b(igst|cgst|sgst|cess)\b\s*[:\-]?\s*(?:Rs\.?|INR|₹)\s*({NUM})", text, re.I):
+        heads.setdefault(h.lower(), to_float(v))
+    if len(heads) < 2:
+        return None
+    total = _first(rf"\btotal\b[^\n\d]{{0,12}}?(?:Rs\.?|INR|₹)\s*({NUM})", text)
+    t = to_float(total) if total else round(sum(heads.values()), 2)
+    i = _first(rf"\binterest\b\s*(?:of|:)?\s*(?:Rs\.?|INR|₹)\s*({NUM})", text)
+    p = _first(rf"\bpenalty\b\s*(?:of|:)?\s*(?:Rs\.?|INR|₹)\s*({NUM})", text)
+    return Amounts(tax=t, interest=to_float(i) if i else None, penalty=to_float(p) if p else None, total=t,
+                   by_head=ByHead(**heads))
+
+
 def _amounts(text: str) -> Optional[Amounts]:
     # OCR output may draw tables as | a | b |; drop the pipes and separator rows
     lines = [re.sub(r"\s*\|\s*", "  ", ln).strip() for ln in text.splitlines()
@@ -130,7 +145,7 @@ def _amounts(text: str) -> Optional[Amounts]:
         n = _nums(diff)
         by = ByHead(**dict(zip(heads, n[:4])))
         total = n[4] if len(n) >= 5 else sum(n[:4])
-        return Amounts(tax=total, interest=0.0, penalty=0.0, total=total, by_head=by)
+        return Amounts(tax=total, total=total, by_head=by)
     # tax / interest / penalty / total table (DRC style)
     tot = next((ln for ln in lines if re.match(r"total\b", ln, re.I) and len(_nums(ln)) >= 4), None)
     if tot:
@@ -143,13 +158,17 @@ def _amounts(text: str) -> Optional[Amounts]:
     tot_diff = _first(rf"total\s+difference[^:\n]*:\s*Rs\.?\s*({NUM})", text)
     if tot_diff:
         t = to_float(tot_diff)
-        return Amounts(tax=t, interest=0.0, penalty=0.0, total=t)
+        return Amounts(tax=t, total=t)
+    inline = _inline_amounts(text)
+    if inline:
+        return inline
     tax = _first(rf"\btax\s*(?:amount)?\s*(?:of|:)?\s*Rs\.?\s*({NUM})", text)
     if tax:
         i = _first(rf"interest\s*(?:of|:)?\s*Rs\.?\s*({NUM})", text)
         p = _first(rf"penalty\s*(?:of|:)?\s*Rs\.?\s*({NUM})", text)
-        t, i2, p2 = to_float(tax), to_float(i), to_float(p)
-        return Amounts(tax=t, interest=i2, penalty=p2, total=t + i2 + p2)
+        t = to_float(tax)
+        i2, p2 = (to_float(i) if i else None), (to_float(p) if p else None)
+        return Amounts(tax=t, interest=i2, penalty=p2, total=t + (i2 or 0.0) + (p2 or 0.0))
     return None
 
 
@@ -159,6 +178,8 @@ def _discrepancies(text: str, form: Optional[str], amounts: Optional[Amounts]) -
     if "gstr-3b" in low and "gstr-2b" in low:
         return [Discrepancy(description="ITC claimed in GSTR-3B exceeds ITC available in GSTR-2B",
                             amount=amt)]
+    if form == "DRC-01B":
+        return [Discrepancy(description="Tax declared in GSTR-1 is more than tax paid in GSTR-3B", amount=amt)]
     if form == "REG-17" or "not filed returns" in low:
         return [Discrepancy(description="Returns not filed for a continuous period of six months",
                             amount=None)]
@@ -200,7 +221,8 @@ def extract_rules(text: str) -> NoticeExtraction:
         gstin = m.group(0) if m else None
     name = _first(r"^\s*(?:legal\s+name|name(?:\s+of\s+(?:the\s+)?(?:taxpayer|person))?|trade\s+name)\s*[:\-]\s*(.+)$", text)
     ref = _first(r"(?:reference\s*no\.?|ref\.?\s*no\.?|notice\s*no\.?)\s*[:\-]?\s*([A-Z0-9][A-Z0-9/\-]{5,})", text)
-    issue = _iso(_first(rf"^\s*(?:date(?:\s+of\s+issue)?)\s*[:\-]\s*{DATE_RE}", text))
+    issue = _iso(_first(rf"(?<!due )(?<!last )\b(?:date(?:\s+of\s+issue)?)\s*[:\-]\s*{DATE_RE}", text)
+                 or _first(rf"\b(?:dated|issued\s+on)\s*[:\-]?\s*{DATE_RE}", text))
     due = _iso(_first(rf"(?:last\s+date[^:\n]*|due\s+date|reply\s+(?:on\s+or\s+)?before|on\s+or\s+before)\s*[:\-]?\s*{DATE_RE}", text))
     if not due and issue and info.get("days"):
         d0 = date.fromisoformat(issue)
@@ -243,9 +265,7 @@ def _checked_amounts(a: Optional[Amounts]) -> Optional[Amounts]:
         a.tax = round(heads, 2)
     if a.tax is None:
         return None
-    a.interest = a.interest or 0.0
-    a.penalty = a.penalty or 0.0
-    calc = round(a.tax + a.interest + a.penalty, 2)
+    calc = round(a.tax + (a.interest or 0.0) + (a.penalty or 0.0), 2)
     if a.total is None:
         a.total = calc
     elif abs(a.total - calc) > 1:
@@ -302,11 +322,33 @@ def _s(v: Any, n: int) -> Optional[str]:
     return _CTRL.sub(" ", v).strip()[:n] or None if isinstance(v, str) else None
 
 
+def _n(v: Any) -> Optional[float]:
+    """A number from a model value (number or text like '1,200'); anything else is None."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, str) and re.fullmatch(r"\s*(?:Rs\.?|INR|₹)?\s*-?\d[\d,]*(?:\.\d+)?\s*", v, re.I):
+        return to_float(re.sub(r"[^\d.\-]", "", v))
+    return None
+
+
+def _clean_amounts(a: Any) -> Optional[dict]:
+    if not isinstance(a, dict):
+        return None
+    out = {k: _n(a.get(k)) for k in ("tax", "interest", "penalty", "total")}
+    bh = a.get("by_head")
+    out["by_head"] = {h: _n(bh.get(h)) or 0.0 for h in ("igst", "cgst", "sgst", "cess")} if isinstance(bh, dict) else None
+    return out
+
+
 def clean_model_fields(data: dict) -> dict:
     """Keep only well-formed model values; the notice text is untrusted and can steer the model."""
     out: dict = {}
     form = _s(data.get("form"), 20)
-    out["form"] = form if form in FORMS or (form and kb.notice_entry(form) and form.upper() == form) else None
+    fm = FORM_RE.fullmatch(re.sub(r"(?i)^(?:form\s+)?(?:gst\s+)?", "", form or "").strip())
+    form = f"{fm.group(1).upper()}-{fm.group(2).upper()}" if fm else form
+    out["form"] = form if form in FORMS or (form and (kb.notice_entry(form) or fm)) else None
     for k, n in (("form_title", 120), ("legal_name", 150), ("reference_no", 60), ("reply_form", 80), ("gstin", 15)):
         out[k] = _s(data.get(k), n)
     if data.get("severity") in ("scrutiny", "pre_demand", "demand", "cancellation", "compliance"):
@@ -319,9 +361,9 @@ def clean_model_fields(data: dict) -> dict:
         out["tax_period"] = {"from": _s(tp.get("from"), 10), "to": _s(tp.get("to"), 10), "label": _s(tp.get("label"), 40)}
     secs = data.get("sections")
     out["sections"] = [x for x in (_s(v, 40) for v in secs[:10]) if x] if isinstance(secs, list) else []
-    out["amounts"] = data.get("amounts") if isinstance(data.get("amounts"), dict) else None
+    out["amounts"] = _clean_amounts(data.get("amounts"))
     ds = data.get("discrepancies")
-    out["discrepancies"] = [{"description": _s(d.get("description"), 300) or "", "amount": d.get("amount")}
+    out["discrepancies"] = [{"description": _s(d.get("description"), 300) or "", "amount": _n(d.get("amount"))}
                             for d in ds[:20] if isinstance(d, dict)] if isinstance(ds, list) else []
     return out
 

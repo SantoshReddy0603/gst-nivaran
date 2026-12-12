@@ -77,6 +77,9 @@ def period_of(v: Any) -> Optional[date]:
     s = str(v or "").strip()
     if re.fullmatch(r"\d{6}", s):
         return date(int(s[2:]), int(s[:2]), 1)
+    m = re.fullmatch(r"(\d{4})-(\d{1,2})", s)
+    if m and 1 <= int(m.group(2)) <= 12:
+        return date(int(m.group(1)), int(m.group(2)), 1)
     d = to_date(s) or to_date("01-" + s)
     return d.replace(day=1) if d else None
 
@@ -105,7 +108,8 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "sgst": ("sgst", "sgstutgst", "statetax", "stateuttax", "sgstamount", "statetaxamount",
              "sgstamt", "stategst", "utgst", "sgstutgsttax"),
     "cess": ("cess", "cessamount", "cessamt"),
-    "period": ("gstr1iffgstr5period", "returnperiod", "period", "gstr1period", "filingperiod"),
+    "period": ("gstr1iffgstr5period", "returnperiod", "period", "gstr1period", "filingperiod", "itcclaimedperiod",
+               "itcclaimperiod", "claimperiod", "claimedperiod", "gstr3bperiod", "claimmonth", "itcclaimmonth"),
     "itcavl": ("itcavailability", "itcavailable", "itcavl"),
     "reason": ("reason", "rsn"),
 }

@@ -9,7 +9,7 @@ import { Button, Card, SectionTitle } from "./ui";
 
 const RULE = { ruleASMT10: 1, ruleDRC01A: 1, ruleDRC01: 1, ruleREG17: 1 };
 
-export function ExplanationPanel({ e: raw, form }: { e: Ex; form: string | null }) {
+export function ExplanationPanel({ e: raw, form, children }: { e: Ex; form: string | null; children?: React.ReactNode }) {
   const { t, lang } = useLang();
   const L = (s: string) => localizeDates(s, lang);
   const e: Ex = {
@@ -65,6 +65,7 @@ export function ExplanationPanel({ e: raw, form }: { e: Ex; form: string | null 
         </div>
         {rule && <p className="mt-3 text-sm text-muted">{rule}</p>}
       </Card>
+      {children}
       <Card>
         <SectionTitle>{t("steps")}</SectionTitle>
         <ol className="space-y-2">
