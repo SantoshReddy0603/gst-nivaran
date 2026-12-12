@@ -1,0 +1,111 @@
+"use client";
+import { Fragment, useEffect, useState } from "react";
+import { ArrowRight } from "lucide-react";
+import { getModel } from "@/lib/api";
+import type { ModelInfo } from "@/lib/types";
+import { useLang } from "@/lib/i18n";
+import { Card, ErrorState, SectionTitle, Skeleton } from "@/components/ui";
+
+const STEPS = [
+  ["Upload", "PDF or photo, read in your browser session"],
+  ["Extract", "Fine-tuned model reads form, dates, amounts"],
+  ["Explain", "Plain language in 8 Indian languages"],
+  ["Reconcile", "Deterministic engine, invoice by invoice"],
+  ["Reply", "Cited draft for your CA to review"],
+];
+
+export default function HowItWorks() {
+  const { t } = useLang();
+  const [m, setM] = useState<ModelInfo | null>(null);
+  const [err, setErr] = useState("");
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    getModel().then(setM).catch((e: Error) => setErr(e.message));
+  }, [tick]);
+  const load = () => {
+    setErr("");
+    setTick((x) => x + 1);
+  };
+
+  const pending = m ? m.eval.every((r) => !r.form_acc && !r.field_acc) : false;
+  const pct = (v: number) => (v <= 1 ? (v * 100).toFixed(1) : v.toFixed(1)) + "%";
+
+  return (
+    <div className="space-y-8">
+      <h1 className="text-2xl font-bold">{t("howItWorks")}</h1>
+
+      <section aria-labelledby="pipe">
+        <SectionTitle id="pipe">The pipeline</SectionTitle>
+        <ol className="flex flex-col items-stretch gap-1 md:flex-row md:gap-2">
+          {STEPS.map(([title, text], i) => (
+            <Fragment key={title}>
+              <li className={`flex-1 rounded-xl border p-4 ${title === "Extract" || title === "Reconcile" ? "border-brand bg-brand-soft" : "border-line bg-white"}`}>
+                <p className="text-xs font-semibold text-muted">Step {i + 1}</p>
+                <p className="font-bold text-brand">{title}</p>
+                <p className="mt-1 text-sm text-muted">{text}</p>
+              </li>
+              {i < STEPS.length - 1 && (
+                <li aria-hidden className="grid place-items-center text-muted">
+                  <ArrowRight className="h-5 w-5 rotate-90 md:rotate-0" />
+                </li>
+              )}
+            </Fragment>
+          ))}
+        </ol>
+      </section>
+
+      <section aria-labelledby="model">
+        <SectionTitle id="model">Model card</SectionTitle>
+        {err ? (
+          <ErrorState message={err} onRetry={load} title={t("errorTitle")} retryLabel={t("retry")} />
+        ) : !m ? (
+          <Skeleton className="h-40" />
+        ) : (
+          <Card className="space-y-4">
+            <dl className="grid gap-3 text-sm sm:grid-cols-3">
+              <div><dt className="text-muted">Model</dt><dd className="font-semibold break-words">{m.model}</dd></div>
+              <div><dt className="text-muted">Base model</dt><dd className="font-semibold break-words">{m.base_model}</dd></div>
+              <div><dt className="text-muted">Training rows</dt><dd className="font-semibold">{m.train_rows ? m.train_rows.toLocaleString("en-IN") : "In progress"}</dd></div>
+            </dl>
+            {pending ? (
+              <p role="status" className="rounded-lg bg-accent-soft p-3 text-sm font-medium text-accent">Evaluation in progress</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <caption className="mb-2 text-left text-sm text-muted">Held-out hand-made notices</caption>
+                  <thead className="bg-paper text-xs uppercase text-muted">
+                    <tr><th className="px-3 py-2 text-left">Model</th><th className="px-3 py-2 text-right">Form accuracy</th><th className="px-3 py-2 text-right">Field accuracy</th><th className="px-3 py-2 text-right">Latency</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {m.eval.map((r) => (
+                      <tr key={r.name}>
+                        <td className="px-3 py-2 font-medium">{r.name}</td>
+                        <td className="px-3 py-2 text-right">{pct(r.form_acc)}</td>
+                        <td className="px-3 py-2 text-right">{pct(r.field_acc)}</td>
+                        <td className="px-3 py-2 text-right">{r.latency_ms} ms</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {m.adaption.win_rate > 0 && <p className="text-sm">Adaption win rate: <strong>{pct(m.adaption.win_rate)}</strong> (dataset {m.adaption.dataset_id})</p>}
+          </Card>
+        )}
+      </section>
+
+      <section aria-labelledby="priv">
+        <SectionTitle id="priv">Privacy and limits</SectionTitle>
+        <Card>
+          <ul className="list-disc space-y-2 pl-5 text-sm">
+            <li>{t("privacy")} Your list of notices stays in this browser only and can be deleted from the inbox.</li>
+            <li>The mismatch table comes from a fixed matching engine, not from a language model, so the same files always give the same result.</li>
+            <li>Extraction can make mistakes on blurry photos. Check the details and use &quot;Looks wrong? Edit&quot;.</li>
+            <li>Explanations in Indian languages are machine-generated. Check important dates against the notice itself.</li>
+            <li className="font-semibold">{t("disclaimer")}</li>
+          </ul>
+        </Card>
+      </section>
+    </div>
+  );
+}

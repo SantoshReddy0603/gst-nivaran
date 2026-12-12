@@ -1,0 +1,84 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import { explain } from "@/lib/api";
+import { getNotice, updateNotice, useNotice } from "@/lib/store";
+import { useLang } from "@/lib/i18n";
+import type { Lang, NoticeExtraction } from "@/lib/types";
+import { Card, ErrorState, LinkButton, PageSkeleton, Skeleton } from "@/components/ui";
+import { NoticeHeader } from "@/components/NoticeHeader";
+import { FieldsTable } from "@/components/FieldsTable";
+import { ExplanationPanel } from "@/components/Explanation";
+import { NoticeNav } from "@/components/NoticeNav";
+
+export default function NoticePage() {
+  const { id } = useParams<{ id: string }>();
+  const { lang, t } = useLang();
+  const rec = useNotice(id);
+  const [err, setErr] = useState<{ lang: Lang; msg: string } | null>(null);
+  const [tick, setTick] = useState(0);
+
+  const notice = rec?.notice;
+  const sampleId = rec?.sampleId;
+  const ex = rec?.explanations[lang];
+
+  useEffect(() => {
+    if (!notice || ex) return;
+    let live = true;
+    explain(notice, lang, sampleId)
+      .then((e) => {
+        if (live) updateNotice(id, { explanations: { ...getNotice(id)?.explanations, [lang]: e } });
+      })
+      .catch((e: Error) => {
+        if (live) setErr({ lang, msg: e.message });
+      });
+    return () => {
+      live = false;
+    };
+  }, [notice, ex, lang, sampleId, id, tick]);
+
+  const retry = () => {
+    setErr(null);
+    setTick((x) => x + 1);
+  };
+
+  if (rec === undefined) return <PageSkeleton />;
+  if (rec === null) {
+    return (
+      <ErrorState title={t("errorTitle")} message={t("notFound")}>
+        <LinkButton href="/">{t("goHome")}</LinkButton>
+      </ErrorState>
+    );
+  }
+
+  // edited details change the explanation inputs, so cached explanations are dropped
+  const save = (n: NoticeExtraction) => updateNotice(id, { notice: n, explanations: {} });
+  const failed = err && err.lang === lang ? err.msg : "";
+
+  return (
+    <div className="space-y-5">
+      <NoticeHeader n={rec.notice} />
+      <NoticeNav id={id} current="notice" noRecon={rec.hasRecon === false} />
+      <div className="grid gap-5 lg:grid-cols-[1fr_1fr]">
+        <div className="space-y-4 lg:order-2">
+          {failed && !ex ? (
+            <ErrorState message={failed} onRetry={retry} title={t("errorTitle")} retryLabel={t("retry")} />
+          ) : !ex ? (
+            <Card role="status" aria-label="Loading explanation" className="space-y-3">
+              <Skeleton className="h-6 w-3/4" /><Skeleton /><Skeleton /><Skeleton className="w-2/3" /><Skeleton className="h-24" />
+            </Card>
+          ) : (
+            <ExplanationPanel key={ex.lang + ex.headline} e={ex} />
+          )}
+        </div>
+        <div className="space-y-4 lg:order-1">
+          <FieldsTable key={JSON.stringify(rec.notice)} n={rec.notice} onSave={save} />
+        </div>
+      </div>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        {rec.hasRecon !== false && <LinkButton href={`/notice/${id}/reconcile`} size="lg">{t("findMismatch")}</LinkButton>}
+        <LinkButton href={`/notice/${id}/reply`} size="lg" variant={rec.hasRecon === false ? "primary" : "outline"}>{t("draftReply")}</LinkButton>
+      </div>
+    </div>
+  );
+}

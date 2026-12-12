@@ -1,0 +1,166 @@
+// Mirrors docs/API.md. Keep in sync with the contract.
+
+export type Lang = "en" | "hi" | "kn" | "ta" | "te" | "mr" | "gu" | "bn";
+
+export type Severity =
+  | "scrutiny"
+  | "pre_demand"
+  | "demand"
+  | "cancellation"
+  | "compliance";
+
+export interface Sample {
+  id: string;
+  title: string;
+  form: string;
+  has_reconciliation: boolean;
+}
+
+export interface HeadAmounts {
+  igst: number;
+  cgst: number;
+  sgst: number;
+  cess: number;
+}
+
+export interface NoticeAmounts {
+  tax: number | null;
+  interest: number | null;
+  penalty: number | null;
+  total: number | null;
+  by_head: HeadAmounts | null;
+}
+
+export interface Citation {
+  label: string;
+  url: string;
+}
+
+export interface NoticeExtraction {
+  form: string | null;
+  form_title: string | null;
+  severity: Severity | null;
+  gstin: string | null;
+  legal_name: string | null;
+  reference_no: string | null;
+  issue_date: string | null;
+  reply_due_date: string | null;
+  tax_period: { from: string | null; to: string | null; label: string | null } | null;
+  sections: string[];
+  amounts: NoticeAmounts | null;
+  discrepancies: { description: string; amount: number | null }[];
+  reply_form: string | null;
+  confidence: number | null;
+  extracted_by: string | null;
+  raw_text: string | null;
+}
+
+export interface Explanation {
+  lang: Lang;
+  headline: string;
+  what_it_means: string;
+  if_ignored: string;
+  steps: string[];
+  documents_needed: string[];
+  deadline: { date: string | null; days_left: number | null; rule: string | null };
+  citations: Citation[];
+  speech_lang: string;
+}
+
+export type InvoiceStatus =
+  | "matched"
+  | "missing_in_2b"
+  | "missing_in_books"
+  | "amount_mismatch"
+  | "gstin_mismatch"
+  | "period_mismatch";
+
+export interface TaxLine {
+  taxable: number;
+  igst: number;
+  cgst: number;
+  sgst: number;
+  cess: number;
+}
+
+export interface ItcTotals extends HeadAmounts {
+  total: number;
+}
+
+export interface ReconRow {
+  status: InvoiceStatus;
+  supplier_gstin: string;
+  supplier_name: string;
+  invoice_no: string;
+  invoice_date: string;
+  books: TaxLine | null;
+  gstr2b: TaxLine | null;
+  gstr2b_gstin?: string | null;
+  itc_at_risk: number;
+  note: string;
+}
+
+export interface SupplierSummary {
+  gstin: string;
+  name: string;
+  invoices: number;
+  itc_at_risk: number;
+  message: string;
+}
+
+export interface Reconciliation {
+  summary: {
+    books_count: number;
+    gstr2b_count: number;
+    counts: Partial<Record<InvoiceStatus, number>>;
+    itc_books: ItcTotals;
+    itc_2b: ItcTotals;
+    excess_itc: number;
+    excess_by_head?: HeadAmounts;
+    period?: { from: string | null; to: string | null };
+    notice_amount: number | null;
+    explained_amount: number | null;
+  };
+  rows: ReconRow[];
+  suppliers: SupplierSummary[];
+}
+
+export interface Taxpayer {
+  name: string;
+  gstin: string;
+  address: string;
+  signatory: string;
+}
+
+export interface ReplyDraft {
+  form: string;
+  subject: string;
+  body: string;
+  annexures: string[];
+  citations: Citation[];
+  disclaimer: string;
+}
+
+export interface ModelInfo {
+  model: string;
+  base_model: string;
+  train_rows: number;
+  eval: { name: string; form_acc: number; field_acc: number; latency_ms: number }[];
+  adaption: { dataset_id: string; win_rate: number };
+}
+
+export type NoticeStatus = "new" | "reconciled" | "drafted" | "filed";
+
+// Browser-only record kept in localStorage.
+export interface StoredNotice {
+  id: string;
+  createdAt: number;
+  sampleId?: string;
+  hasRecon?: boolean;
+  notice: NoticeExtraction;
+  explanations: Partial<Record<Lang, Explanation>>;
+  reconciliation?: Reconciliation;
+  reply?: ReplyDraft;
+  taxpayer?: Taxpayer;
+  filed?: boolean;
+}

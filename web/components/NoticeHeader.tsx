@@ -1,0 +1,56 @@
+"use client";
+import { CalendarPlus } from "lucide-react";
+import type { NoticeExtraction } from "@/lib/types";
+import { daysLeft, fmtDate, inr } from "@/lib/utils";
+import { downloadIcs } from "@/lib/ics";
+import { useLang } from "@/lib/i18n";
+import { Button, Card } from "./ui";
+import { SeverityBadge } from "./SeverityBadge";
+
+export function DaysLeft({ due, big }: { due: string | null; big?: boolean }) {
+  const { t } = useLang();
+  const d = daysLeft(due);
+  if (d === null) return <span className="text-muted">-</span>;
+  const urgent = d < 7;
+  const label = d < 0 ? `${-d} ${t("overdue")}` : d === 0 ? t("dueToday") : `${d} ${d === 1 ? t("dayLeft") : t("daysLeft")}`;
+  return (
+    <span
+      data-testid="days-left"
+      className={`${big ? "text-3xl sm:text-4xl font-bold" : "text-sm font-semibold"} ${urgent ? "text-red-700" : "text-brand"}`}
+    >
+      {label}
+    </span>
+  );
+}
+
+export function NoticeHeader({ n }: { n: NoticeExtraction }) {
+  const { t } = useLang();
+  const d = daysLeft(n.reply_due_date);
+  return (
+    <Card className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-2xl font-bold text-brand">{n.form ?? "Notice"}</span>
+        <SeverityBadge severity={n.severity} />
+        {n.extracted_by === "mock" && <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">Sample</span>}
+      </div>
+      {n.form_title && <p className="text-sm text-muted">{n.form_title}</p>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("replyBy")} {fmtDate(n.reply_due_date)}</p>
+          <div className={`mt-1 rounded-lg p-3 ${d !== null && d < 7 ? "bg-red-50" : "bg-brand-soft"}`}>
+            <DaysLeft due={n.reply_due_date} big />
+          </div>
+          {n.reply_due_date && (
+            <Button variant="outline" size="sm" className="mt-2" onClick={() => downloadIcs({ form: n.form ?? "Notice", due: n.reply_due_date!, ref: n.reference_no })}>
+              <CalendarPlus className="h-4 w-4" aria-hidden /> {t("addCalendar")}
+            </Button>
+          )}
+        </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Amount in notice</p>
+          <p className="mt-1 rounded-lg bg-paper p-3 text-3xl font-bold sm:text-4xl">{inr(n.amounts?.total)}</p>
+        </div>
+      </div>
+    </Card>
+  );
+}

@@ -1,0 +1,159 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Camera, FileText, Search, ShieldCheck, Upload, Loader2, Languages } from "lucide-react";
+import { extractFile, extractSample, getSamples } from "@/lib/api";
+import { prepareUpload } from "@/lib/image";
+import { createNotice } from "@/lib/store";
+import { useLang } from "@/lib/i18n";
+import type { NoticeExtraction, Sample } from "@/lib/types";
+import { Badge, Button, Card, ErrorState, Skeleton } from "@/components/ui";
+
+export default function Home() {
+  const { t } = useLang();
+  const router = useRouter();
+  const [samples, setSamples] = useState<Sample[] | null>(null);
+  const [loadErr, setLoadErr] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const camRef = useRef<HTMLInputElement>(null);
+
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    getSamples().then(setSamples).catch((e: Error) => setLoadErr(e.message));
+  }, [tick]);
+  const load = () => {
+    setLoadErr("");
+    setTick((x) => x + 1);
+  };
+
+  function finish(n: NoticeExtraction, sampleId?: string, hasRecon?: boolean) {
+    router.push(`/notice/${createNotice(n, sampleId, hasRecon)}`);
+  }
+
+  async function run(key: string, fn: () => Promise<NoticeExtraction>, sampleId?: string, hasRecon?: boolean) {
+    setBusy(key);
+    setErr("");
+    try {
+      finish(await fn(), sampleId, hasRecon);
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(null);
+    }
+  }
+
+  const onFile = (f: File | undefined) => {
+    if (!f) return;
+    run("upload", async () => extractFile(await prepareUpload(f)));
+  };
+
+  return (
+    <div className="space-y-10">
+      <section className="rounded-2xl bg-brand px-5 py-8 text-white sm:px-10 sm:py-12">
+        <h1 className="max-w-2xl text-3xl font-bold leading-tight sm:text-4xl">{t("tagline")}</h1>
+        <p className="mt-4 max-w-2xl text-base text-white/85 sm:text-lg">{t("heroSub")}</p>
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+          <Button
+            size="lg" variant="accent"
+            onClick={() => document.getElementById("samples")?.scrollIntoView({ behavior: "smooth" })}
+          >
+            <FileText className="h-5 w-5" aria-hidden /> {t("trySample")}
+          </Button>
+          <Button size="lg" variant="outline" onClick={() => fileRef.current?.click()} disabled={!!busy}>
+            <Upload className="h-5 w-5" aria-hidden /> {t("uploadNotice")}
+          </Button>
+        </div>
+        <p className="mt-4 flex items-start gap-2 text-sm text-white/80">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {t("privacy")}
+        </p>
+      </section>
+
+      {busy && (
+        <p role="status" className="flex items-center gap-2 rounded-lg bg-brand-soft p-3 text-sm font-medium text-brand-dark">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {t("reading")}...
+        </p>
+      )}
+      {err && <ErrorState message={err} onRetry={() => setErr("")} />}
+
+      <section id="samples" aria-labelledby="samples-h" className="scroll-mt-20">
+        <h2 id="samples-h" className="text-xl font-semibold">{t("trySample")}</h2>
+        <p className="mb-4 text-sm text-muted">{t("trySampleSub")}</p>
+        {loadErr ? (
+          <ErrorState message={loadErr} onRetry={load} title={t("errorTitle")} retryLabel={t("retry")} />
+        ) : !samples ? (
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-32" />)}
+          </div>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-3">
+            {samples.map((s) => (
+              <li key={s.id}>
+                <button
+                  onClick={() => run(s.id, () => extractSample(s.id), s.id, s.has_reconciliation)}
+                  disabled={!!busy}
+                  data-testid={`sample-${s.id}`}
+                  className="flex h-full w-full cursor-pointer flex-col items-start gap-2 rounded-xl border border-line bg-white p-4 text-left shadow-sm transition hover:border-brand hover:shadow-md disabled:opacity-60"
+                >
+                  <Badge className="bg-accent-soft text-accent">{t("sample")}</Badge>
+                  <span className="text-lg font-bold text-brand">{s.form}</span>
+                  <span className="text-sm text-muted">{s.title.replace(/^[^:]+:\s*/, "")}</span>
+                  {busy === s.id && <Loader2 className="h-4 w-4 animate-spin text-brand" aria-label="Loading" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="up-h">
+        <Card className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 id="up-h" className="text-lg font-semibold">{t("uploadNotice")}</h2>
+            <p className="text-sm text-muted">{t("uploadHint")}</p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={!!busy}>
+              <Upload className="h-4 w-4" aria-hidden /> {t("chooseFile")}
+            </Button>
+            <Button variant="outline" onClick={() => camRef.current?.click()} disabled={!!busy}>
+              <Camera className="h-4 w-4" aria-hidden /> {t("takePhoto")}
+            </Button>
+          </div>
+          <input
+            ref={fileRef} type="file" hidden data-testid="notice-file"
+            accept="image/*,application/pdf" onChange={(e) => onFile(e.target.files?.[0])} aria-label={t("chooseFile")}
+          />
+          <input
+            ref={camRef} type="file" hidden accept="image/*" capture="environment"
+            onChange={(e) => onFile(e.target.files?.[0])} aria-label={t("takePhoto")}
+          />
+        </Card>
+      </section>
+
+      <section aria-labelledby="how-h">
+        <h2 id="how-h" className="sr-only">{t("howItWorks")}</h2>
+        <ol className="grid gap-3 sm:grid-cols-3">
+          {[
+            [Languages, t("how1t"), t("how1")],
+            [Search, t("how2t"), t("how2")],
+            [FileText, t("how3t"), t("how3")],
+          ].map(([Icon, title, text], i) => {
+            const I = Icon as typeof Search;
+            return (
+              <li key={i} className="flex gap-3 rounded-xl border border-line bg-white p-4">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
+                  <I className="h-5 w-5" aria-hidden />
+                </span>
+                <div>
+                  <p className="font-semibold">{i + 1}. {title as string}</p>
+                  <p className="text-sm text-muted">{text as string}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+    </div>
+  );
+}

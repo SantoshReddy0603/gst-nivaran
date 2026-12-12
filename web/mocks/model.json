@@ -1,0 +1,1 @@
+{"model":"gst-nivaran-extractor (placeholder)","base_model":"gemma-4-31b-it","train_rows":0,"eval":[{"name":"base","form_acc":0,"field_acc":0,"latency_ms":0},{"name":"fine-tuned","form_acc":0,"field_acc":0,"latency_ms":0}],"adaption":{"dataset_id":"pending","win_rate":0}}

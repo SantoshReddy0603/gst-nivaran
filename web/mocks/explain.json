@@ -1,0 +1,204 @@
+{
+ "asmt10-itc": {
+  "en": {
+   "lang": "en",
+   "headline": "ASMT-10 notice: Notice for intimating discrepancies in the return after scrutiny",
+   "what_it_means": "The tax officer checked your returns for FY 2024-25 and found that the input tax credit (ITC) you claimed in GSTR-3B is more than the ITC shown in GSTR-2B, a difference of Rs 66,006. This is a request to explain the difference and is not yet a demand for tax.",
+   "if_ignored": "If no satisfactory explanation is given in 30 days, the officer may start action under Section 65 (audit), 66 (special audit), 67 (inspection) or determine tax under Section 73, 74, or 74A.",
+   "steps": [
+    "Note the reply date: 2027-01-03.",
+    "Match your purchase register against GSTR-2B invoice by invoice.",
+    "Ask suppliers whose invoices are missing in GSTR-2B to file or amend their GSTR-1.",
+    "If you accept any part, reverse that ITC or pay the tax and interest through DRC-03.",
+    "File your reply in ASMT-11 on the portal with supporting documents."
+   ],
+   "documents_needed": [
+    "GSTR-1, GSTR-3B and GSTR-2B for FY 2024-25",
+    "Purchase register",
+    "Purchase invoices, proof of receipt of goods and payment proof",
+    "Supplier correspondence"
+   ],
+   "deadline": {
+    "date": "2027-01-03",
+    "days_left": 22,
+    "rule": "30 days from service of notice (Section 61(3), Rule 99)"
+   },
+   "citations": [
+    {
+     "label": "Section 61, CGST Act",
+     "url": "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf"
+    },
+    {
+     "label": "Section 16(2)(aa), CGST Act",
+     "url": "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf"
+    }
+   ],
+   "speech_lang": "en-IN"
+  },
+  "hi": {
+   "lang": "hi",
+   "headline": "आपके रिटर्न में अंतर मिला है: कर अधिकारी ने स्पष्टीकरण माँगा है (ASMT-10)",
+   "what_it_means": "कर अधिकारी ने FY 2024-25 के आपके रिटर्न की जाँच की और पाया कि GSTR-3B में लिया गया इनपुट टैक्स क्रेडिट (ITC) GSTR-2B में दिखने वाले ITC से ज़्यादा है (Rs 66,006)। यह अभी कर की माँग नहीं है, केवल स्पष्टीकरण माँगा गया है।",
+   "if_ignored": "समय पर जवाब न देने पर अधिकारी आगे की कार्यवाही कर सकता है, जैसे ऑडिट या जाँच, या कर, ब्याज और जुर्माने की माँग।",
+   "steps": [
+    "जवाब की अंतिम तारीख़ नोट करें: 2027-01-03।",
+    "अपने खरीद रजिस्टर को GSTR-2B से बीजक-दर-बीजक मिलाएँ।",
+    "जिन सप्लायर के बीजक GSTR-2B में नहीं दिख रहे, उनसे GSTR-1 दाखिल या संशोधित करने को कहें।",
+    "जो अंतर आप मानते हैं, उसका ITC वापस करें या DRC-03 से कर और ब्याज जमा करें।",
+    "पोर्टल पर ASMT-11 में सहायक दस्तावेज़ों के साथ जवाब दें।"
+   ],
+   "documents_needed": [
+    "FY 2024-25 के GSTR-1, GSTR-3B और GSTR-2B",
+    "खरीद रजिस्टर",
+    "खरीद बीजक, माल मिलने और भुगतान का प्रमाण",
+    "सप्लायर से हुआ पत्राचार"
+   ],
+   "deadline": {
+    "date": "2027-01-03",
+    "days_left": 22,
+    "rule": "नोटिस मिलने की तारीख़ से 30 दिन (धारा 61(3), नियम 99)"
+   },
+   "citations": [
+    {
+     "label": "Section 61, CGST Act",
+     "url": "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf"
+    },
+    {
+     "label": "Section 16(2)(aa), CGST Act",
+     "url": "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf"
+    }
+   ],
+   "speech_lang": "hi-IN"
+  }
+ },
+ "drc01a-itc": {
+  "en": {
+   "lang": "en",
+   "headline": "DRC-01A notice: Intimation of tax ascertained as being payable (pre-show-cause notice)",
+   "what_it_means": "Before issuing a formal show cause notice, the officer has told you the tax he believes is payable: Rs 118,000. You can pay it through DRC-03, or give your side in Part B if you disagree.",
+   "if_ignored": "The officer can issue a show cause notice in DRC-01 under Section 73(1), 74(1) or 74A(1), with interest and penalty. Under Section 74A (FY 2024-25 onward) the earlier you pay, the lower the penalty.",
+   "steps": [
+    "Note the date to pay or reply: 2026-12-22.",
+    "Check the officer's computation of tax and interest against your own reconciliation.",
+    "Pay the amount you accept through DRC-03.",
+    "Give reasons and documents for any disputed amount in Part B of DRC-01A.",
+    "Have a CA review before filing."
+   ],
+   "documents_needed": [
+    "Computation shown in Part A of the notice",
+    "Your ITC reconciliation with GSTR-2B",
+    "Invoices and payment proof for disputed items",
+    "DRC-03 challan for any amount paid"
+   ],
+   "deadline": {
+    "date": "2026-12-22",
+    "days_left": 10,
+    "rule": "Date written in the notice (Rule 142(1A) fixes no number of days)"
+   },
+   "citations": [
+    {
+     "label": "Section 74A, CGST Act",
+     "url": "https://d23z1tp9il9etb.cloudfront.net/download/gstlaw/acts/Relevant Extract of Finance Act, 2024 (No.2)-cgst.pdf"
+    },
+    {
+     "label": "Section 50, CGST Act",
+     "url": "https://gstcouncil.gov.in/sites/default/files/2024-04/notfctn-13-central-tax-english.pdf"
+    }
+   ],
+   "speech_lang": "en-IN"
+  },
+  "hi": {
+   "lang": "hi",
+   "headline": "कर देनदारी की पूर्व-सूचना (DRC-01A): भुगतान करें या भाग B में जवाब दें",
+   "what_it_means": "कारण बताओ नोटिस जारी करने से पहले अधिकारी ने आपको बताया है कि उनके अनुसार आपसे कर (Rs 118,000) देय है। आप यह राशि DRC-03 से जमा कर सकते हैं, या सहमत न होने पर भाग B में अपना पक्ष रख सकते हैं।",
+   "if_ignored": "जवाब या भुगतान न करने पर अधिकारी कारण बताओ नोटिस (DRC-01) जारी कर सकता है, जिसमें ब्याज और जुर्माना जुड़ सकता है।",
+   "steps": [
+    "भुगतान या जवाब की तारीख़ नोट करें: 2026-12-22।",
+    "अधिकारी की कर और ब्याज की गणना को अपने मिलान से जाँचें।",
+    "जो राशि आप मानते हैं, उसे DRC-03 से जमा करें।",
+    "जिस राशि पर असहमति है, उसके कारण और दस्तावेज़ DRC-01A के भाग B में दें।",
+    "दाखिल करने से पहले अपने CA से जाँच करा लें।"
+   ],
+   "documents_needed": [
+    "नोटिस के भाग A में दी गई गणना",
+    "GSTR-2B के साथ आपका ITC मिलान",
+    "विवादित बीजकों के कागज़ात और भुगतान का प्रमाण",
+    "जमा की गई राशि का DRC-03 चालान"
+   ],
+   "deadline": {
+    "date": "2026-12-22",
+    "days_left": 10,
+    "rule": "नोटिस में लिखी तारीख़ (नियम 142(1A) में दिनों की संख्या तय नहीं है)"
+   },
+   "citations": [
+    {
+     "label": "Section 74A, CGST Act",
+     "url": "https://d23z1tp9il9etb.cloudfront.net/download/gstlaw/acts/Relevant Extract of Finance Act, 2024 (No.2)-cgst.pdf"
+    },
+    {
+     "label": "Section 50, CGST Act",
+     "url": "https://gstcouncil.gov.in/sites/default/files/2024-04/notfctn-13-central-tax-english.pdf"
+    }
+   ],
+   "speech_lang": "hi-IN"
+  }
+ },
+ "reg17-nonfiling": {
+  "en": {
+   "lang": "en",
+   "headline": "REG-17: Show cause notice for cancellation of registration",
+   "what_it_means": "The GST officer proposes to cancel your registration because returns have not been filed for a continuous period of six months. You are being asked to explain why your registration should not be cancelled.",
+   "if_ignored": "Your registration will be cancelled via form REG-19. You can apply for revocation (REG-21) within 90 days of the cancellation order, extendable by up to 180 days.",
+   "steps": [
+    "File all pending returns and pay the required tax, interest, and late fees.",
+    "Submit your reply using form REG-18 on the GST portal by 2026-12-17.",
+    "Provide documents proving that pending returns have been filed."
+   ],
+   "documents_needed": [
+    "Filed return acknowledgements (ARN)",
+    "Proof of tax, interest, and late fee payments",
+    "Reason for the delay in filing"
+   ],
+   "deadline": {
+    "date": "2026-12-17",
+    "days_left": 5,
+    "rule": "7 working days from service of notice (Rule 22(1))"
+   },
+   "citations": [
+    {
+     "label": "Section 29 and Rule 22, CGST Act and Rules",
+     "url": "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf"
+    }
+   ],
+   "speech_lang": "en-IN"
+  },
+  "hi": {
+   "lang": "hi",
+   "headline": "पंजीकरण रद्द करने का कारण बताओ नोटिस (REG-17)",
+   "what_it_means": "अधिकारी आपका GST पंजीकरण रद्द करने का प्रस्ताव कर रहा है। इसका कारण यह है कि आपने लगातार छह महीने की अवधि तक रिटर्न दाखिल नहीं किए हैं।",
+   "if_ignored": "यदि जवाब नहीं दिया गया, तो REG-19 के तहत आपका पंजीकरण रद्द कर दिया जाएगा।",
+   "steps": [
+    "नोटिस की तारीख से 7 कार्य-दिवसों के भीतर REG-18 फॉर्म में जवाब दें।",
+    "सभी लंबित रिटर्न दाखिल करें और बकाया कर, ब्याज और विलंब शुल्क का भुगतान करें।",
+    "पोर्टल पर आवश्यक दस्तावेजों के साथ अपना जवाब जमा करें।"
+   ],
+   "documents_needed": [
+    "दाखिल किए गए लंबित रिटर्न का प्रमाण",
+    "भुगतान किए गए कर, ब्याज और विलंब शुल्क का प्रमाण",
+    "REG-18 में जवाब"
+   ],
+   "deadline": {
+    "date": "2026-12-17",
+    "days_left": 5,
+    "rule": "नोटिस मिलने से 7 कार्य-दिवस (नियम 22(1))"
+   },
+   "citations": [
+    {
+     "label": "Section 29 and Rule 22, CGST Act and Rules",
+     "url": "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf"
+    }
+   ],
+   "speech_lang": "hi-IN"
+  }
+ }
+}

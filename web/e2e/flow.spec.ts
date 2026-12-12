@@ -1,0 +1,83 @@
+import { expect, test } from "@playwright/test";
+import fs from "fs";
+import path from "path";
+
+const SHOTS = path.resolve(__dirname, "../../.build/screens");
+const sizes = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
+
+for (const [name, vp] of Object.entries(sizes)) {
+  test(`sample flow (${name})`, async ({ page }) => {
+    fs.mkdirSync(SHOTS, { recursive: true });
+    await page.setViewportSize(vp);
+    const shot = (n: string) => page.screenshot({ path: `${SHOTS}/${name}-${n}.png`, fullPage: true });
+
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Understand your GST notice");
+    await shot("1-home");
+
+    await page.getByTestId("sample-asmt10-itc").click();
+    await expect(page).toHaveURL(/\/notice\/\w+$/);
+    await expect(page.getByText("Rs 66,006").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What this means" })).toBeVisible();
+    await expect(page.getByTestId("days-left").first()).toContainText(/days? left/);
+    const [ics] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Add to calendar" }).click()]);
+    expect(ics.suggestedFilename()).toMatch(/\.ics$/);
+    await shot("2-notice");
+
+    await page.getByRole("button", { name: "Looks wrong? Edit" }).click();
+    await page.getByLabel("Reference no.").fill("ZD2905250099999");
+    await shot("2b-notice-edit");
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByText("ZD2905250099999")).toBeVisible();
+
+    await page.getByRole("link", { name: "Find the mismatch" }).first().click();
+    await page.getByRole("button", { name: "Use sample files" }).click();
+    await expect(page.getByTestId("explains")).toContainText("Explains Rs 66,006 of Rs 66,006");
+    await expect(page.getByTestId("chip-missing_in_2b")).toContainText("(9)");
+    await page.getByTestId("chip-missing_in_2b").click();
+    await shot("3-reconcile");
+    await expect(page.locator('a[href^="https://wa.me/?text="]').first()).toBeVisible();
+    const [csv] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download CSV" }).click()]);
+    expect(csv.suggestedFilename()).toBe("reconciliation.csv");
+
+    await page.getByRole("link", { name: "Draft reply" }).last().click();
+    await page.getByRole("button", { name: "Create draft" }).click();
+    await expect(page.getByTestId("reply-body")).toContainText("66,006");
+    await expect(page.getByText("Draft for review with your CA before filing.").first()).toBeVisible();
+    await shot("4-reply");
+    const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
+    expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
+
+    await page.getByRole("link", { name: "Inbox" }).click();
+    await expect(page.getByTestId("status").first()).toHaveText("Reply drafted");
+    await page.getByRole("button", { name: "Mark as filed" }).click();
+    await expect(page.getByTestId("status").first()).toHaveText("Filed");
+    await shot("5-inbox");
+
+    await page.getByRole("link", { name: "How it works" }).or(page.getByRole("link", { name: "?" })).click();
+    await expect(page.getByText("Evaluation in progress")).toBeVisible();
+    await shot("6-how");
+
+    await page.goto("/inbox");
+    await page.getByRole("button", { name: /^Delete/ }).click();
+    await expect(page.getByText("No notices yet")).toBeVisible();
+  });
+}
+
+test("language persists and Hindi chrome", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#lang").selectOption("hi");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("GST नोटिस");
+  await page.reload();
+  await expect(page.locator("#lang")).toHaveValue("hi");
+});
+
+test("DRC-01A sample skips the mismatch step", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("sample-drc01a-itc").click();
+  await expect(page.getByRole("heading", { name: "What this means" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Find the mismatch/ })).toHaveCount(0);
+  await page.getByRole("link", { name: "Draft reply" }).last().click();
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await expect(page.getByTestId("reply-body")).not.toBeEmpty();
+});
