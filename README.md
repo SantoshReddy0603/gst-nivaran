@@ -4,7 +4,9 @@ Understand a GST notice, find the exact invoices behind it, and draft a reply be
 
 Built for Rack It Up 2026 (Local Business & Commerce, and Best Use of Adaption).
 
-Live demo: (link)
+- Live app: https://gst-nivaran.vercel.app
+- API: https://gst-nivaran-api.vercel.app (health check: `/api/health`)
+- Demo video (3 min): https://youtu.be/iyjapfii2As
 
 ## The problem
 
