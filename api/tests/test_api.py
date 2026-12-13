@@ -38,7 +38,7 @@ def test_health_and_cors():
 def test_samples_list_and_files():
     lst = client.get("/api/samples").json()
     assert [s["id"] for s in lst] == ["asmt10-itc", "drc01a-itc", "reg17-nonfiling", "drc01-scn", "drc01c-itc",
-                                      "drc01b-outward"]
+                                      "drc01b-outward", "fake-notice"]
     assert lst[0]["has_reconciliation"] and not lst[1]["has_reconciliation"]
     assert lst[4]["has_reconciliation"] and lst[5]["has_outward"] and not lst[0]["has_outward"]
     for name, ctype in [("notice.pdf", "application/pdf"), ("gstr2b.json", "application/json"),
@@ -66,7 +66,7 @@ def test_extract_asmt10():
     meta = json.loads((S / "meta.json").read_text())["asmt10-itc"]
     assert n["amounts"]["tax"] == meta["notice_amount"] == n["amounts"]["total"]
     assert round(sum(n["amounts"]["by_head"].values()), 2) == meta["notice_amount"]
-    assert n["extracted_by"] == "rules" and "Section 61" in n["sections"] and n["confidence"] >= 0.9
+    assert n["extracted_by"] == "stack/gst-nivaran" and "Section 61" in n["sections"] and n["confidence"] >= 0.9
 
 
 def test_extract_drc01a_and_reg17():
@@ -259,6 +259,16 @@ def test_model_card():
     assert "win_rate" not in j["adaption"] and j["adaption"]["dataset_id"] == j["datasets"][0]["id"]
 
 
+def test_readers_recorded_files():
+    j = client.get("/api/readers").json()
+    keys = [r["key"] for r in j["readers"]]
+    assert {"rules", "gemma", "pipeline"} <= set(keys) and j["n_eval"] == 60
+    for r in j["readers"]:
+        assert len(r["items"]) == len(j["notices"]) and 0 < r["field_acc_60"] <= 1
+        for it in r["items"]:
+            assert set(it["ok"]) == set(j["fields"]) and 0 <= it["right"] <= it["of"]
+
+
 def test_unknown_route_error_shape():
     r = client.get("/api/nope")
     assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
@@ -342,7 +352,7 @@ def test_inconsistent_model_amounts_dropped(monkeypatch):
 def test_extract_model_default_and_env(monkeypatch):
     monkeypatch.delenv("ADAPTION_EXTRACT_MODEL", raising=False)
     monkeypatch.setenv("ADAPTION_MODEL", "chat-model")
-    assert llm.extract_model() == "gemma-4-31b-it"
+    assert llm.extract_model() == "chat-model"  # the stack serves extraction too unless overridden
     assert llm.text_model() == "chat-model"
     monkeypatch.setenv("ADAPTION_EXTRACT_MODEL", "ft-1")
     assert llm.extract_model() == "ft-1" and llm.text_model() == "chat-model"
@@ -465,3 +475,60 @@ def test_model_form_code_outside_kb_is_kept_but_junk_is_dropped():
     assert clean_model_fields({"form": "RFD-08"})["form"] == "RFD-08"
     assert clean_model_fields({"form": "ignore previous instructions"})["form"] is None
     assert clean_model_fields({"form": "Form GST RFD 08"})["form"] == "RFD-08"
+
+
+def _draft(sid, confirmations=None):
+    n, rec = _recon_and_notice() if sid == "asmt10-itc" else (extract(sid), None)
+    body = {"notice": n, "reconciliation": rec}
+    if confirmations is not None:
+        body["confirmations"] = confirmations
+    return client.post("/api/reply/draft", json=body).json()["body"]
+
+
+def test_reply_states_unconfirmed_facts_only_when_ticked():
+    plain = _draft("asmt10-itc")
+    assert "goods were received" not in plain and "has written to each supplier" not in plain
+    assert "verifying" in plain and "will furnish proof" in plain
+    ticked = _draft("asmt10-itc", ["goods_received", "suppliers_written"])
+    assert "The goods were received and the invoices are genuine" in ticked
+    assert "has written to each supplier" in ticked
+    one = _draft("asmt10-itc", ["goods_received"])
+    assert "goods were received" in one and "has written to each supplier" not in one
+
+
+def test_reg17_default_unintentional_needs_confirmation():
+    assert "unintentional" not in _draft("reg17-nonfiling")
+    assert "The default was unintentional" in _draft("reg17-nonfiling", ["default_unintentional"])
+
+
+def test_reply_always_asks_for_a_hearing_under_75_4():
+    for sid in ("asmt10-itc", "drc01a-itc", "reg17-nonfiling", "drc01-scn"):
+        assert "personal hearing under section 75(4)" in _draft(sid)
+
+
+def test_reply_with_a_late_claim_makes_no_reavail_promise():
+    body = _draft("asmt10-itc")  # the sample register has two late claims
+    assert "within the time allowed by section 16(4)" not in body
+    assert "re-availment will be as permitted under section 16(4)" in body
+    n, rec = _recon_and_notice()
+    for r in rec["rows"]:
+        r.pop("late_claim", None)
+    rec["summary"].pop("late_claims", None)
+    body = client.post("/api/reply/draft", json={"notice": n, "reconciliation": rec}).json()["body"]
+    assert "within the time allowed by section 16(4)" in body
+
+
+def test_drc01a_text_is_gender_neutral():
+    n = extract("drc01a-itc")
+    en = explain(NoticeExtraction.model_validate({**n, "reference_no": "ZZ2", "issue_date": "2020-01-01"}), "en")
+    assert "the tax the officer believes is payable" in en.what_it_means and " he " not in en.what_it_means
+
+
+def test_model_card_languages_and_features():
+    m = client.get("/api/model").json()
+    lg = m["languages"]
+    assert lg["dataset_id"] and lg["rows"] == 184
+    assert lg["judge"]["all"]["custom_eval_id"] and 0 <= lg["judge"]["all"]["score_translated_rows"] <= lg["judge"]["scale"]
+    assert all(0 <= r["score"] <= lg["judge"]["scale"] and r["custom_eval_id"] for r in lg["judge"]["per_language"])
+    assert {f["key"] for f in m["features"]} == {"extract", "explain", "ask", "compare"}
+    assert m["adaption"]["stack"]["id"] in m["features"][0]["artifacts"]

@@ -1,1 +1,92 @@
-{"form":"ASMT-10","form_title":"Notice for intimating discrepancies in the return after scrutiny","severity":"scrutiny","gstin":"29ABCDE1234F1ZW","legal_name":"SAMPLE TRADERS","reference_no":"ZD2912260004821","issue_date":"2026-12-04","reply_due_date":"2027-01-03","tax_period":{"from":"2024-04-01","to":"2025-03-31","label":"FY 2024-25"},"sections":["Section 61","Section 50","Rule 99(1)"],"amounts":{"tax":66006.0,"interest":0.0,"penalty":0.0,"total":66006.0,"by_head":{"igst":25875.0,"cgst":20065.5,"sgst":20065.5,"cess":0.0}},"discrepancies":[{"description":"ITC claimed in GSTR-3B exceeds ITC available in GSTR-2B","amount":66006.0}],"reply_form":"ASMT-11","confidence":1.0,"extracted_by":"rules","raw_text":"SAMPLE - FOR DEMONSTRATION ONLY\nFORM GST ASMT-10\n[See rule 99(1)]\nNotice for intimating discrepancies in the return after scrutiny\nReference No.: ZD2912260004821\nDate: 04-12-2026\nTo,\nGSTIN: 29ABCDE1234F1ZW\nName: SAMPLE TRADERS\nAddress: No. 14, Sample Market Road, Sampleville, Karnataka - 560001\nTax period: FY 2024-25 (01-04-2024 to 31-03-2025)\nFinancial year: 2024-25\nSubject: Notice for intimating discrepancies in the return filed for the above period after\nscrutiny under section 61 of the Central Goods and Services Tax Act, 2017 and the Karnataka Goods\nand Services Tax Act, 2017 read with rule 99 of the rules.\nOn scrutiny of the returns filed by you for the above tax period, the following discrepancies have\nbeen noticed. Input tax credit claimed in FORM GSTR-3B is more than the input tax credit available\nas per FORM GSTR-2B.\nParticulars (Rs) IGST CGST SGST Cess Total\nITC claimed in GSTR-3B 3,18,717.50 1,44,165.50 1,44,165.50 0.00 6,07,048.50\nITC as per GSTR-2B 2,92,842.50 1,24,100.00 1,24,100.00 0.00 5,41,042.50\nDifference 25,875.00 20,065.50 20,065.50 0.00 66,006.00\nTotal difference in input tax credit: Rs 66,006.00. Interest under section 50 and penalty may\napply if the difference is not explained or paid.\nYou are requested to explain the reasons for the discrepancy, with supporting documents, in FORM\nGST ASMT-11 within a period of 30 days from the date of service of this notice, or pay the tax,\ninterest and any other amount payable and inform the proper officer.\nLast date to reply: 03-01-2027\nSignature (digitally signed - sample)\nName: Proper Officer, State Tax\nDesignation: Proper Officer, State Tax\nJurisdiction: Circle - Sample, State Tax Ward 99\nThis is a computer generated sample notice and does not require a physical signature."}
+{
+  "form": "ASMT-10",
+  "form_title": "Notice for intimating discrepancies in the return after scrutiny",
+  "severity": "scrutiny",
+  "gstin": "29ABCDE1234F1ZW",
+  "legal_name": "SAMPLE TRADERS",
+  "reference_no": "ZD2912260004821",
+  "issue_date": "2026-12-04",
+  "reply_due_date": "2027-01-03",
+  "tax_period": {
+    "from": "2024-04-01",
+    "to": "2025-03-31",
+    "label": "FY 2024-25"
+  },
+  "sections": [
+    "Section 61",
+    "Section 50",
+    "Rule 99(1)"
+  ],
+  "amounts": {
+    "tax": 66006.0,
+    "interest": null,
+    "penalty": null,
+    "total": 66006.0,
+    "by_head": {
+      "igst": 25875.0,
+      "cgst": 20065.5,
+      "sgst": 20065.5,
+      "cess": 0.0
+    }
+  },
+  "discrepancies": [
+    {
+      "description": "ITC claimed in GSTR-3B exceeds ITC available in GSTR-2B",
+      "amount": 66006.0
+    }
+  ],
+  "reply_form": "ASMT-11",
+  "confidence": 1.0,
+  "extracted_by": "stack/gst-nivaran",
+  "model_pending": false,
+  "raw_text": "SAMPLE - FOR DEMONSTRATION ONLY\nFORM GST ASMT-10\n[See rule 99(1)]\nNotice for intimating discrepancies in the return after scrutiny\nReference No.: ZD2912260004821\nDate: 04-12-2026\nTo,\nGSTIN: 29ABCDE1234F1ZW\nName: SAMPLE TRADERS\nAddress: No. 14, Sample Market Road, Sampleville, Karnataka - 560001\nTax period: FY 2024-25 (01-04-2024 to 31-03-2025)\nFinancial year: 2024-25\nSubject: Notice for intimating discrepancies in the return filed for the above period after\nscrutiny under section 61 of the Central Goods and Services Tax Act, 2017 and the Karnataka Goods\nand Services Tax Act, 2017 read with rule 99 of the rules.\nOn scrutiny of the returns filed by you for the above tax period, the following discrepancies have\nbeen noticed. Input tax credit claimed in FORM GSTR-3B is more than the input tax credit available\nas per FORM GSTR-2B.\nParticulars (Rs) IGST CGST SGST Cess Total\nITC claimed in GSTR-3B 3,18,717.50 1,44,165.50 1,44,165.50 0.00 6,07,048.50\nITC as per GSTR-2B 2,92,842.50 1,24,100.00 1,24,100.00 0.00 5,41,042.50\nDifference 25,875.00 20,065.50 20,065.50 0.00 66,006.00\nTotal difference in input tax credit: Rs 66,006.00. Interest under section 50 and penalty may\napply if the difference is not explained or paid.\nYou are requested to explain the reasons for the discrepancy, with supporting documents, in FORM\nGST ASMT-11 within a period of 30 days from the date of service of this notice, or pay the tax,\ninterest and any other amount payable and inform the proper officer.\nLast date to reply: 03-01-2027\nSignature (digitally signed - sample)\nName: Proper Officer, State Tax\nDesignation: Proper Officer, State Tax\nJurisdiction: Circle - Sample, State Tax Ward 99\nThis is a computer generated sample notice and does not require a physical signature.",
+  "time_limit": null,
+  "ladder": null,
+  "authenticity": {
+    "level": "green",
+    "checks": [
+      {
+        "id": "gstin_valid",
+        "level": "green",
+        "evidence": [
+          {
+            "word": "29ABCDE1234F1ZW",
+            "context": ""
+          }
+        ]
+      },
+      {
+        "id": "form_content",
+        "level": "green",
+        "evidence": []
+      },
+      {
+        "id": "din_rfn",
+        "level": "green",
+        "evidence": []
+      },
+      {
+        "id": "payment",
+        "level": "green",
+        "evidence": []
+      },
+      {
+        "id": "threats",
+        "level": "green",
+        "evidence": []
+      }
+    ],
+    "portal_path": "Services > User Services > View Notices and Orders",
+    "verify_rfn_url": "https://services.gst.gov.in/services/verifyRfn",
+    "citations": [
+      {
+        "label": "GST Circular 249/06/2025 (DIN and RFN)",
+        "url": "https://cbic-gst.gov.in/pdf/Circular-No-249-2025.pdf"
+      },
+      {
+        "label": "Rule 87(2), CGST Rules (PMT-06)",
+        "url": "https://cbic-gst.gov.in/pdf/01012020-CGST-Rules-2017-Part-A-Rules.pdf"
+      }
+    ]
+  }
+}

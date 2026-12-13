@@ -77,3 +77,8 @@ export function download(name: string, data: Blob | string, type = "text/plain")
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+// a stack id like "stack/gst-nivaran" is shown with the model behind it
+export function modelLabel(m: string): string {
+  return m.startsWith("stack/") ? `gemma-4-31b-it (Adaption stack ${m.slice(6)})` : m;
+}

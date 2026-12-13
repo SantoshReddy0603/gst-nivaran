@@ -100,5 +100,5 @@ test("ask card works in Hindi", async ({ page }) => {
   await openSample(page, "drc01a-itc", "इसका मतलब");
   await expect(page.getByRole("heading", { name: "इस नोटिस के बारे में पूछें" })).toBeVisible();
   await page.getByRole("button", { name: "मुझे कब तक जवाब देना है?" }).click();
-  await expect(page.getByTestId("ask-answer")).not.toBeEmpty();
+  await expect(page.getByTestId("ask-answer")).not.toBeEmpty({ timeout: 45_000 });
 });

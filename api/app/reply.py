@@ -13,8 +13,9 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import (PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle)
 
-from . import kb
+from . import kb, limits
 from .explain import CITES, indian, money
+from .reconcile import rupee_sum
 from .models import Citation, NoticeExtraction, ReplyDraft, ReplyPdfRequest, Taxpayer
 
 DISCLAIMER = "Draft for review with your CA before filing."
@@ -43,7 +44,7 @@ def _fmt_date(iso: Optional[str]) -> str:
 
 
 def _tax(b: Optional[dict]) -> float:
-    return sum(float((b or {}).get(h, 0) or 0) for h in ("igst", "cgst", "sgst", "cess"))
+    return rupee_sum(float((b or {}).get(h, 0) or 0) for h in ("igst", "cgst", "sgst", "cess"))
 
 
 def _group(rows: list[dict]) -> dict[str, list[dict]]:
@@ -53,7 +54,7 @@ def _group(rows: list[dict]) -> dict[str, list[dict]]:
     return g
 
 
-def _recon_points(rec: dict, notice: NoticeExtraction) -> tuple[list[str], float]:
+def _recon_points(rec: dict, notice: NoticeExtraction, confirmed: set[str]) -> tuple[list[str], float]:
     """Point-wise submissions from the reconciliation; returns (points, ITC at risk)."""
     rows = rec.get("rows", [])
     s = rec.get("summary", {})
@@ -67,30 +68,35 @@ def _recon_points(rec: dict, notice: NoticeExtraction) -> tuple[list[str], float
     k = g.get("missing_in_2b", [])
     if k:
         sup = len({r.get("supplier_gstin") for r in k})
-        amt = sum(float(r.get("itc_at_risk", 0)) for r in k)
-        pts.append(f"(b) {len(k)} invoices from {sup} suppliers (ITC {inr(amt)}) are not reflected in GSTR-2B. "
-                   "The goods were received and the invoices are genuine; the supplier has not reported them "
-                   "in GSTR-1/IFF. The taxpayer has written to each supplier asking them to file or amend "
-                   "their return, and will furnish the acknowledgements. Without prejudice, if the department "
-                   "so directs, the taxpayer is ready to reverse this ITC with interest under section 50 "
-                   "through FORM GST DRC-03 and re-avail it when the invoices appear in GSTR-2B, within the "
-                   "time allowed by section 16(4).")
+        amt = rupee_sum(float(r.get("itc_at_risk", 0)) for r in k)
+        goods = ("The goods were received and the invoices are genuine." if "goods_received" in confirmed else
+                 "The taxpayer is verifying receipt of the goods and the invoices and will furnish proof.")
+        sent = ("The taxpayer has written to each supplier asking them to file or amend their return, and will "
+                "furnish the acknowledgements." if "suppliers_written" in confirmed else
+                "The taxpayer is verifying this with each supplier and will furnish proof.")
+        late = s.get("late_claims", {}).get("count") or any("late_claim" in r for r in rows)
+        reavail = ("Any later re-availment will be as permitted under section 16(4)." if late else
+                   "re-avail it when the invoices appear in GSTR-2B, within the time allowed by section 16(4).")
+        pts.append(f"(b) {len(k)} invoices from {sup} suppliers (ITC {inr(amt)}) are not reflected in GSTR-2B, "
+                   f"which depends on the supplier reporting them in GSTR-1/IFF. {goods} {sent} Without "
+                   "prejudice, if the department so directs, the taxpayer is ready to reverse this ITC with "
+                   "interest under section 50 through FORM GST DRC-03"
+                   + (". " if late else " and ") + reavail)
     k = g.get("amount_mismatch", [])
     if k:
-        amt = sum(float(r.get("itc_at_risk", 0)) for r in k)
+        amt = rupee_sum(float(r.get("itc_at_risk", 0)) for r in k)
         pts.append(f"(c) In {len(k)} invoices the tax recorded in the books differs from GSTR-2B, resulting in "
-                   f"excess ITC of {inr(amt)}. These are entry differences in the books; the taxpayer accepts "
-                   "the GSTR-2B amount and will correct the entries and reverse the excess, if any, with interest.")
+                   f"excess ITC of {inr(amt)}. The taxpayer is verifying these entries against the invoices and "
+                   "will correct the books and reverse the excess, if any, with interest.")
     k = g.get("gstin_mismatch", [])
     if k:
-        amt = sum(float(r.get("itc_at_risk", 0)) for r in k)
+        amt = rupee_sum(float(r.get("itc_at_risk", 0)) for r in k)
         pts.append(f"(d) {len(k)} invoice(s) (ITC {inr(amt)}) are recorded in the books under a different "
-                   "GSTIN of the same supplier than the one in GSTR-2B. The invoice, amount and supplier are "
-                   "the same, and the correct GSTIN is shown in the annexure. This is a clerical error and "
-                   "the books are being corrected.")
+                   "GSTIN than the one in GSTR-2B, with the same invoice number and tax amount. The taxpayer is "
+                   "verifying the GSTIN against the invoice and will correct the books if it was entered wrongly.")
     k = g.get("period_mismatch", [])
     if k:
-        amt = sum(float(r.get("itc_at_risk", 0)) for r in k)
+        amt = rupee_sum(float(r.get("itc_at_risk", 0)) for r in k)
         pts.append(f"(e) {len(k)} invoice(s) (ITC {inr(amt)}) fall in a different period from the notice period. "
                    "They match GSTR-2B and the ITC will be accounted for in the correct period.")
     k = g.get("missing_in_books", [])
@@ -137,7 +143,9 @@ def _outward_points(out: Optional[dict]) -> list[str]:
     return pts
 
 
-def draft_reply(notice: NoticeExtraction, recon: Optional[dict], taxpayer: Taxpayer) -> ReplyDraft:
+def draft_reply(notice: NoticeExtraction, recon: Optional[dict], taxpayer: Taxpayer,
+                confirmations: Optional[list[str]] = None) -> ReplyDraft:
+    confirmed = set(confirmations or [])
     form = FORM_LABEL.get(notice.form or "", notice.reply_form or "Reply")
     name = taxpayer.name or notice.legal_name or "the taxpayer"
     gstin = taxpayer.gstin or notice.gstin or ""
@@ -174,15 +182,17 @@ def draft_reply(notice: NoticeExtraction, recon: Optional[dict], taxpayer: Taxpa
     risk = 0.0
     paras.append("2. Submissions")
     if notice.form == "REG-17":
-        paras += ["(a) The notice is based on non-filing of returns for a continuous period. The default was "
-                  "unintentional and the taxpayer is carrying on business and wishes to continue the registration.",
-                  "(b) The taxpayer is filing all pending returns with tax, interest and late fee, and will "
+        why = ("The default was unintentional" if "default_unintentional" in confirmed else
+               "The taxpayer is verifying the reasons for the default and will furnish an explanation")
+        paras += [f"(a) The notice is based on non-filing of returns for a continuous period. {why}, and the "
+                  "taxpayer wishes to continue the registration.",
+                  "(b) The taxpayer will file all pending returns with tax, interest and late fee, and "
                   "furnish the acknowledgements before the date of hearing.",
                   "(c) No tax liability remains unpaid once the returns are filed, and the revenue is protected."]
     elif notice.form == "DRC-01B":
         paras += _outward_points(recon)
     elif _is_itc(recon):
-        pts, risk = _recon_points(recon, notice)
+        pts, risk = _recon_points(recon, notice, confirmed)
         paras += pts
         if notice.form == "DRC-01C":
             paras.append("(h) Part B states these reasons. The taxpayer pays through FORM GST DRC-03, with "
@@ -207,13 +217,18 @@ def draft_reply(notice: NoticeExtraction, recon: Optional[dict], taxpayer: Taxpa
     grounds = [f"{lab}: {kb.section(i)['summary']}" for i, lab in ids]
     paras += grounds or [f"The taxpayer relies on the provisions of the CGST Act, 2017 and the rules under it "
                          f"applicable to {nform}."]
+    late = (limits.check(notice) or {}).get("ground")
+    if late:
+        paras.append(late)
     paras.append("4. Prayer")
     if notice.form == "REG-17":
         prayer = ("It is prayed that the show cause notice be dropped and the registration be allowed to "
-                  "continue, and that a personal hearing be granted before any adverse order.")
+                  "continue.")
     else:
-        prayer = ("It is prayed that the explanation above be accepted, that the proceedings be dropped to the "
-                  "extent explained, and that a personal hearing be granted before any adverse order is passed.")
+        prayer = ("It is prayed that the explanation above be accepted and the proceedings be dropped to the "
+                  "extent explained.")
+    prayer += (" The taxpayer also requests a personal hearing under section 75(4) of the CGST Act, 2017, "
+               "before any adverse decision is taken.")
     legal = taxpayer.name or notice.legal_name
     sign = [taxpayer.signatory or legal or "", "Authorised signatory" + (f", {legal}" if legal else "")]
     if gstin:
@@ -294,9 +309,9 @@ def _annexure(rec: dict, st: dict) -> list:
                      _fmt_date(r.get("invoice_date")), STATUS_LABEL.get(r.get("status", ""), r.get("status", "")),
                      f"{_num(_tax(r.get('books')))}", f"{_num(_tax(r.get('gstr2b')))}",
                      f"{_num(r.get('itc_at_risk', 0) or 0)}"])
-    data.append(["", "Total", "", "", "", _num(sum(_tax(r.get('books')) for r in rows)),
-                 _num(sum(_tax(r.get('gstr2b')) for r in rows)),
-                 _num(sum(float(r.get('itc_at_risk', 0) or 0) for r in rows))])
+    data.append(["", "Total", "", "", "", _num(rupee_sum(_tax(r.get('books')) for r in rows)),
+                 _num(rupee_sum(_tax(r.get('gstr2b')) for r in rows)),
+                 _num(rupee_sum(float(r.get('itc_at_risk', 0) or 0) for r in rows))])
     t = Table(data, repeatRows=1, colWidths=[8 * mm, 42 * mm, 28 * mm, 18 * mm, 26 * mm, 18 * mm, 18 * mm, 18 * mm])
     style = [("FONTSIZE", (0, 0), (-1, -1), 7), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
              ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef6")),

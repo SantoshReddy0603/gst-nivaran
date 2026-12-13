@@ -53,7 +53,45 @@ export interface NoticeExtraction {
   reply_form: string | null;
   confidence: number | null;
   extracted_by: string | null;
+  model_pending?: boolean; // rules answered first; the model upgrade may follow
+  time_limit?: TimeLimit | null;
+  authenticity?: Authenticity | null;
+  ladder?: Ladder | null;
   raw_text: string | null;
+}
+
+export interface TimeLimit {
+  status: "ok" | "barred" | "ask_ca";
+  section?: string | null;
+  fy?: string | null;
+  order_deadline?: string | null;
+  notice_deadline?: string | null;
+  extended?: boolean;
+  reason?: string | null;
+  ground?: string | null;
+  citation?: Citation | null;
+}
+
+export interface AuthCheck {
+  id: "gstin_valid" | "gstin_mine" | "form_content" | "din_rfn" | "payment" | "threats";
+  level: "green" | "amber" | "red";
+  evidence: { word: string; context: string }[];
+}
+
+export interface Authenticity {
+  level: "green" | "amber" | "red";
+  checks: AuthCheck[];
+  portal_path: string;
+  verify_rfn_url?: string | null;
+  citations?: Citation[];
+}
+
+export interface Ladder {
+  appeal_by: string | null;
+  appeal_condonable_to: string | null;
+  rectify_by: string | null;
+  pre_deposit: number | null;
+  cap_note: string | null;
 }
 
 export interface Explanation {
@@ -63,9 +101,10 @@ export interface Explanation {
   if_ignored: string;
   steps: string[];
   documents_needed: string[];
-  deadline: { date: string | null; days_left: number | null; rule: string | null };
+  deadline: { date: string | null; days_left: number | null; rule: string | null; estimated?: boolean; from_issue?: boolean };
   citations: Citation[];
   speech_lang: string;
+  model?: string; // who wrote the text; "rules" for the built-in templates
 }
 
 export type InvoiceStatus =
@@ -99,7 +138,12 @@ export interface ReconRow {
   gstr2b_gstin?: string | null;
   itc_at_risk: number;
   note: string;
+  note_code?: string;
+  note_args?: Record<string, string | number>;
   late_claim?: { claimed_in: string; last_period: string };
+  claim_period?: string;
+  doc_type?: "cn" | "dn";
+  ims?: { action: "accept" | "pending" | "reject_or_pending" | "none"; reason: string };
 }
 
 export interface SupplierSummary {
@@ -111,6 +155,8 @@ export interface SupplierSummary {
   invoices_total?: number;
   risk_share?: number;
   risk?: "high" | "medium" | "low";
+  gstins?: string[];
+  messages?: Record<"en" | "hi", Record<"polite" | "firm", string>>;
 }
 
 export interface InterestLine {
@@ -120,16 +166,17 @@ export interface InterestLine {
   itc_at_risk: number;
   due_date: string;
   days: number;
-  interest_18: number;
-  interest_24: number;
+  basis: "claim_period" | "invoice_month";
+  interest: number;
 }
 
 export interface InterestInfo {
   as_of: string;
-  rates: { low: number; high: number };
+  rate: number;
+  basis: "claim_period" | "invoice_month" | "mixed";
   lines: InterestLine[];
-  totals: { itc_at_risk: number; interest_18: number; interest_24: number };
-  pay_later: { days: number; extra_18: number; extra_24: number };
+  totals: { itc_at_risk: number; interest: number };
+  pay_later: { days: number; extra: number };
   note: string;
   citation: Citation;
 }
@@ -151,6 +198,8 @@ export interface Reconciliation {
   rows: ReconRow[];
   suppliers: SupplierSummary[];
   interest?: InterestInfo;
+  not_checked?: { section: "isd" | "impg"; gstin: string; doc_no: string; doc_date: string | null; tax: number }[];
+  ims?: { counts: Record<"accept" | "pending" | "reject_or_pending" | "none", number>; line: string; note: string; citation: Citation };
 }
 
 export interface Taxpayer {
@@ -173,6 +222,8 @@ export interface Answer {
   answer: string;
   citations: Citation[];
   model: string;
+  trace?: { tool: string; args: Record<string, unknown>; line: string }[]; // tool calls behind the answer
+  lang?: string; // "en" when the built-in rules answered, whatever language was asked
 }
 
 export interface ModelInfo {
@@ -180,7 +231,7 @@ export interface ModelInfo {
   base_model: string;
   train_rows?: number; // 0 for the live model; the fine-tune carries its own count
   eval: { name: string; form_acc: number; field_acc: number; latency_ms: number }[];
-  adaption: { dataset_id: string; win_rate?: number };
+  adaption: { dataset_id: string; win_rate?: number; stack?: { id: string; model_id: string; base: string; tools: string[]; agentic_memory: boolean; self_improvement: boolean } };
   // optional additions, absent on older servers
   served?: string;
   eval_set?: { n: number; file: string; latency: string; field_acc_note: string };
@@ -192,6 +243,26 @@ export interface ModelInfo {
   };
   app_eval?: { n: number; mode: string; form_acc: number; field_acc: number; model_used_rate: number; latency_ms: number; note: string };
   pipeline?: string[];
+  languages?: {
+    dataset_id: string; source_dataset_id: string; rows: number; languages: string[]; credits: number;
+    judge: {
+      rubric: string; scale: number;
+      all: { custom_eval_id: string; dataset_id: string; score_original_rows: number; score_translated_rows: number; scored_rows: number };
+      per_language: { lang: string; custom_eval_id: string; dataset_id: string; score: number; scored_rows: number }[];
+    };
+  };
+  runs?: { kind: string; id: string; dataset_id: string; note: string }[];
+  features?: { key: string; artifacts: string[] }[];
+}
+
+export interface ReaderCompare {
+  n_eval: number;
+  fields: string[];
+  notices: { id: string; form: string; reference: Record<string, string | number | null> }[];
+  readers: {
+    key: string; label: string; field_acc_60: number;
+    items: { id: string; values: Record<string, string | number | null>; ok: Record<string, boolean>; right: number; of: number }[];
+  }[];
 }
 
 export type OutwardStatus = "short_paid" | "excess_paid" | "matched";
@@ -229,6 +300,8 @@ export interface StoredNotice {
   explanations: Partial<Record<Lang, Explanation>>;
   reconciliation?: Reconciliation;
   reply?: ReplyDraft;
+  // result of the background model check on an uploaded notice
+  ai?: { state: "done" | "failed"; added: number };
   taxpayer?: Taxpayer;
   filed?: boolean;
   // supplier GSTIN -> when the message went out and when to chase again (ISO date)

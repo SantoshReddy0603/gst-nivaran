@@ -12,6 +12,8 @@ NOTICE = {"form": "ASMT-10", "severity": "scrutiny", "reference_no": "ZD00000000
 @pytest.fixture(autouse=True)
 def no_key(monkeypatch):
     monkeypatch.delenv("ADAPTION_API_KEY", raising=False)
+    monkeypatch.delenv("ADAPTION_MODEL", raising=False)
+    monkeypatch.setattr(llm, "chat", lambda *a, **k: None)
 
 
 def ask(q, **kw):
@@ -35,7 +37,7 @@ def test_sample_questions_are_answered_from_the_cache(monkeypatch):
     monkeypatch.setattr(llm, "complete", lambda *a, **k: (_ for _ in ()).throw(AssertionError("model called")))
     n = {**NOTICE, "reference_no": "ZD2912260004821"}
     r = client.post("/api/notice/ask", json={"notice": n, "question": "When must I reply?"}).json()
-    assert "30 days" in r["answer"] and r["model"] == llm.text_model()
+    assert "30 days" in r["answer"] and r["model"] == "gemma-4-31b-it"
 
 
 def test_model_answer_is_grounded_in_the_notice(monkeypatch):
@@ -47,7 +49,7 @@ def test_model_answer_is_grounded_in_the_notice(monkeypatch):
         return "You have 30 days under Section 61(3)."
     monkeypatch.setattr(llm, "complete", fake)
     r = ask("Is there a time limit?", lang="hi").json()
-    assert r["answer"] == "You have 30 days under Section 61(3)." and r["model"] == llm.text_model()
+    assert r["answer"] == "You have 30 days under Section 61(3)." and r["model"] == "gemma-4-31b-it"
     assert "Hindi" in seen["instructions"] and "ZD0000000000001" in seen["prompt"] and "Section 61" in seen["prompt"]
 
 
@@ -78,3 +80,37 @@ def test_question_length_limit_and_empty():
     assert ask("x" * 300).status_code == 200
     assert ask("x" * 301).status_code == 422
     assert ask("").status_code == 422
+
+
+def test_form_question_is_answered_before_the_deadline():
+    assert "ASMT-11" in ask("Which form do I reply with?").json()["answer"]
+    assert "ASMT-11" in ask("How do I file my reply?").json()["answer"]
+    assert "3 Jan 2027" in ask("When is the last date?").json()["answer"]
+
+
+def test_reply_alone_is_not_a_deadline_question():
+    assert "not stated in this notice" in ask("Should I reply?").json()["answer"]
+
+
+def test_file_does_not_match_profile():
+    assert "not stated in this notice" in ask("Where is my profile?").json()["answer"]
+    assert "not stated in this notice" in ask("What is my business profile?").json()["answer"]
+
+
+def test_rules_answer_is_english_whatever_language_was_asked():
+    r = ask("When must I reply?", lang="hi").json()
+    assert r["lang"] == "en" and r["model"] == "rules"
+    assert ask("When must I reply?").json()["lang"] == "en"
+
+
+def test_model_answer_keeps_the_asked_language(monkeypatch):
+    monkeypatch.setenv("ADAPTION_API_KEY", "x")
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: "आपके पास 30 दिन हैं।")
+    assert ask("Is there a time limit?", lang="hi").json()["lang"] == "hi"
+
+
+def test_model_answer_with_an_invented_amount_is_rejected(monkeypatch):
+    monkeypatch.setenv("ADAPTION_API_KEY", "x")
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: "You owe Rs 99,999 now.")
+    r = ask("Do I owe anything?").json()
+    assert r["model"] == "rules" and "99,999" not in r["answer"]

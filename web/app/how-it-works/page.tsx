@@ -4,6 +4,8 @@ import { ArrowRight } from "lucide-react";
 import { getModel } from "@/lib/api";
 import type { ModelInfo } from "@/lib/types";
 import { useLang } from "@/lib/i18n";
+import Link from "next/link";
+import { CompareReaders } from "@/components/CompareReaders";
 import { Badge, Card, ErrorState, SectionTitle, Skeleton } from "@/components/ui";
 
 const STEPS = [
@@ -67,7 +69,7 @@ export default function HowItWorks() {
         <SectionTitle id="recon">{t("reconTitle")}</SectionTitle>
         <Card className="space-y-3">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[460px] text-sm">
               <caption className="mb-2 text-left text-sm text-muted">{t("reconCaption")}</caption>
               <thead className="bg-paper text-xs uppercase text-muted">
                 <tr><th className="px-3 py-2 text-left">{t("reconMethod")}</th><th className="px-3 py-2 text-right">{t("reconLines")}</th><th className="px-3 py-2 text-right">{t("reconItc")}</th></tr>
@@ -105,7 +107,7 @@ export default function HowItWorks() {
 
             {scored && (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full min-w-[460px] text-sm">
                   <caption className="mb-2 text-left text-sm text-muted">
                     {m.eval_set ? `Held-out set of ${m.eval_set.n} notices. ${m.eval_set.field_acc_note.charAt(0).toUpperCase()}${m.eval_set.field_acc_note.slice(1)}. Latency is ${m.eval_set.latency}.` : "Held-out notices"}
                   </caption>
@@ -136,6 +138,15 @@ export default function HowItWorks() {
             )}
           </Card>
         )}
+      </section>
+
+      <p>
+        <Link href="/adaption" className="font-semibold text-brand underline">{t("adnLink")}</Link>
+      </p>
+
+      <section aria-labelledby="cmp">
+        <SectionTitle id="cmp">{t("cmpTitle")}</SectionTitle>
+        <CompareReaders />
       </section>
 
       {m && (m.pipeline || m.datasets || ft) && (
@@ -195,6 +206,18 @@ export default function HowItWorks() {
         </section>
       )}
 
+      <section aria-labelledby="checks">
+        <SectionTitle id="checks">{t("hwChecksTitle")}</SectionTitle>
+        <Card>
+          <ul className="list-disc space-y-2 pl-5 text-sm">
+            <li>{t("hwC1")}</li>
+            <li>{t("hwC2")}</li>
+            <li>{t("hwC3")}</li>
+            <li>{t("hwC4")}</li>
+          </ul>
+        </Card>
+      </section>
+
       <section aria-labelledby="priv">
         <SectionTitle id="priv">{t("hwPrivacy")}</SectionTitle>
         <Card>
@@ -203,6 +226,7 @@ export default function HowItWorks() {
             <li>{t("hwP2")}</li>
             <li>{t("hwP3")}</li>
             <li>{t("hwP4")}</li>
+            <li>{t("hwP5")}</li>
             <li className="font-semibold">{t("disclaimer")}</li>
           </ul>
         </Card>

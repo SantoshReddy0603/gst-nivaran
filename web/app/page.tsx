@@ -2,12 +2,27 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Check, FileText, Search, ShieldCheck, Upload, Loader2, Languages } from "lucide-react";
-import { explain, extractFile, extractSample, getSamples } from "@/lib/api";
+import { explain, extractFile, extractFileModel, extractSample, getSamples } from "@/lib/api";
 import { prepareUpload } from "@/lib/image";
-import { createNotice, updateNotice } from "@/lib/store";
+import { createNotice, getMyGstin, updateNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
 import type { NoticeExtraction, Sample } from "@/lib/types";
 import { Badge, Button, Card, ErrorState, LinkButton, Skeleton } from "@/components/ui";
+
+// how many of the notice's details are filled in
+const filled = (n: NoticeExtraction) =>
+  [n.form, n.gstin, n.legal_name, n.reference_no, n.issue_date, n.reply_due_date, n.tax_period, n.reply_form, n.amounts]
+    .filter(Boolean).length + (n.sections.length ? 1 : 0) + (n.discrepancies.length ? 1 : 0);
+
+// Runs after the page has moved on: swaps the model's result into the saved notice, or keeps the rules result.
+function upgrade(id: string, rules: NoticeExtraction, file: File) {
+  extractFileModel(file, getMyGstin()).then((m) => {
+    if (!m) return updateNotice(id, { notice: { ...rules, model_pending: false }, ai: { state: "failed", added: 0 } });
+    const added = Math.max(0, filled(m) - filled(rules));
+    // new details change what the explanation says, so it is fetched again
+    updateNotice(id, { notice: { ...m, model_pending: false }, ai: { state: "done", added }, ...(added ? { explanations: {} } : {}) });
+  });
+}
 
 export default function Home() {
   const { t, lang } = useLang();
@@ -19,6 +34,7 @@ export default function Home() {
   const [step, setStep] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
+  const upFile = useRef<File>(undefined);
 
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -45,6 +61,7 @@ export default function Home() {
       const e = await explain(n, lang, sampleId).catch(() => null);
       const id = createNotice(n, sampleId, hasRecon, hasOutward);
       if (e) updateNotice(id, { explanations: { [lang]: e } });
+      if (n.model_pending && upFile.current) upgrade(id, n, upFile.current);
       router.push(`/notice/${id}`);
     } catch (e) {
       setErr((e as Error).message);
@@ -54,7 +71,7 @@ export default function Home() {
 
   const onFile = (f: File | undefined) => {
     if (!f) return;
-    run("upload", async () => extractFile(await prepareUpload(f)), undefined, undefined, true);
+    run("upload", async () => extractFile((upFile.current = await prepareUpload(f)), getMyGstin()), undefined, undefined, true);
   };
 
   return (

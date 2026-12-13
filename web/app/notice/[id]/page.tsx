@@ -11,6 +11,7 @@ import { FieldsTable } from "@/components/FieldsTable";
 import { ExplanationPanel } from "@/components/Explanation";
 import { AskCard } from "@/components/AskCard";
 import { NoticeNav } from "@/components/NoticeNav";
+import { AuthenticityCard, TimeLimitCard } from "@/components/NoticeChecks";
 
 export default function NoticePage() {
   const { id } = useParams<{ id: string }>();
@@ -59,6 +60,15 @@ export default function NoticePage() {
   return (
     <div className="space-y-5">
       <NoticeHeader n={rec.notice} />
+      {(rec.notice.model_pending || rec.ai) && (
+        <p role="status" data-testid="ai-note" className="rounded-lg bg-brand-soft px-3 py-2 text-sm font-medium text-brand-dark">
+          {rec.notice.model_pending ? t("aiChecking")
+            : rec.ai?.state === "failed" ? t("aiFailed")
+            : rec.ai?.added ? `${t("aiAdded")} ${rec.ai.added}` : t("aiNone")}
+        </p>
+      )}
+      {rec.notice.authenticity && <AuthenticityCard a={rec.notice.authenticity} />}
+      {rec.notice.time_limit && <TimeLimitCard tl={rec.notice.time_limit} />}
       <NoticeNav id={id} current="notice" noRecon={rec.hasRecon === false} />
       <div className="grid gap-5 lg:grid-cols-[1fr_1fr]">
         <div className="min-w-0 space-y-4 lg:order-2">
@@ -70,7 +80,7 @@ export default function NoticePage() {
             </Card>
           ) : (
             <ExplanationPanel key={ex.lang + ex.headline} e={ex} form={rec.notice.form}>
-              <AskCard notice={rec.notice} sampleId={sampleId} />
+              <AskCard notice={rec.notice} sampleId={sampleId} reconciliation={rec.reconciliation} />
             </ExplanationPanel>
           )}
         </div>

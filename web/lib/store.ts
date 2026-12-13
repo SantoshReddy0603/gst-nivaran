@@ -13,8 +13,26 @@ function readAll(): StoredNotice[] {
   }
 }
 
+// Saves the list. When the browser is out of space, the invoice rows of the oldest notice go first,
+// then the oldest notice itself, until the save fits (the newest notice is always kept).
 function writeAll(list: StoredNotice[]) {
-  localStorage.setItem(KEY, JSON.stringify(list));
+  let rows = list;
+  for (;;) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(rows));
+      break;
+    } catch {
+      const oldest = [...rows].sort((a, b) => a.createdAt - b.createdAt);
+      const big = oldest.find((n) => n.reconciliation?.rows.length);
+      if (big) {
+        rows = rows.map((n) => (n === big ? { ...n, reconciliation: { ...n.reconciliation!, rows: [] } } : n));
+      } else if (rows.length > 1) {
+        rows = rows.filter((n) => n !== oldest[0]);
+      } else {
+        break;
+      }
+    }
+  }
   window.dispatchEvent(new Event(EVT));
 }
 
@@ -96,4 +114,12 @@ export function useNotices() {
       return [];
     }
   }, [r]);
+}
+
+// The GSTIN the user last replied under; a notice for another GSTIN is flagged by the authenticity check.
+const MINE = "gstn.mygstin";
+export const getMyGstin = (): string => localStorage.getItem(MINE) ?? "";
+export function rememberGstin(g: string) {
+  const v = g.trim().toUpperCase();
+  if (/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(v)) localStorage.setItem(MINE, v);
 }

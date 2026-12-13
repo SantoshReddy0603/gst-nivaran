@@ -1,1 +1,51 @@
-[{"id":"asmt10-itc","title":"ASMT-10: ITC mismatch FY 2024-25","form":"ASMT-10","has_reconciliation":true,"has_outward":false},{"id":"drc01a-itc","title":"DRC-01A: tax ascertained on excess ITC, FY 2024-25","form":"DRC-01A","has_reconciliation":false,"has_outward":false},{"id":"reg17-nonfiling","title":"REG-17: show cause for non-filing of returns","form":"REG-17","has_reconciliation":false,"has_outward":false},{"id":"drc01-scn","title":"DRC-01: show cause notice for tax, interest and penalty FY 2024-25","form":"DRC-01","has_reconciliation":false,"has_outward":false},{"id":"drc01c-itc","title":"DRC-01C: ITC difference between GSTR-3B and GSTR-2B (Rule 88D)","form":"DRC-01C","has_reconciliation":true,"has_outward":false},{"id":"drc01b-outward","title":"DRC-01B: liability difference between GSTR-1 and GSTR-3B (Rule 88C)","form":"DRC-01B","has_reconciliation":false,"has_outward":true}]
+[
+ {
+  "id": "asmt10-itc",
+  "title": "ASMT-10: ITC mismatch FY 2024-25",
+  "form": "ASMT-10",
+  "has_reconciliation": true,
+  "has_outward": false
+ },
+ {
+  "id": "drc01a-itc",
+  "title": "DRC-01A: tax ascertained on excess ITC, FY 2024-25",
+  "form": "DRC-01A",
+  "has_reconciliation": false,
+  "has_outward": false
+ },
+ {
+  "id": "reg17-nonfiling",
+  "title": "REG-17: show cause for non-filing of returns",
+  "form": "REG-17",
+  "has_reconciliation": false,
+  "has_outward": false
+ },
+ {
+  "id": "drc01-scn",
+  "title": "DRC-01: show cause notice for tax, interest and penalty FY 2024-25",
+  "form": "DRC-01",
+  "has_reconciliation": false,
+  "has_outward": false
+ },
+ {
+  "id": "drc01c-itc",
+  "title": "DRC-01C: ITC difference between GSTR-3B and GSTR-2B (Rule 88D)",
+  "form": "DRC-01C",
+  "has_reconciliation": true,
+  "has_outward": false
+ },
+ {
+  "id": "drc01b-outward",
+  "title": "DRC-01B: liability difference between GSTR-1 and GSTR-3B (Rule 88C)",
+  "form": "DRC-01B",
+  "has_reconciliation": false,
+  "has_outward": true
+ },
+ {
+  "id": "fake-notice",
+  "title": "Fake notice (synthetic example): see how the authenticity check catches it",
+  "form": "DRC-01",
+  "has_reconciliation": false,
+  "has_outward": false
+ }
+]

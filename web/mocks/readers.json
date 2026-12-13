@@ -1,0 +1,788 @@
+{
+ "n_eval": 60,
+ "fields": [
+  "form",
+  "severity",
+  "gstin",
+  "reference_no",
+  "issue_date",
+  "reply_due_date",
+  "tax_period.label",
+  "amounts.tax",
+  "amounts.interest",
+  "amounts.penalty",
+  "amounts.total",
+  "reply_form"
+ ],
+ "notices": [
+  {
+   "id": "test-000",
+   "form": "ASMT-10",
+   "reference": {
+    "form": "ASMT-10",
+    "severity": "scrutiny",
+    "gstin": "23KTSTR9724D1ZS",
+    "reference_no": "ZD2310252199018",
+    "issue_date": "2025-10-18",
+    "reply_due_date": "2025-11-17",
+    "tax_period.label": "Jul 2024",
+    "amounts.tax": 170000.0,
+    "amounts.interest": 0.0,
+    "amounts.penalty": 0.0,
+    "amounts.total": 170000.0,
+    "reply_form": "ASMT-11"
+   }
+  },
+  {
+   "id": "test-001",
+   "form": "DRC-01A",
+   "reference": {
+    "form": "DRC-01A",
+    "severity": "pre_demand",
+    "gstin": "04HDATR3281G2ZB",
+    "reference_no": "ZT0405254402916",
+    "issue_date": "2025-05-21",
+    "reply_due_date": "2025-06-20",
+    "tax_period.label": "FY 2024-25",
+    "amounts.tax": 838162.0,
+    "amounts.interest": 92197.0,
+    "amounts.penalty": 0.0,
+    "amounts.total": 930359.0,
+    "reply_form": "DRC-01A Part B"
+   }
+  },
+  {
+   "id": "test-003",
+   "form": "REG-17",
+   "reference": {
+    "form": "REG-17",
+    "severity": "cancellation",
+    "gstin": "04FMMTN4796R1ZM",
+    "reference_no": "ZT0408257683942",
+    "issue_date": "2025-08-25",
+    "reply_due_date": "2025-09-01",
+    "tax_period.label": "Jan 2025 - May 2025",
+    "amounts.tax": 0.0,
+    "amounts.interest": 0.0,
+    "amounts.penalty": 0.0,
+    "amounts.total": 0.0,
+    "reply_form": "REG-18"
+   }
+  },
+  {
+   "id": "test-005",
+   "form": "GSTR-3A",
+   "reference": {
+    "form": "GSTR-3A",
+    "severity": "compliance",
+    "gstin": "23VKTFE8209S2ZE",
+    "reference_no": "GSTR3A/23/12688",
+    "issue_date": "2025-03-16",
+    "reply_due_date": "2025-03-31",
+    "tax_period.label": "FY 2023-24",
+    "amounts.tax": 0.0,
+    "amounts.interest": 0.0,
+    "amounts.penalty": 0.0,
+    "amounts.total": 0.0,
+    "reply_form": "GSTR-3B"
+   }
+  }
+ ],
+ "readers": [
+  {
+   "key": "rules",
+   "label": "Rules only",
+   "field_acc_60": 0.57,
+   "items": [
+    {
+     "id": "test-000",
+     "values": {
+      "form": "ASMT-10",
+      "severity": "scrutiny",
+      "gstin": "23KISTR9724D1ZS",
+      "reference_no": null,
+      "issue_date": null,
+      "reply_due_date": "2025-11-17",
+      "tax_period.label": null,
+      "amounts.tax": null,
+      "amounts.interest": null,
+      "amounts.penalty": null,
+      "amounts.total": null,
+      "reply_form": "ASMT-11"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": false,
+      "reference_no": false,
+      "issue_date": false,
+      "reply_due_date": true,
+      "tax_period.label": false,
+      "amounts.tax": false,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": false,
+      "reply_form": true
+     },
+     "right": 10,
+     "of": 22
+    },
+    {
+     "id": "test-001",
+     "values": {
+      "form": "DRC-01A",
+      "severity": "pre_demand",
+      "gstin": "04HDATR3281G2ZB",
+      "reference_no": null,
+      "issue_date": "2025-05-21",
+      "reply_due_date": null,
+      "tax_period.label": "FY 2024-25",
+      "amounts.tax": null,
+      "amounts.interest": null,
+      "amounts.penalty": null,
+      "amounts.total": null,
+      "reply_form": "DRC-01A Part B"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": true,
+      "reference_no": false,
+      "issue_date": true,
+      "reply_due_date": false,
+      "tax_period.label": true,
+      "amounts.tax": false,
+      "amounts.interest": false,
+      "amounts.penalty": true,
+      "amounts.total": false,
+      "reply_form": true
+     },
+     "right": 11,
+     "of": 22
+    },
+    {
+     "id": "test-003",
+     "values": {
+      "form": "REG-17",
+      "severity": "cancellation",
+      "gstin": "04FMMTN4796R1ZM",
+      "reference_no": null,
+      "issue_date": null,
+      "reply_due_date": null,
+      "tax_period.label": null,
+      "amounts.tax": null,
+      "amounts.interest": null,
+      "amounts.penalty": null,
+      "amounts.total": null,
+      "reply_form": "REG-18"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": true,
+      "reference_no": false,
+      "issue_date": false,
+      "reply_due_date": false,
+      "tax_period.label": false,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": true
+     },
+     "right": 13,
+     "of": 22
+    },
+    {
+     "id": "test-005",
+     "values": {
+      "form": "GSTR-3A",
+      "severity": "compliance",
+      "gstin": "23VKTFE8209S2ZE",
+      "reference_no": null,
+      "issue_date": null,
+      "reply_due_date": "2025-03-31",
+      "tax_period.label": "FY 2023-24",
+      "amounts.tax": null,
+      "amounts.interest": null,
+      "amounts.penalty": null,
+      "amounts.total": null,
+      "reply_form": "File the pending return"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": true,
+      "reference_no": false,
+      "issue_date": false,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": false
+     },
+     "right": 17,
+     "of": 22
+    }
+   ]
+  },
+  {
+   "key": "gemma",
+   "label": "gemma-4-31b-it, 2 examples",
+   "field_acc_60": 0.763,
+   "items": [
+    {
+     "id": "test-000",
+     "values": {
+      "form": "ASMT-10",
+      "severity": "scrutiny",
+      "gstin": "23KISTR9724D1ZS",
+      "reference_no": "ZD2310252199018",
+      "issue_date": "2025-10-18",
+      "reply_due_date": "2025-11-17",
+      "tax_period.label": "Jul 2024",
+      "amounts.tax": 170000.0,
+      "amounts.interest": 0.0,
+      "amounts.penalty": 0.0,
+      "amounts.total": 170000.0,
+      "reply_form": "ASMT-11"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": false,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": true
+     },
+     "right": 21,
+     "of": 22
+    },
+    {
+     "id": "test-001",
+     "values": {
+      "form": "DRC-01A",
+      "severity": "pre_demand",
+      "gstin": "04HDATR3281G2ZB",
+      "reference_no": "ZT0405254402916",
+      "issue_date": "2025-05-21",
+      "reply_due_date": "2025-06-20",
+      "tax_period.label": "FY 2024-25",
+      "amounts.tax": 838162.0,
+      "amounts.interest": 92197.0,
+      "amounts.penalty": 0.0,
+      "amounts.total": 930359.0,
+      "reply_form": "DRC-01A Part B"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": true,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": true
+     },
+     "right": 22,
+     "of": 22
+    },
+    {
+     "id": "test-003",
+     "values": {
+      "form": "REG-17",
+      "severity": "cancellation",
+      "gstin": "04FMMTN4796R1ZM",
+      "reference_no": "ZT0408257683942",
+      "issue_date": "2025-08-25",
+      "reply_due_date": "2025-09-01",
+      "tax_period.label": "Jan 2025 - May 2025",
+      "amounts.tax": null,
+      "amounts.interest": null,
+      "amounts.penalty": null,
+      "amounts.total": null,
+      "reply_form": "REG-18"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": true,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": true
+     },
+     "right": 21,
+     "of": 22
+    },
+    {
+     "id": "test-005",
+     "values": {
+      "form": "GSTR-3A",
+      "severity": "compliance",
+      "gstin": "23VKTFE8209S2ZE",
+      "reference_no": "GSTR3A/23/12688",
+      "issue_date": "2025-03-16",
+      "reply_due_date": "2025-03-31",
+      "tax_period.label": "FY 2023-24",
+      "amounts.tax": null,
+      "amounts.interest": null,
+      "amounts.penalty": null,
+      "amounts.total": null,
+      "reply_form": "GSTR-3B"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": true,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": true
+     },
+     "right": 21,
+     "of": 22
+    }
+   ]
+  },
+  {
+   "key": "pipeline",
+   "label": "Our pipeline (rules + gemma + checks)",
+   "field_acc_60": 0.914,
+   "items": [
+    {
+     "id": "test-000",
+     "values": {
+      "form": "ASMT-10",
+      "severity": "scrutiny",
+      "gstin": "23KISTR9724D1ZS",
+      "reference_no": "ZD2310252199018",
+      "issue_date": "2025-10-18",
+      "reply_due_date": "2025-11-17",
+      "tax_period.label": "Jul 2024",
+      "amounts.tax": 170000.0,
+      "amounts.interest": 0.0,
+      "amounts.penalty": 0.0,
+      "amounts.total": 170000.0,
+      "reply_form": "ASMT-11"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": false,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": true
+     },
+     "right": 20,
+     "of": 22
+    },
+    {
+     "id": "test-001",
+     "values": {
+      "form": "DRC-01A",
+      "severity": "pre_demand",
+      "gstin": "04HDATR3281G2ZB",
+      "reference_no": "ZT0405254402916",
+      "issue_date": "2025-05-21",
+      "reply_due_date": "2025-06-20",
+      "tax_period.label": "FY 2024-25",
+      "amounts.tax": 838162.0,
+      "amounts.interest": 92197.0,
+      "amounts.penalty": 0.0,
+      "amounts.total": 930359.0,
+      "reply_form": "DRC-01A Part B"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": true,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": true
+     },
+     "right": 19,
+     "of": 22
+    },
+    {
+     "id": "test-003",
+     "values": {
+      "form": "REG-17",
+      "severity": "cancellation",
+      "gstin": "04FMMTN4796R1ZM",
+      "reference_no": "ZT0408257683942",
+      "issue_date": "2025-08-25",
+      "reply_due_date": "2025-09-01",
+      "tax_period.label": "Jan 2025 - May 2025",
+      "amounts.tax": null,
+      "amounts.interest": null,
+      "amounts.penalty": null,
+      "amounts.total": null,
+      "reply_form": "REG-18"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": true,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": true
+     },
+     "right": 20,
+     "of": 22
+    },
+    {
+     "id": "test-005",
+     "values": {
+      "form": "GSTR-3A",
+      "severity": "compliance",
+      "gstin": "23VKTFE8209S2ZE",
+      "reference_no": "GSTR3A/23/12688",
+      "issue_date": "2025-03-16",
+      "reply_due_date": "2025-03-31",
+      "tax_period.label": "FY 2023-24",
+      "amounts.tax": null,
+      "amounts.interest": null,
+      "amounts.penalty": null,
+      "amounts.total": null,
+      "reply_form": "File the pending return"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": true,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": false
+     },
+     "right": 20,
+     "of": 22
+    }
+   ]
+  },
+  {
+   "key": "qwen_base",
+   "label": "Qwen3.5-2B base",
+   "field_acc_60": 0.744,
+   "items": [
+    {
+     "id": "test-000",
+     "values": {
+      "form": "ASMT-10",
+      "severity": "High",
+      "gstin": "23KISTR9724D1ZS",
+      "reference_no": "ZD2310252199018",
+      "issue_date": "2025-10-18",
+      "reply_due_date": "2025-11-17",
+      "tax_period.label": "Tax Period Jul 2024",
+      "amounts.tax": 170000,
+      "amounts.interest": 0,
+      "amounts.penalty": 0,
+      "amounts.total": 170000,
+      "reply_form": "ASMT 11"
+     },
+     "ok": {
+      "form": true,
+      "severity": false,
+      "gstin": false,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": false,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": false
+     },
+     "right": 16,
+     "of": 22
+    },
+    {
+     "id": "test-001",
+     "values": {
+      "form": "DRC-01A",
+      "severity": "High",
+      "gstin": "04HDATR3281G2ZB",
+      "reference_no": "ZT0405254402916",
+      "issue_date": "2025-05-21",
+      "reply_due_date": "2025-06-20",
+      "tax_period.label": "FY 2024-25",
+      "amounts.tax": 829162,
+      "amounts.interest": 92197,
+      "amounts.penalty": 0,
+      "amounts.total": 930359,
+      "reply_form": "DRC 01A Part B"
+     },
+     "ok": {
+      "form": true,
+      "severity": false,
+      "gstin": true,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": false,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": false
+     },
+     "right": 17,
+     "of": 22
+    },
+    {
+     "id": "test-003",
+     "values": {
+      "form": "REG-17",
+      "severity": "High",
+      "gstin": "04FMMTN4796R1ZM",
+      "reference_no": "ZT0408257683942",
+      "issue_date": "2025-08-25",
+      "reply_due_date": "2025-09-01",
+      "tax_period.label": "Jan 2025 - May 2025",
+      "amounts.tax": null,
+      "amounts.interest": null,
+      "amounts.penalty": null,
+      "amounts.total": null,
+      "reply_form": "REG 18"
+     },
+     "ok": {
+      "form": true,
+      "severity": false,
+      "gstin": true,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": false
+     },
+     "right": 19,
+     "of": 22
+    },
+    {
+     "id": "test-005",
+     "values": {
+      "form": "GSTR-3A",
+      "severity": "High",
+      "gstin": "23VKTFE8209S2ZE",
+      "reference_no": "GSTR3A/23/12688",
+      "issue_date": "2025-03-16",
+      "reply_due_date": "2025-03-31",
+      "tax_period.label": "FY 2023-24",
+      "amounts.tax": null,
+      "amounts.interest": null,
+      "amounts.penalty": null,
+      "amounts.total": null,
+      "reply_form": "GSTR 3B"
+     },
+     "ok": {
+      "form": true,
+      "severity": false,
+      "gstin": true,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": false
+     },
+     "right": 19,
+     "of": 22
+    }
+   ]
+  },
+  {
+   "key": "qwen_lora",
+   "label": "Qwen3.5-2B + Adaption LoRA",
+   "field_acc_60": 0.833,
+   "items": [
+    {
+     "id": "test-000",
+     "values": {
+      "form": "ASMT-10",
+      "severity": "scrutiny",
+      "gstin": "23KISTR9724D1ZS",
+      "reference_no": "ZD2310252199018",
+      "issue_date": "2025-10-18",
+      "reply_due_date": "2025-11-17",
+      "tax_period.label": "covering 1st July, 2024 until 31st July, 2024",
+      "amounts.tax": 170000.0,
+      "amounts.interest": 0.0,
+      "amounts.penalty": 0.0,
+      "amounts.total": 170000.0,
+      "reply_form": "ASMT 11"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": false,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": false,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": false
+     },
+     "right": 18,
+     "of": 22
+    },
+    {
+     "id": "test-001",
+     "values": {
+      "form": "DRC-01A",
+      "severity": "pre_demand",
+      "gstin": "04HDATR3281G2ZB",
+      "reference_no": "ZT0405254402916",
+      "issue_date": "2025-05-21",
+      "reply_due_date": "2025-06-20",
+      "tax_period.label": "FY 2024-25",
+      "amounts.tax": 829162.0,
+      "amounts.interest": 92197.0,
+      "amounts.penalty": 0.0,
+      "amounts.total": 930359.0,
+      "reply_form": "DRC 01A Part B"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": true,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": false,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": false
+     },
+     "right": 19,
+     "of": 22
+    },
+    {
+     "id": "test-003",
+     "values": {
+      "form": "REG-17",
+      "severity": "cancellation",
+      "gstin": "04FMMTN4796R1ZM",
+      "reference_no": "ZT0408257683942",
+      "issue_date": "2025-08-25",
+      "reply_due_date": "2025-09-01",
+      "tax_period.label": "Jan 2025 - May 2025",
+      "amounts.tax": 0.0,
+      "amounts.interest": 0.0,
+      "amounts.penalty": 0.0,
+      "amounts.total": 0.0,
+      "reply_form": "REG 18"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": true,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": false
+     },
+     "right": 19,
+     "of": 22
+    },
+    {
+     "id": "test-005",
+     "values": {
+      "form": "GSTR-3A",
+      "severity": "compliance",
+      "gstin": "23VKTFE8209S2ZE",
+      "reference_no": "GSTR3A/23/12688",
+      "issue_date": "2025-03-16",
+      "reply_due_date": "2025-03-31",
+      "tax_period.label": "FY 2023-24",
+      "amounts.tax": 0.0,
+      "amounts.interest": 0.0,
+      "amounts.penalty": 0.0,
+      "amounts.total": 0.0,
+      "reply_form": "GSTR 3B"
+     },
+     "ok": {
+      "form": true,
+      "severity": true,
+      "gstin": true,
+      "reference_no": true,
+      "issue_date": true,
+      "reply_due_date": true,
+      "tax_period.label": true,
+      "amounts.tax": true,
+      "amounts.interest": true,
+      "amounts.penalty": true,
+      "amounts.total": true,
+      "reply_form": false
+     },
+     "right": 20,
+     "of": 22
+    }
+   ]
+  }
+ ]
+}

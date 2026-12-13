@@ -1,0 +1,317 @@
+{
+ "asmt10-itc": {
+  "model": "stack/gst-nivaran",
+  "fields": {
+   "form": "ASMT-10",
+   "form_title": "Notice for intimating discrepancies in the return after scrutiny",
+   "severity": "scrutiny",
+   "gstin": "29ABCDE1234F1ZW",
+   "legal_name": "SAMPLE TRADERS",
+   "reference_no": "ZD2912260004821",
+   "issue_date": "2026-12-04",
+   "reply_due_date": "2027-01-03",
+   "tax_period": {
+    "from": "2024-04-01",
+    "to": "2025-03-31",
+    "label": "FY 2024-25"
+   },
+   "sections": [
+    "section 61",
+    "rule 99"
+   ],
+   "amounts": {
+    "tax": 66006.0,
+    "interest": null,
+    "penalty": null,
+    "total": 66006.0,
+    "by_head": {
+     "igst": 25875.0,
+     "cgst": 20065.5,
+     "sgst": 20065.5,
+     "cess": 0.0
+    }
+   },
+   "discrepancies": [
+    {
+     "description": "Input tax credit claimed in FORM GSTR-3B is more than the input tax credit available as per FORM GSTR-2B",
+     "amount": 66006.0
+    }
+   ],
+   "reply_form": "ASMT-11",
+   "confidence": null,
+   "extracted_by": null,
+   "model_pending": false,
+   "time_limit": null,
+   "ladder": null,
+   "authenticity": null
+  }
+ },
+ "drc01a-itc": {
+  "model": "stack/gst-nivaran",
+  "fields": {
+   "form": "DRC-01A",
+   "form_title": "Intimation of tax ascertained as being payable under section 74A(8)",
+   "severity": "pre_demand",
+   "gstin": "29ABCDE1234F1ZW",
+   "legal_name": "SAMPLE TRADERS",
+   "reference_no": "ZD2912260007316",
+   "issue_date": "2026-12-07",
+   "reply_due_date": "2026-12-22",
+   "tax_period": {
+    "from": "2024-04-01",
+    "to": "2025-03-31",
+    "label": "FY 2024-25"
+   },
+   "sections": [
+    "section 74A(8)",
+    "rule 142(1A)"
+   ],
+   "amounts": {
+    "tax": 118000.0,
+    "interest": 14160.0,
+    "penalty": 0.0,
+    "total": 132160.0,
+    "by_head": {
+     "igst": 0.0,
+     "cgst": 59000.0,
+     "sgst": 59000.0,
+     "cess": 0.0
+    }
+   },
+   "discrepancies": [
+    {
+     "description": "excess input tax credit claimed in FORM GSTR-3B over the credit available in FORM GSTR-2B",
+     "amount": 118000.0
+    }
+   ],
+   "reply_form": "DRC-01A Part B",
+   "confidence": null,
+   "extracted_by": null,
+   "model_pending": false,
+   "time_limit": null,
+   "ladder": null,
+   "authenticity": null
+  }
+ },
+ "reg17-nonfiling": {
+  "model": "stack/gst-nivaran",
+  "fields": {
+   "form": "REG-17",
+   "form_title": "Show cause notice for cancellation of registration",
+   "severity": "cancellation",
+   "gstin": "29ABCDE1234F1ZW",
+   "legal_name": "SAMPLE TRADERS",
+   "reference_no": "ZA2912260000954",
+   "issue_date": "2026-12-08",
+   "reply_due_date": "2026-12-17",
+   "tax_period": {
+    "from": "2026-04-01",
+    "to": "2026-09-30",
+    "label": "April 2026 to September 2026"
+   },
+   "sections": [
+    "section 29(2)",
+    "rule 22(1)"
+   ],
+   "amounts": null,
+   "discrepancies": [
+    {
+     "description": "not filed returns for a continuous period of six months (GSTR-3B and GSTR-1 from April 2026 to September 2026)",
+     "amount": null
+    }
+   ],
+   "reply_form": "REG-18",
+   "confidence": null,
+   "extracted_by": null,
+   "model_pending": false,
+   "time_limit": null,
+   "ladder": null,
+   "authenticity": null
+  }
+ },
+ "drc01-scn": {
+  "model": "stack/gst-nivaran",
+  "fields": {
+   "form": "DRC-01",
+   "form_title": "Summary of the show cause notice",
+   "severity": "demand",
+   "gstin": "29ABCDE1234F1ZW",
+   "legal_name": "SAMPLE TRADERS",
+   "reference_no": "ZD2912260009152",
+   "issue_date": "2026-12-09",
+   "reply_due_date": "2027-01-08",
+   "tax_period": {
+    "from": "2024-04-01",
+    "to": "2025-03-31",
+    "label": "FY 2024-25"
+   },
+   "sections": [
+    "section 74A(1)",
+    "rule 142(1)(a)"
+   ],
+   "amounts": {
+    "tax": 120000.0,
+    "interest": 15600.0,
+    "penalty": 12000.0,
+    "total": 147600.0,
+    "by_head": {
+     "igst": 40000.0,
+     "cgst": 40000.0,
+     "sgst": 40000.0,
+     "cess": 0.0
+    }
+   },
+   "discrepancies": [
+    {
+     "description": "availed input tax credit in FORM GSTR-3B in excess of the credit available in FORM GSTR-2B",
+     "amount": 120000.0
+    }
+   ],
+   "reply_form": "DRC-06",
+   "confidence": null,
+   "extracted_by": null,
+   "model_pending": false,
+   "time_limit": null,
+   "ladder": null,
+   "authenticity": null
+  }
+ },
+ "drc01c-itc": {
+  "model": "stack/gst-nivaran",
+  "fields": {
+   "form": "DRC-01C",
+   "form_title": "Intimation of difference in input tax credit availed in GSTR-3B and available in GSTR-2B",
+   "severity": "compliance",
+   "gstin": "29ABCDE1234F1ZW",
+   "legal_name": "SAMPLE TRADERS",
+   "reference_no": "ZD2912260010238",
+   "issue_date": "2026-12-10",
+   "reply_due_date": "2026-12-17",
+   "tax_period": {
+    "from": "2024-04-01",
+    "to": "2025-03-31",
+    "label": "FY 2024-25"
+   },
+   "sections": [
+    "Section 50",
+    "Rule 88D"
+   ],
+   "amounts": {
+    "tax": 66006.0,
+    "interest": null,
+    "penalty": null,
+    "total": 66006.0,
+    "by_head": {
+     "igst": 25875.0,
+     "cgst": 20065.5,
+     "sgst": 20065.5,
+     "cess": 0.0
+    }
+   },
+   "discrepancies": [
+    {
+     "description": "Difference between the input tax credit availed in FORM GSTR-3B and the input tax credit available in FORM GSTR-2B",
+     "amount": 66006.0
+    }
+   ],
+   "reply_form": "DRC-03",
+   "confidence": null,
+   "extracted_by": null,
+   "model_pending": false,
+   "time_limit": null,
+   "ladder": null,
+   "authenticity": null
+  }
+ },
+ "drc01b-outward": {
+  "model": "stack/gst-nivaran",
+  "fields": {
+   "form": "DRC-01B",
+   "form_title": "Intimation of difference in liability reported in GSTR-1 and GSTR-3B",
+   "severity": "pre_demand",
+   "gstin": "29ABCDE1234F1ZW",
+   "legal_name": "SAMPLE TRADERS",
+   "reference_no": "ZD2912260010491",
+   "issue_date": "2026-12-10",
+   "reply_due_date": "2026-12-17",
+   "tax_period": {
+    "from": "2025-04-01",
+    "to": "2025-09-30",
+    "label": "April 2025 to September 2025"
+   },
+   "sections": [],
+   "amounts": {
+    "tax": 36000.0,
+    "interest": null,
+    "penalty": null,
+    "total": 36000.0,
+    "by_head": {
+     "igst": 18000.0,
+     "cgst": 9000.0,
+     "sgst": 9000.0,
+     "cess": 0.0
+    }
+   },
+   "discrepancies": [
+    {
+     "description": "Difference between the liability reported in FORM GSTR-1 and the liability paid in FORM GSTR-3B for the months July 2025 and September 2025",
+     "amount": 36000.0
+    }
+   ],
+   "reply_form": "DRC-03",
+   "confidence": null,
+   "extracted_by": null,
+   "model_pending": false,
+   "time_limit": null,
+   "ladder": null,
+   "authenticity": null
+  }
+ },
+ "fake-notice": {
+  "model": "stack/gst-nivaran",
+  "fields": {
+   "form": "DRC-01",
+   "form_title": "Show cause notice for demand of tax",
+   "severity": "demand",
+   "gstin": "29ABCDE1234F1Z0",
+   "legal_name": "SAMPLE TRADERS",
+   "reference_no": null,
+   "issue_date": "2026-12-09",
+   "reply_due_date": "2026-12-10",
+   "tax_period": {
+    "from": "2024-04-01",
+    "to": "2025-03-31",
+    "label": "FY 2024-25"
+   },
+   "sections": [
+    "section 74A(1)",
+    "rule 142(1)(a)"
+   ],
+   "amounts": {
+    "tax": 85000.0,
+    "interest": null,
+    "penalty": null,
+    "total": 85000.0,
+    "by_head": {
+     "igst": 0.0,
+     "cgst": 0.0,
+     "sgst": 0.0,
+     "cess": 0.0
+    }
+   },
+   "discrepancies": [
+    {
+     "description": "unpaid tax",
+     "amount": 85000.0
+    }
+   ],
+   "reply_form": null,
+   "confidence": null,
+   "extracted_by": null,
+   "model_pending": false,
+   "time_limit": null,
+   "ladder": null,
+   "authenticity": null
+  }
+ }
+}

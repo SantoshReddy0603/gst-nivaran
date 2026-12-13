@@ -1,10 +1,11 @@
 "use client";
+import { imsReason, rowNote } from "@/lib/reconText";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Download, MessageCircle, Copy, Check } from "lucide-react";
 import type { InvoiceStatus, ReconRow, Reconciliation, StoredNotice, SupplierSummary } from "@/lib/types";
 import { STATUS, STATUS_ORDER } from "@/lib/status";
-import { downloadReconCsv } from "@/lib/csv";
-import { supplierMessages } from "@/lib/capack";
+import { downloadImsCsv, downloadReconCsv } from "@/lib/csv";
+import { supplierMessage, supplierMessages, type Tone } from "@/lib/capack";
 import { updateNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
 import { download, fmtDate, inr, isoToday, monthLabel } from "@/lib/utils";
@@ -14,6 +15,61 @@ type SortKey = "status" | "supplier_name" | "invoice_no" | "invoice_date" | "itc
 
 function StatusBadge({ s }: { s: InvoiceStatus }) {
   return <Badge className={STATUS[s].cls}>{STATUS[s].label}</Badge>;
+}
+
+const IMS = {
+  accept: { key: "imsAccept", cls: "bg-emerald-100 text-emerald-900" },
+  pending: { key: "imsPending", cls: "bg-amber-100 text-amber-900" },
+  reject_or_pending: { key: "imsReject", cls: "bg-rose-100 text-rose-900" },
+  none: { key: "imsNone", cls: "bg-slate-100 text-slate-700" },
+} as const;
+
+function ImsBadge({ x }: { x: ReconRow }) {
+  const { t } = useLang();
+  if (!x.ims) return null;
+  const k = IMS[x.ims.action];
+  return <Badge className={k.cls} title={imsReason(t, x)} data-testid="ims-action">{t(k.key)}</Badge>;
+}
+
+function DocBadge({ x }: { x: ReconRow }) {
+  const { t } = useLang();
+  return x.doc_type ? <Badge className="bg-slate-100 text-slate-800">{x.doc_type === "cn" ? t("cnBadge") : t("dnBadge")}</Badge> : null;
+}
+
+function ImsPanel({ r }: { r: Reconciliation }) {
+  const { t } = useLang();
+  const i = r.ims;
+  if (!i) return null;
+  const line = t("imsLine").replace("{a}", String(i.counts.accept)).replace("{p}", String(i.counts.pending)).replace("{r}", String(i.counts.reject_or_pending));
+  return (
+    <Card data-testid="ims">
+      <SectionTitle>{t("imsTitle")}</SectionTitle>
+      <p className="text-sm">{line}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button variant="outline" size="sm" data-testid="ims-csv" onClick={() => downloadImsCsv(r)}><Download className="h-4 w-4" aria-hidden /> {t("imsDownload")}</Button>
+        <a href={i.citation.url} target="_blank" rel="noreferrer" className="text-sm font-medium text-brand underline">{i.citation.label}</a>
+      </div>
+    </Card>
+  );
+}
+
+function NotChecked({ r }: { r: Reconciliation }) {
+  const { t, lang } = useLang();
+  if (!r.not_checked?.length) return null;
+  return (
+    <Card data-testid="not-checked">
+      <SectionTitle>{t("ncTitle")}</SectionTitle>
+      <p className="text-sm text-muted">{t("ncBody")}</p>
+      <ul className="mt-2 divide-y divide-line text-sm">
+        {r.not_checked.map((x, i) => (
+          <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span><Badge className="mr-2 bg-slate-100 text-slate-800">{t(x.section === "isd" ? "ncIsd" : "ncImpg")}</Badge>{x.doc_no} &middot; {x.gstin} &middot; {fmtDate(x.doc_date, lang)}</span>
+            <span className="font-semibold">{inr(x.tax)}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
 }
 
 function CopyButton({ text, label, done, onCopy }: { text: string; label: string; done: string; onCopy?: () => void }) {
@@ -50,10 +106,8 @@ function InterestPanel({ r }: { r: Reconciliation }) {
   const { t, lang } = useLang();
   const i = r.interest;
   if (!i) return null;
-  const rows: [string, number, number][] = [
-    [t("interestAt18"), i.totals.interest_18, i.pay_later.extra_18],
-    [t("interestAt24"), i.totals.interest_24, i.pay_later.extra_24],
-  ];
+  const rows: [string, number, number][] = [[t("interestAtRate").replace("{r}", String(i.rate)), i.totals.interest, i.pay_later.extra]];
+  const basis = { claim_period: "interestBasisClaim", invoice_month: "interestBasisInvoice", mixed: "interestBasisMixed" } as const;
   return (
     <Card data-testid="interest">
       <SectionTitle>{t("interestTitle")}</SectionTitle>
@@ -86,7 +140,7 @@ function InterestPanel({ r }: { r: Reconciliation }) {
             </table>
           </div>
           <p className="mt-3 text-sm text-muted">
-            {t("interestDisputed")}{" "}
+            <strong>{t("interestUsedOnly")}</strong> {t(basis[i.basis])} {t("interestEstimate")}{" "}
             <a href={i.citation.url} target="_blank" rel="noreferrer" className="font-medium text-brand underline">{i.citation.label}</a>
           </p>
         </>
@@ -99,7 +153,7 @@ function RiskBadge({ sp }: { sp: SupplierSummary }) {
   const { t } = useLang();
   if (!sp.risk) return null;
   const k = RISK[sp.risk];
-  const title = sp.invoices_total ? t("riskShare").replace("{a}", String(sp.invoices)).replace("{b}", String(sp.invoices_total)) : undefined;
+  const title = sp.risk_share !== undefined ? t("riskPct").replace("{p}", String(Math.round(sp.risk_share * 100))) : undefined;
   return <Badge className={k.cls} title={title}>{t(k.key)}</Badge>;
 }
 
@@ -119,7 +173,9 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
   const markSent = (gstin: string) => {
     if (!followups[gstin]) setFollow(gstin, { sentOn: isoToday(), followUp: isoToday(FOLLOW_UP_DAYS) });
   };
-  const allMessages = supplierMessages(r);
+  const [tone, setTone] = useState<Tone>("polite");
+  const [mlang, setMlang] = useState<"en" | "hi">("en");
+  const allMessages = supplierMessages(r, tone, mlang);
   const issueCount = r.rows.filter((x) => x.status !== "matched").length;
   const [filter, setFilter] = useState<InvoiceStatus | "all" | "issues">(issueCount > 0 ? "issues" : "all");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "itc_at_risk", dir: -1 });
@@ -180,6 +236,8 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
         </p>
       )}
 
+      <ImsPanel r={r} />
+      <NotChecked r={r} />
       <InterestPanel r={r} />
 
       <section aria-labelledby="inv-h">
@@ -207,16 +265,17 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
         <div className="hidden overflow-x-auto rounded-xl border border-line bg-white md:block">
           <table className="w-full text-sm">
             <thead className="bg-paper text-xs uppercase text-muted">
-              <tr>{head("status", t("status"))}{head("supplier_name", t("supplier"))}{head("invoice_no", t("invoice"))}{head("invoice_date", t("date"))}<th className="px-3 py-2 text-right">{t("tax")}</th>{head("itc_at_risk", t("itcAtRisk"), true)}</tr>
+              <tr>{head("status", t("status"))}{head("supplier_name", t("supplier"))}{head("invoice_no", t("invoice"))}{head("invoice_date", t("date"))}<th className="px-3 py-2 text-right">{t("tax")}</th><th className="px-3 py-2 text-left">{t("imsColumn")}</th>{head("itc_at_risk", t("itcAtRisk"), true)}</tr>
             </thead>
             <tbody className="divide-y divide-line" data-testid="invoice-rows">
               {rows.map((x, i) => (
-                <tr key={x.invoice_no + i} title={x.note}>
-                  <td className="px-3 py-2"><div className="flex flex-wrap gap-1"><StatusBadge s={x.status} /><LateClaim x={x} /></div></td>
+                <tr key={x.invoice_no + i} title={rowNote(t, x)}>
+                  <td className="px-3 py-2"><div className="flex flex-wrap gap-1"><StatusBadge s={x.status} /><DocBadge x={x} /><LateClaim x={x} /></div></td>
                   <td className="px-3 py-2"><p className="font-medium">{x.supplier_name}</p><p className="text-xs text-muted">{x.supplier_gstin}</p>{x.gstr2b_gstin && x.gstr2b_gstin !== x.supplier_gstin && <p className="text-xs text-orange-800">In 2B under {x.gstr2b_gstin}</p>}</td>
                   <td className="px-3 py-2">{x.invoice_no}</td>
                   <td className="whitespace-nowrap px-3 py-2">{fmtDate(x.invoice_date, lang)}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-right">{inr(cell(x) ? cell(x)!.igst + cell(x)!.cgst + cell(x)!.sgst + cell(x)!.cess : 0)}</td>
+                  <td className="px-3 py-2"><ImsBadge x={x} /></td>
                   <td className={`whitespace-nowrap px-3 py-2 text-right font-semibold ${x.itc_at_risk ? "text-red-700" : ""}`}>{inr(x.itc_at_risk)}</td>
                 </tr>
               ))}
@@ -228,13 +287,13 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
           {rows.map((x, i) => (
             <li key={x.invoice_no + i} className="rounded-xl border border-line bg-white p-3">
               <div className="flex items-start justify-between gap-2">
-                <div className="flex flex-wrap gap-1"><StatusBadge s={x.status} /><LateClaim x={x} /></div>
+                <div className="flex flex-wrap gap-1"><StatusBadge s={x.status} /><DocBadge x={x} /><LateClaim x={x} /><ImsBadge x={x} /></div>
                 <span className={`font-semibold ${x.itc_at_risk ? "text-red-700" : "text-muted"}`}>{inr(x.itc_at_risk)}</span>
               </div>
               <p className="mt-2 font-medium">{x.supplier_name}</p>
               {x.gstr2b_gstin && x.gstr2b_gstin !== x.supplier_gstin && <p className="text-xs text-orange-800">Books: {x.supplier_gstin}. GSTR-2B: {x.gstr2b_gstin}</p>}
               <p className="text-xs text-muted">{x.invoice_no} &middot; {fmtDate(x.invoice_date, lang)}</p>
-              <p className="mt-1 text-xs text-muted">{x.note}</p>
+              <p className="mt-1 text-xs text-muted">{rowNote(t, x)}</p>
             </li>
           ))}
         </ul>
@@ -252,28 +311,43 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
             </div>
           </div>
           <p className="mb-3 text-sm text-muted">{t("messageAllHint")}</p>
+          <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+            <label className="flex items-center gap-2 font-medium">{t("msgTone")}
+              <select value={tone} onChange={(e) => setTone(e.target.value as Tone)} data-testid="msg-tone" className="min-h-9 rounded-md border border-line bg-white px-2">
+                <option value="polite">{t("tonePolite")}</option>
+                <option value="firm">{t("toneFirm")}</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 font-medium">{t("msgLang")}
+              <select value={mlang} onChange={(e) => setMlang(e.target.value as "en" | "hi")} data-testid="msg-lang" className="min-h-9 rounded-md border border-line bg-white px-2">
+                <option value="en">English</option>
+                <option value="hi">हिन्दी</option>
+              </select>
+            </label>
+          </div>
           <ul className="space-y-3">
             {r.suppliers.map((sp) => {
               const f = followups[sp.gstin];
+              const msg = supplierMessage(sp, tone, mlang);
               return (
                 <li key={sp.gstin} className="rounded-xl border border-line bg-white p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="flex flex-wrap items-center gap-2 font-semibold">{sp.name} <RiskBadge sp={sp} /></p>
-                      <p className="text-xs text-muted">{sp.gstin} &middot; {sp.invoices} {sp.invoices > 1 ? t("invoices") : t("invoice")}</p>
+                      <p className="text-xs text-muted">{(sp.gstins ?? [sp.gstin]).join(", ")} &middot; {sp.invoices} {sp.invoices > 1 ? t("invoices") : t("invoice")}</p>
                     </div>
                     <p className="font-bold text-red-700">{inr(sp.itc_at_risk)}</p>
                   </div>
-                  <p className="mt-2 line-clamp-3 rounded-lg bg-paper p-2 text-sm text-muted" title={sp.message}>{sp.message}</p>
+                  <p data-testid="supplier-message" className="mt-2 line-clamp-3 rounded-lg bg-paper p-2 text-sm text-muted" title={msg}>{msg}</p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <a
-                      href={`https://wa.me/?text=${encodeURIComponent(sp.message)}`} target="_blank" rel="noreferrer"
+                      href={`https://wa.me/?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer"
                       onClick={() => markSent(sp.gstin)}
                       className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#1a7f4b] px-3 text-sm font-semibold text-white hover:bg-[#146339]"
                     >
                       <MessageCircle className="h-4 w-4" aria-hidden /> {t("sendWhatsapp")}
                     </a>
-                    <CopyButton text={sp.message} label={t("copy")} done={t("copied")} onCopy={() => markSent(sp.gstin)} />
+                    <CopyButton text={msg} label={t("copy")} done={t("copied")} onCopy={() => markSent(sp.gstin)} />
                     <Button
                       variant={f ? "primary" : "outline"} size="sm" aria-pressed={!!f} data-testid={`sent-${sp.gstin}`}
                       onClick={() => setFollow(sp.gstin, f ? null : { sentOn: isoToday(), followUp: isoToday(FOLLOW_UP_DAYS) })}

@@ -1,12 +1,14 @@
 import type {
-  Answer, Explanation, Lang, ModelInfo, NoticeExtraction, OutwardResult, Reconciliation, ReplyDraft, Sample, Taxpayer,
+  Answer, Explanation, Lang, ModelInfo, NoticeExtraction, OutwardResult, ReaderCompare, Reconciliation, ReplyDraft, Sample, Taxpayer,
 } from "./types";
 import { daysLeft, fmtDate, inr, isoToday, localizeText } from "./utils";
 import { makePdf } from "./mockpdf";
+import { tNow, type TKey } from "./i18n";
 import samplesMock from "../mocks/samples.json";
 import explainMock from "../mocks/explain.json";
 import askMock from "../mocks/ask.json";
 import modelMock from "../mocks/model.json";
+import readersMock from "../mocks/readers.json";
 import reconMock from "../mocks/reconciliation-asmt10-itc.json";
 import n1 from "../mocks/notice-asmt10-itc.json";
 import n2 from "../mocks/notice-drc01a-itc.json";
@@ -15,11 +17,19 @@ import outwardMock from "../mocks/outward.json";
 import n4 from "../mocks/notice-drc01-scn.json";
 import n5 from "../mocks/notice-drc01c-itc.json";
 import n6 from "../mocks/notice-drc01b-outward.json";
+import n7 from "../mocks/notice-fake-notice.json";
 
 const BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 const FORCE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "1";
 
-export class ApiError extends Error {}
+const TIMEOUT_MS = 28_000;
+
+// "network" and "timeout" mean we never got an answer; "server" is a 5xx
+export class ApiError extends Error {
+  constructor(message: string, readonly kind: "network" | "timeout" | "server" | "client" = "client") {
+    super(message);
+  }
+}
 
 const noticeMocks: Record<string, NoticeExtraction> = {
   "asmt10-itc": n1 as unknown as NoticeExtraction,
@@ -28,35 +38,51 @@ const noticeMocks: Record<string, NoticeExtraction> = {
   "drc01-scn": n4 as unknown as NoticeExtraction,
   "drc01c-itc": n5 as unknown as NoticeExtraction,
   "drc01b-outward": n6 as unknown as NoticeExtraction,
+  "fake-notice": n7 as unknown as NoticeExtraction,
 };
 const explainAll = explainMock as unknown as Record<string, Record<string, Explanation>>;
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  let res: Response;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   try {
-    res = await fetch(BASE + path, init);
-  } catch {
-    throw new ApiError("Could not reach the server. Check your connection and try again.");
-  }
-  if (!res.ok) {
-    let msg = res.status === 413
-      ? "The upload is too large. Keep the files under 4 MB in total and try again."
-      : `Request failed (${res.status}).`;
+    let res: Response;
     try {
-      const j = await res.json();
-      if (j?.error?.message) msg = j.error.message;
-      const friendly: Record<string, string> = {
-        empty_file: "That file is empty. Please choose the file again.",
-        missing_file: "Please choose both the GSTR-1 and the GSTR-3B file.",
-        bad_register: "We could not read the purchase register. Please upload it as .xlsx or .csv.",
-        empty_register: "The purchase register has a header but no invoice rows. Please check the file.",
-      };
-      if (friendly[j?.error?.code]) msg = friendly[j.error.code];
-      if (j?.error?.code === "ocr_unavailable") msg = "Reading photos is not available right now. Please upload the notice as a PDF instead.";
-    } catch {}
-    throw new ApiError(msg);
+      res = await fetch(BASE + path, { ...init, signal: ctl.signal });
+    } catch {
+      throw ctl.signal.aborted
+        ? new ApiError(tNow("errTimeout"), "timeout")
+        : new ApiError(tNow("errNetwork"), "network");
+    }
+    if (!res.ok) {
+      let msg = res.status === 413
+        ? tNow("errTooLarge")
+        : res.status === 504
+          ? tNow("errTimeout")
+          : tNow("errRequest").replace("{n}", String(res.status));
+      try {
+        const j = await res.json();
+        if (j?.error?.message) msg = j.error.message;
+        const friendly: Record<string, TKey> = {
+          empty_file: "errEmptyFile",
+          missing_file: "errMissingFile",
+          bad_register: "errBadRegister",
+          empty_register: "errEmptyRegister",
+          ocr_unavailable: "errOcr",
+        };
+        if (friendly[j?.error?.code]) msg = tNow(friendly[j.error.code]);
+      } catch {}
+      throw new ApiError(msg, res.status >= 500 ? "server" : "client");
+    }
+    return (await res.json()) as T;
+  } catch (e) {
+    if (ctl.signal.aborted && !(e instanceof ApiError)) {
+      throw new ApiError(tNow("errTimeout"), "timeout");
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
   }
-  return res.json() as Promise<T>;
 }
 
 const json = (body: unknown): RequestInit => ({
@@ -65,13 +91,14 @@ const json = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-// Real call first; the mock answers when mocks are forced or the API is unreachable.
-async function withFallback<T>(real: () => Promise<T>, mock: () => T | Promise<T>, allowMock = true): Promise<T> {
+// Real call first; the mock answers when mocks are forced or the API is unreachable. For a sample
+// (recorded results exist) a timeout or a 5xx falls back to the recording as well.
+async function withFallback<T>(real: () => Promise<T>, mock: () => T | Promise<T>, allowMock = true, sample = false): Promise<T> {
   if (FORCE_MOCKS) return mock();
   try {
     return await real();
   } catch (e) {
-    if (allowMock && e instanceof ApiError && /Could not reach/.test(e.message)) return mock();
+    if (allowMock && e instanceof ApiError && (e.kind === "network" || (sample && (e.kind === "timeout" || e.kind === "server")))) return mock();
     throw e;
   }
 }
@@ -101,20 +128,40 @@ export function extractSample(sampleId: string): Promise<NoticeExtraction> {
       await wait();
       return mockNotice(sampleId);
     },
+    true,
+    true,
   );
 }
 
-export function extractFile(file: File): Promise<NoticeExtraction> {
+export function extractFile(file: File, myGstin = ""): Promise<NoticeExtraction> {
   const fd = new FormData();
   fd.append("file", file);
+  if (myGstin) fd.append("my_gstin", myGstin);
   return withFallback(
     () => call<NoticeExtraction>("/api/notice/extract", { method: "POST", body: fd }),
     async () => {
       await wait(900);
-      return mockNotice("asmt10-itc");
+      // like the live API: the rules answer first (one detail still missing), the model fills it in
+      return { ...mockNotice("asmt10-itc"), legal_name: null, extracted_by: "rules", model_pending: true };
     },
     false,
   );
+}
+
+// The model upgrade of an uploaded notice; null when it is unavailable, so the rules result stays.
+export async function extractFileModel(file: File, myGstin = ""): Promise<NoticeExtraction | null> {
+  const fd = new FormData();
+  fd.append("file", file);
+  if (myGstin) fd.append("my_gstin", myGstin);
+  try {
+    if (FORCE_MOCKS) {
+      await wait(1200);
+      return { ...mockNotice("asmt10-itc"), extracted_by: (modelMock as ModelInfo).model };
+    }
+    return await call<NoticeExtraction>("/api/notice/extract/model", { method: "POST", body: fd });
+  } catch {
+    return null;
+  }
 }
 
 export function explain(notice: NoticeExtraction, lang: Lang, sampleId?: string): Promise<Explanation> {
@@ -142,22 +189,27 @@ export function explain(notice: NoticeExtraction, lang: Lang, sampleId?: string)
         deadline: { ...e.deadline, date: notice.reply_due_date, days_left: daysLeft(notice.reply_due_date), rule: e.deadline.rule && fix(e.deadline.rule) },
       };
     },
+    true,
+    !!sampleId,
   );
 }
 
-const askAll = askMock as unknown as Record<string, Record<string, string>>;
+const askAll = askMock as unknown as Record<string, Record<string, { answer: string; model: string }>>;
 
-export function askNotice(notice: NoticeExtraction, question: string, lang: Lang, sampleId?: string): Promise<Answer> {
+export function askNotice(notice: NoticeExtraction, question: string, lang: Lang, sampleId?: string, reconciliation?: Reconciliation): Promise<Answer> {
   return withFallback(
-    () => call<Answer>("/api/notice/ask", json({ notice, question, lang })),
+    () => call<Answer>("/api/notice/ask", json({ notice, question, lang, reconciliation })),
     async () => {
       await wait(700);
       const key = sampleId && askAll[sampleId] ? sampleId : "asmt10-itc";
       const set = explainAll[key].en;
-      const text = askAll[key][question.trim().toLowerCase()] ?? "That is not stated in this notice. Please check with your CA.";
+      const hit = askAll[key][question.trim().toLowerCase()];
+      const text = hit?.answer ?? "That is not stated in this notice. Please check with your CA.";
       const was = set.deadline.date && notice.reply_due_date ? fmtDate(set.deadline.date) : null;
-      return { answer: was ? text.split(was).join(fmtDate(notice.reply_due_date)) : text, citations: set.citations, model: "rules" };
+      return { answer: was ? text.split(was).join(fmtDate(notice.reply_due_date)) : text, citations: set.citations, model: hit?.model ?? "rules", lang: "en" };
     },
+    true,
+    !!sampleId,
   );
 }
 
@@ -168,6 +220,8 @@ export function sampleReconcile(sampleId: string): Promise<Reconciliation> {
       await wait(500);
       return reconMock as unknown as Reconciliation;
     },
+    true,
+    true,
   );
 }
 
@@ -186,7 +240,7 @@ export function reconcileFiles(gstr2b: File[], register: File, noticeAmount?: nu
   );
 }
 
-function mockDraft(notice: NoticeExtraction, recon: Reconciliation | null, t: Taxpayer): ReplyDraft {
+function mockDraft(notice: NoticeExtraction, recon: Reconciliation | null, t: Taxpayer, confirmations: string[]): ReplyDraft {
   const form = notice.reply_form ?? "Reply";
   const risk = recon?.rows.filter((r) => r.itc_at_risk > 0) ?? [];
   const lines = [
@@ -197,12 +251,16 @@ function mockDraft(notice: NoticeExtraction, recon: Reconciliation | null, t: Ta
   if (recon) {
     lines.push(
       `The notice alleges a discrepancy of ${inr(notice.amounts?.total)}. We reconciled our purchase register with GSTR-2B invoice by invoice (Annexure A). The reconciliation explains ${inr(recon.summary.explained_amount)} through ${risk.length} invoices: ${recon.summary.counts.missing_in_2b ?? 0} not yet reported by suppliers in GSTR-1, ${recon.summary.counts.amount_mismatch ?? 0} with a tax amount difference, ${recon.summary.counts.gstin_mismatch ?? 0} with a supplier GSTIN difference and ${recon.summary.counts.period_mismatch ?? 0} reported in a later period.`,
-      `We have written to the suppliers to report these invoices. We will reverse any ITC that remains unsupported, with interest, under the applicable provisions.`,
+      [
+        confirmations.includes("goods_received") ? "The goods were received and the invoices are genuine." : "We are verifying receipt of the goods and the invoices and will furnish proof.",
+        confirmations.includes("suppliers_written") ? "We have written to each supplier asking them to file or amend their return." : "We are verifying this with each supplier and will furnish proof.",
+        "We will reverse any ITC that remains unsupported, with interest, under the applicable provisions.",
+      ].join(" "),
     );
   } else {
     lines.push(`We have examined the notice and submit our response with supporting documents.`);
   }
-  lines.push(`We request that the proceedings be dropped on the basis of the above submission and that a personal hearing be allowed if needed.`, `Yours faithfully,\n${t.signatory || t.name || "Authorised signatory"}`);
+  lines.push(`We request that the proceedings be dropped on the basis of the above submission. We also request a personal hearing under section 75(4) of the CGST Act, 2017, before any adverse decision is taken.`, `Yours faithfully,\n${t.signatory || t.name || "Authorised signatory"}`);
   return {
     form,
     subject: `Reply to ${notice.form ?? "notice"} ${notice.reference_no ?? ""}`.trim(),
@@ -214,13 +272,13 @@ function mockDraft(notice: NoticeExtraction, recon: Reconciliation | null, t: Ta
 }
 
 export function draftReply(
-  notice: NoticeExtraction, reconciliation: Reconciliation | null, taxpayer: Taxpayer, lang: Lang,
+  notice: NoticeExtraction, reconciliation: Reconciliation | null, taxpayer: Taxpayer, lang: Lang, confirmations: string[] = [],
 ): Promise<ReplyDraft> {
   return withFallback(
-    () => call<ReplyDraft>("/api/reply/draft", json({ notice, reconciliation, taxpayer, lang })),
+    () => call<ReplyDraft>("/api/reply/draft", json({ notice, reconciliation, taxpayer, lang, confirmations })),
     async () => {
       await wait(500);
-      return mockDraft(notice, reconciliation, taxpayer);
+      return mockDraft(notice, reconciliation, taxpayer, confirmations);
     },
   );
 }
@@ -236,7 +294,7 @@ export async function replyPdf(draft: ReplyDraft, reconciliation: Reconciliation
   if (FORCE_MOCKS) return mock();
   try {
     const res = await fetch(BASE + "/api/reply/pdf", json({ ...draft, reconciliation }));
-    if (!res.ok) throw new ApiError("Could not create the PDF. Please try again.");
+    if (!res.ok) throw new ApiError(tNow("errPdf"));
     return await res.blob();
   } catch (e) {
     if (e instanceof ApiError) throw e;
@@ -251,6 +309,8 @@ export function outwardSample(id = "outward-short"): Promise<OutwardResult> {
       await wait(500);
       return outwardMock as unknown as OutwardResult;
     },
+    true,
+    true,
   );
 }
 
@@ -283,4 +343,8 @@ export async function outwardTemplate(): Promise<string> {
 
 export function getModel(): Promise<ModelInfo> {
   return withFallback(() => call<ModelInfo>("/api/model"), () => modelMock as ModelInfo);
+}
+
+export function getReaders(): Promise<ReaderCompare> {
+  return withFallback(() => call<ReaderCompare>("/api/readers"), () => readersMock as ReaderCompare);
 }

@@ -6,6 +6,7 @@ import { downloadIcs } from "@/lib/ics";
 import { tOr, useLang } from "@/lib/i18n";
 import { Button, Card } from "./ui";
 import { SeverityBadge } from "./SeverityBadge";
+import { ModelChip } from "./ModelChip";
 
 export function DaysLeft({ due, big }: { due: string | null; big?: boolean }) {
   const { t, lang } = useLang();
@@ -43,6 +44,7 @@ export function NoticeHeader({ n }: { n: NoticeExtraction }) {
         <SeverityBadge severity={n.severity} />
         {n.extracted_by === "mock" && <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">Sample</span>}
       </div>
+      <ModelChip kind="read" model={n.extracted_by} />
       {n.form_title && <p className="text-sm text-muted">{tOr(t, lang, "ft" + (n.form ?? "").replace("-", ""), n.form_title)}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         <div>

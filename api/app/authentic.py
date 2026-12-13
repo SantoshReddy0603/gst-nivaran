@@ -1,0 +1,96 @@
+"""Signs that a notice may not be genuine: GSTIN checksum, form code, DIN/RFN, payment route, threats."""
+from __future__ import annotations
+
+import re
+from typing import Optional
+
+from . import kb
+from .gstin import is_valid
+from .models import NoticeExtraction
+
+# words a genuine notice of each form uses; none of them present means the code and content disagree
+FORM_WORDS = {
+    "ASMT-10": ("scrutiny", "section 61", "discrepanc"),
+    "DRC-01A": ("142(1a)", "section 73", "section 74", "ascertained"),
+    "DRC-01": ("show cause", "142(1)"),
+    "DRC-01B": ("88c", "gstr-1"),
+    "DRC-01C": ("88d", "gstr-2b"),
+    "REG-17": ("cancel", "section 29", "rule 22"),
+}
+DIN_RE = re.compile(r"\bDIN\b\s*[:\-]?\s*([A-Z0-9]{12,25})\b")
+RFN_RE = re.compile(r"\bRFN\b|reference\s*(?:no|number)", re.I)
+PAY_RE = re.compile(
+    r"\bUPI\b|\bQR\b|scan (?:the |this )?code|\b[\w.\-]{2,}@(?!gmail|yahoo|outlook|hotmail)[a-z]{2,}\b(?!\.)"
+    r"|account\s*(?:no|number|#)|\ba/c\b|\bIFSC\b|\bNEFT\b|\bRTGS\b|\bIMPS\b|bank transfer"
+    r"|paytm|phonepe|gpay|google pay|\bBHIM\b", re.I)
+LINK_RE = re.compile(r"(?:https?://|www\.)[^\s,;)]+", re.I)
+THREAT_RE = re.compile(
+    r"\barrest(?:ed)?\b|\b\d{1,2}\s*hours\b|call (?:this|the following) number|call us (?:now|immediately)"
+    r"|whats\s?app|\bpolice\b|\bFIR\b|account will be (?:frozen|blocked)", re.I)
+RANK = {"green": 0, "amber": 1, "red": 2}
+
+
+def _hits(rx: re.Pattern, text: str, limit: int = 4, pad: int = 40) -> list[dict]:
+    out = []
+    for m in rx.finditer(text):
+        a, b = max(m.start() - pad, 0), min(m.end() + pad, len(text))
+        out.append({"word": m.group(0), "context": " ".join(text[a:b].split())})
+        if len(out) == limit:
+            break
+    return out
+
+
+def _link_hits(text: str) -> list[dict]:
+    return [h for h in _hits(LINK_RE, text) if not re.search(r"\.(?:gov|nic)\.in\b", h["word"], re.I)]
+
+
+def _check(cid: str, level: str, evidence: Optional[list[dict]] = None) -> dict:
+    return {"id": cid, "level": level, "evidence": evidence or []}
+
+
+def _overall(checks: list[dict]) -> dict:
+    level = max((c["level"] for c in checks), key=RANK.get, default="green")
+    f = kb.fact("din")
+    return {"level": level, "checks": checks,
+            "portal_path": "Services > User Services > View Notices and Orders",
+            "verify_rfn_url": f["verify_url"],
+            "citations": [{"label": "GST Circular 249/06/2025 (DIN and RFN)", "url": f["source_url"]},
+                          {"label": "Rule 87(2), CGST Rules (PMT-06)", "url": kb.fact("pmt-06")["source_url"]}]}
+
+
+def check(text: str, n: NoticeExtraction) -> dict:
+    checks = []
+    if not n.gstin:
+        checks.append(_check("gstin_valid", "amber"))
+    else:
+        checks.append(_check("gstin_valid", "green" if is_valid(n.gstin) else "red", [{"word": n.gstin, "context": ""}]))
+    words = FORM_WORDS.get(n.form or "")
+    low = text.lower()
+    if not n.form:
+        checks.append(_check("form_content", "amber"))
+    elif words and not any(w in low for w in words):
+        checks.append(_check("form_content", "amber", [{"word": n.form, "context": ""}]))
+    else:
+        checks.append(_check("form_content", "green"))
+    din = _hits(DIN_RE, text, 1)
+    if din or n.reference_no or RFN_RE.search(text):
+        checks.append(_check("din_rfn", "green", din))
+    else:
+        checks.append(_check("din_rfn", "amber"))
+    pay = _hits(PAY_RE, text)
+    links = _link_hits(text)
+    checks.append(_check("payment", "red" if pay else "amber" if links else "green", pay or links))
+    threats = _hits(THREAT_RE, text)
+    checks.append(_check("threats", "red" if threats else "green", threats))
+    return _overall(checks)
+
+
+def with_profile(auth: dict, notice_gstin: Optional[str], my_gstin: Optional[str]) -> dict:
+    """Add the match with the GSTIN the user saved; a notice for another GSTIN is amber."""
+    mine = (my_gstin or "").strip().upper()
+    if not (mine and notice_gstin) or any(c["id"] == "gstin_mine" for c in auth["checks"]):
+        return auth
+    same = mine == notice_gstin.upper()
+    checks = auth["checks"] + [_check("gstin_mine", "green" if same else "amber",
+                                      [] if same else [{"word": notice_gstin, "context": ""}])]
+    return _overall(checks)

@@ -1,10 +1,16 @@
-import type { Reconciliation, ReplyDraft, StoredNotice } from "./types";
+import type { Reconciliation, ReplyDraft, StoredNotice, SupplierSummary } from "./types";
 import { reconCsv } from "./csv";
 import { replyPdf } from "./api";
 import { fmtDate, inr } from "./utils";
 
-export function supplierMessages(r: Reconciliation): string {
-  return r.suppliers.map((sp) => `To: ${sp.name} (${sp.gstin})\n\n${sp.message}`).join("\n\n------------------------------\n\n");
+export type Tone = "polite" | "firm";
+
+export function supplierMessage(sp: SupplierSummary, tone: Tone = "polite", lang: "en" | "hi" = "en"): string {
+  return sp.messages?.[lang]?.[tone] ?? sp.message;
+}
+
+export function supplierMessages(r: Reconciliation, tone: Tone = "polite", lang: "en" | "hi" = "en"): string {
+  return r.suppliers.map((sp) => `To: ${sp.name} (${sp.gstin})\n\n${supplierMessage(sp, tone, lang)}`).join("\n\n------------------------------\n\n");
 }
 
 const slug = (s: string | null | undefined) => (s ?? "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");

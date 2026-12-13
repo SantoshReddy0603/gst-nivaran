@@ -1,0 +1,19 @@
+{
+  "run_at": "2026-12-13T07:36:01+05:30",
+  "test_file": "data/test/test.jsonl",
+  "mode": "app",
+  "app": {
+    "n": 60,
+    "form_acc": 0.967,
+    "field_acc": 0.914,
+    "model_used_rate": 1.0,
+    "latency_ms": 4456
+  },
+  "rules_only": {
+    "n": 60,
+    "form_acc": 0.967,
+    "field_acc": 0.57,
+    "model_used_rate": 0.0,
+    "latency_ms": 0
+  }
+}

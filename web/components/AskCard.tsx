@@ -3,8 +3,8 @@ import { useState } from "react";
 import { ExternalLink, Loader2, Send } from "lucide-react";
 import { askNotice } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
-import { localizeDates } from "@/lib/utils";
-import type { Answer, NoticeExtraction } from "@/lib/types";
+import { localizeDates, modelLabel } from "@/lib/utils";
+import type { Answer, NoticeExtraction, Reconciliation } from "@/lib/types";
 import { Button, Card, SectionTitle } from "./ui";
 
 // the suggested questions go to the server in English, which is also how the demo answers are stored
@@ -14,7 +14,7 @@ const SUGGESTED = [
   { key: "askQ3", q: "What happens if I ignore it?" },
 ] as const;
 
-export function AskCard({ notice, sampleId }: { notice: NoticeExtraction; sampleId?: string }) {
+export function AskCard({ notice, sampleId, reconciliation }: { notice: NoticeExtraction; sampleId?: string; reconciliation?: Reconciliation }) {
   const { t, lang } = useLang();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,7 +27,7 @@ export function AskCard({ notice, sampleId }: { notice: NoticeExtraction; sample
     setBusy(true);
     setErr("");
     try {
-      setAns(await askNotice(notice, q, lang, sampleId));
+      setAns(await askNotice(notice, q, lang, sampleId, reconciliation));
     } catch (x) {
       setErr((x as Error).message || t("askFailed"));
     } finally {
@@ -73,7 +73,16 @@ export function AskCard({ notice, sampleId }: { notice: NoticeExtraction; sample
               ))}
             </ul>
           )}
-          <p className="mt-2 text-xs text-muted">{t("askModel").replace("{m}", ans.model === "rules" ? t("askRules") : ans.model)}</p>
+          {ans.lang === "en" && lang !== "en" && <p className="mt-2 text-xs text-muted" data-testid="ask-english">{t("askEnglishNote")}</p>}
+          {ans.trace && ans.trace.length > 0 && (
+            <div className="mt-2 text-xs text-muted" data-testid="ask-trace">
+              <p className="font-semibold">{t("askTrace")}</p>
+              <ul className="mt-1 space-y-1 font-mono">
+                {ans.trace.map((s, i) => <li key={i} className="break-words">{s.line}</li>)}
+              </ul>
+            </div>
+          )}
+          <p className="mt-2 text-xs text-muted">{t("askModel").replace("{m}", ans.model === "rules" ? t("askRules") : modelLabel(ans.model))}</p>
         </div>
       )}
     </Card>

@@ -114,8 +114,8 @@ def build_invoices(rng: random.Random):
     return books, b2b
 
 
-# two invoices whose ITC was claimed after the 16(4) cut-off (the November 2025 return)
-LATE_CLAIMS = {"A-0125": "2025-12", "SI-00166": "2026-01"}
+# two invoices whose ITC was claimed after the 16(4) cut-off (the October 2025 return is the last one in time)
+LATE_CLAIMS = {"A-0125": "2025-11", "SI-00166": "2026-01"}
 
 
 def claim_month(inv: str, d: date) -> str:
@@ -536,5 +536,35 @@ def extra() -> None:
     (HERE / "meta.json").write_text(json.dumps(meta, indent=1))
 
 
+def fake() -> None:
+    """A synthetic fake notice for the 'is this notice real?' check: no DIN or reference number, a GSTIN with a
+    wrong check character, payment to a UPI id and bank account, and threats."""
+    d = HERE / "fake-notice"
+    d.mkdir(exist_ok=True)
+    p = Page(d / "notice.pdf", "DRC-01", "[See rule 142(1)(a)]", "Show cause notice for demand of tax")
+    p.c.setFillColor(colors.HexColor("#b00020"))
+    p.c.setFont("Helvetica-Bold", 9)
+    p.c.drawCentredString(297, 806, "SYNTHETIC EXAMPLE OF A FAKE NOTICE - NOT FROM ANY TAX OFFICE")
+    p.c.setFillColor(colors.black)
+    p.head()
+    p.line("Date: 09-12-2026")
+    p.y -= 4
+    p.line("To,")
+    p.line("GSTIN: 29ABCDE1234F1Z0", indent=12)
+    p.line(f"Name: {TAXPAYER['name']}", indent=12)
+    p.y -= 6
+    p.line("Tax period: FY 2024-25 (01-04-2024 to 31-03-2025)", bold=True)
+    p.y -= 4
+    p.para("Subject: Show cause notice under section 74A(1) for unpaid tax. Tax Rs 85,000.00 is due from you.")
+    p.para("You must pay Rs 85,000 within 24 hours by UPI to gst.recovery@okaxis or by bank transfer to account "
+           "number 000000000000, IFSC SAMP0000000. Do not use the GST portal. Call this number 00000 00000 now.")
+    p.para("If you do not pay, you will be arrested and your bank account will be frozen. "
+           "Pay at http://gst-recovery.example.com/pay today.")
+    p.line("Last date to pay: 10-12-2026", bold=True)
+    p.y -= 8
+    p.line("Name: Recovery Officer")
+    p.save()
+
+
 if __name__ == "__main__":
-    extra() if sys.argv[1:] == ["extra"] else main()
+    {"extra": extra, "fake": fake}.get((sys.argv[1:] or [""])[0], main)()

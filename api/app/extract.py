@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import io
+import json
 import re
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any, Optional
 
 import pdfplumber
 
-from . import kb
+from . import authentic, kb, ladder, limits
 from .errors import ApiError
 from .gstin import GSTIN_RE
 from .models import Amounts, ByHead, Discrepancy, NoticeExtraction, TaxPeriod
@@ -26,6 +28,8 @@ FORMS: dict[str, dict] = {
                     severity="pre_demand", reply="DRC-01B Part B", sections=["Rule 88C"], days=7),
     "DRC-01C": dict(title="Intimation of difference in ITC claimed in GSTR-3B and available in GSTR-2B",
                     severity="pre_demand", reply="DRC-01C Part B", sections=["Rule 88D"], days=7),
+    "DRC-07": dict(title="Summary of the order", severity="demand", reply="APL-01 (appeal)",
+                   sections=["Section 107", "Section 161"], days=None),
     "REG-17": dict(title="Show cause notice for cancellation of registration", severity="cancellation",
                    reply="REG-18", sections=["Section 29(2)", "Rule 22"], days=7, working=True),
     "REG-03": dict(title="Notice for seeking clarification in respect of the registration application",
@@ -53,7 +57,14 @@ def pdf_text(data: bytes) -> str:
 
 
 def detect_form(text: str) -> Optional[str]:
-    # prefer an explicit "FORM GST XXX-NN" heading, longest known name first
+    # a line that starts "FORM GST" names the notice itself; other lines may only mention other forms
+    for line in text.splitlines():
+        if re.match(r"\s*FORM\s+GST\b", line, re.I):
+            m = FORM_RE.search(line)
+            if m:
+                code = f"{m.group(1).upper()}-{m.group(2).upper()}"
+                if code in FORMS:
+                    return code
     cands = [f"{a.upper()}-{n.upper()}" for a, n in FORM_RE.findall(text)]
     for c in cands:
         if c in FORMS:
@@ -228,6 +239,8 @@ def extract_rules(text: str) -> NoticeExtraction:
         d0 = date.fromisoformat(issue)
         due = (add_working_days(d0, info["days"]) if info.get("working")
                else d0 + timedelta(days=info["days"])).isoformat()
+    if form == "DRC-07" and issue and not due:
+        due = ladder.appeal_by(date.fromisoformat(issue)).isoformat()  # appeal date, counted from the order date
     amounts = _amounts(text)
     period = _tax_period(text)
     found = [bool(form), bool(gstin), bool(ref), bool(issue), bool(due), bool(period), bool(name)]
@@ -368,12 +381,27 @@ def clean_model_fields(data: dict) -> dict:
     return out
 
 
-def _llm_extract(text: str, timeout: float = 12) -> Optional[tuple[NoticeExtraction, str]]:
-    import json
+def model_text(text: str, head: int = 4500, tail: int = 1500) -> str:
+    # the order, amounts and signature sit at the end of long notices, so keep both ends
+    return text if len(text) <= head + tail else text[:head] + "\n...\n" + text[-tail:]
 
+
+SHOTS_FILE = Path(__file__).parent / "shots.json"
+
+
+def shots_for(form: Optional[str]) -> str:
+    """Two worked examples for the form the rules detected, from ml/build_shots.py. Empty when the form is unknown."""
+    if not form or not SHOTS_FILE.exists():
+        return ""
+    shots = json.loads(SHOTS_FILE.read_text(encoding="utf-8")).get(form, [])
+    return "".join(f"\n\nExample notice:\n{s['text']}\nExample JSON:\n{json.dumps(s['fields'], ensure_ascii=False, separators=(',', ':'))}"
+                   for s in shots)
+
+
+def _llm_extract(text: str, timeout: float = 12, form: Optional[str] = None) -> Optional[tuple[NoticeExtraction, str]]:
     from . import llm
     model_id = llm.extract_model()
-    out = llm.complete(LLM_INSTRUCTIONS, text[:6000], model=model_id, timeout=timeout)
+    out = llm.complete(LLM_INSTRUCTIONS + shots_for(form), model_text(text), model=model_id, timeout=timeout)
     m = re.search(r"\{.*\}", out or "", re.S)
     if not m:
         return None
@@ -384,17 +412,46 @@ def _llm_extract(text: str, timeout: float = 12) -> Optional[tuple[NoticeExtract
         return None
 
 
-def extract_from_text(text: str, use_model: bool = True, timeout: float = 12) -> NoticeExtraction:
+SAMPLE_CACHE = Path(__file__).parent / "cache" / "extract.json"
+
+
+def recorded_model_read(sample_id: str) -> Optional[tuple[NoticeExtraction, str]]:
+    """The model's real output for a built-in sample, recorded by samples/build_extract_cache.py."""
+    if not SAMPLE_CACHE.exists():
+        return None
+    hit = json.loads(SAMPLE_CACHE.read_text(encoding="utf-8")).get(sample_id)
+    return (NoticeExtraction.model_validate(hit["fields"]), hit["model"]) if hit else None
+
+
+def extract_from_text(text: str, use_model: bool = True, timeout: float = 12,
+                      recorded: Optional[tuple[NoticeExtraction, str]] = None) -> NoticeExtraction:
+    """recorded is a stored model read to merge instead of calling the model (built-in samples)."""
     from . import llm
     base = extract_rules(text)
-    if not (use_model and llm.enabled() and timeout >= MIN_MODEL_SECONDS):
-        return base
-    got = _llm_extract(text, timeout)
-    return merge(base, got[0], got[1]) if got else base
+    if recorded:
+        base = merge(base, recorded[0], recorded[1])
+    elif use_model and llm.enabled() and timeout >= MIN_MODEL_SECONDS:
+        got = _llm_extract(text, timeout, base.form)
+        if got:
+            base = merge(base, got[0], got[1])
+    base.time_limit = limits.check(base)
+    base.ladder = ladder.check(base)
+    base.authenticity = authentic.check(text, base)
+    return base
 
 
 BUDGET_SECONDS = 22  # a photo request must finish well inside the 30 s function limit
 MIN_MODEL_SECONDS = 4
+
+
+def render_first_page(data: bytes) -> bytes:
+    try:
+        with pdfplumber.open(io.BytesIO(data)) as pdf:
+            buf = io.BytesIO()
+            pdf.pages[0].to_image(resolution=150).original.save(buf, format="PNG")
+            return buf.getvalue()
+    except Exception:
+        raise ApiError("bad_pdf", "Could not read the PDF. Upload a text PDF or a clear photo.", 422)
 
 
 def extract_from_image(data: bytes, mime: str) -> NoticeExtraction:
@@ -418,7 +475,8 @@ def extract_from_image(data: bytes, mime: str) -> NoticeExtraction:
 MAX_BYTES = 4 * 1024 * 1024
 
 
-def extract_from_file(name: str, ctype: str, data: bytes) -> NoticeExtraction:
+def extract_from_file(name: str, ctype: str, data: bytes, use_model: bool = True) -> NoticeExtraction:
+    from . import llm
     if not data:
         raise ApiError("empty_file", "The uploaded file is empty.", 400)
     if len(data) > MAX_BYTES:
@@ -426,10 +484,11 @@ def extract_from_file(name: str, ctype: str, data: bytes) -> NoticeExtraction:
     n = (name or "").lower()
     if data[:5] == b"%PDF-" or n.endswith(".pdf"):
         text = pdf_text(data)
-        if len(text.strip()) < 40:  # scanned PDF with no text layer
-            raise ApiError("ocr_unavailable", "This PDF has no text layer. Upload a photo (JPG/PNG) "
-                           "when OCR is available, or paste the text.", 422)
-        return extract_from_text(text)
+        if len(text.strip()) < 40:  # scanned PDF with no text layer: read page 1 as an image
+            return extract_from_image(render_first_page(data), "image/png")
+        res = extract_from_text(text, use_model=use_model)
+        res.model_pending = not use_model and llm.enabled()
+        return res
     if data[:3] == b"\xff\xd8\xff" or data[:8] == b"\x89PNG\r\n\x1a\n":
         return extract_from_image(data, "image/png" if data[:2] == b"\x89P" else "image/jpeg")
     raise ApiError("unsupported_file", "Upload a PDF, JPG or PNG file (not Word, HEIC or a zip).", 415)

@@ -70,7 +70,7 @@
     "what_to_prepare": [
       "The full notice and annexures, checked against section and period",
       "Invoice-wise reconciliation and supporting documents",
-      "Check the limitation: notice must come within 3 years (Section 73) or 5 years (Section 74) from annual return due date, or 42 months under Section 74A, and the order within 12 months of notice under 74A",
+      "Check the limitation: under Section 73 the order must be issued within 3 years from the due date of the annual return and the notice at least 3 months before that; under Section 74 it is 5 years and at least 6 months; under Section 74A the notice must be issued within 42 months from the annual return due date and the order within 12 months of the notice",
       "Written reply with grounds, legal citations and a request for personal hearing"
     ],
     "sources": [
@@ -286,6 +286,29 @@
     "sources": [
       "https://cbic-gst.gov.in/pdf/CGST-Act-2017-amended-01012022.pdf",
       "https://cbic-gst.gov.in/pdf/24092021-CGST-Rules-2017-Part-A-Rules.pdf"
+    ]
+  },
+  {
+    "form": "DRC-07",
+    "title": "Summary of the order",
+    "issued_under": "Order under Section 73, 74 or 74A, CGST Act",
+    "what_it_means": "The officer has decided the case and fixed the tax, interest and penalty you must pay. You can pay it, appeal against it, or ask for an error apparent on the face of the order to be rectified.",
+    "severity": "demand",
+    "reply_form": "No reply. Appeal in FORM GST APL-01 on the portal, or a rectification application under Section 161.",
+    "reply_time_limit": "Appeal within 3 months from the date the order is communicated, with one more month if the authority finds sufficient cause (Section 107). Rectification within 3 months from the date of the order (Section 161).",
+    "consequence_if_ignored": "The amount becomes recoverable and recovery action can follow, including attachment of the bank account. The appeal period does not wait.",
+    "typical_triggers": [
+      "Unanswered or unsatisfactory reply to a DRC-01 show cause notice"
+    ],
+    "what_to_prepare": [
+      "The order and its annexures",
+      "Pre-deposit: the admitted tax in full plus 10 percent of the disputed tax",
+      "Grounds of appeal prepared with your CA",
+      "Proof of the date the order was communicated to you"
+    ],
+    "sources": [
+      "https://cbic-gst.gov.in/pdf/CGST-Act-Updated-30092020.pdf",
+      "https://cbic-gst.gov.in/pdf/CGST-Act-Updated-30092020.pdf"
     ]
   }
 ]

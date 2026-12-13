@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Download, Loader2, Package } from "lucide-react";
 import { draftReply, replyPdf } from "@/lib/api";
-import { updateNotice, useNotice } from "@/lib/store";
+import { rememberGstin, updateNotice, useNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
 import { buildCaPack } from "@/lib/capack";
 import { download } from "@/lib/utils";
@@ -19,6 +19,14 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
   const [tp, setTp] = useState<Taxpayer>(
     rec.taxpayer ?? { name: rec.notice.legal_name ?? "", gstin: rec.notice.gstin ?? "", address: "", signatory: "" },
   );
+  const [confirmations, setConfirmations] = useState<string[]>([]);
+  const fake = rec.notice.authenticity?.level === "red";
+  const toConfirm = [
+    ...(fake ? [["verified_on_portal", "authConfirm"]] as const : []),
+    ...(rec.reconciliation ? [["goods_received", "confirmGoods"], ["suppliers_written", "confirmSuppliers"]] as const : []),
+    ...(rec.notice.form === "REG-17" ? [["default_unintentional", "confirmUnintentional"]] as const : []),
+  ];
+  const tick = (k: string) => setConfirmations((c) => (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]));
   const [draft, setDraft] = useState<ReplyDraft | null>(rec.reply ?? null);
   const [busy, setBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -30,7 +38,8 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
     setBusy(true);
     setErr("");
     try {
-      const d = await draftReply(rec.notice, rec.reconciliation ?? null, tp, lang);
+      rememberGstin(tp.gstin);
+      const d = await draftReply(rec.notice, rec.reconciliation ?? null, tp, lang, confirmations);
       setDraft(d);
       updateNotice(id, { reply: d, taxpayer: tp });
     } catch (x) {
@@ -99,7 +108,22 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
             {field("signatory", t("signatory"), t("signatoryHint"))}
             {field("address", t("address"))}
           </div>
-          <Button type="submit" disabled={busy}>
+          {toConfirm.length > 0 && (
+            <fieldset data-testid="confirmations">
+              <legend className="text-sm font-semibold">{t("confirmTitle")}</legend>
+              <p className="mt-1 text-sm text-muted">{t("confirmHint")}</p>
+              {toConfirm.map(([k, label]) => (
+                <label key={k} className="mt-2 flex items-start gap-2 text-sm">
+                  <input type="checkbox" data-testid={`confirm-${k}`} className="mt-1 h-4 w-4" checked={confirmations.includes(k)} onChange={() => tick(k)} />
+                  <span>{t(label)}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {fake && !confirmations.includes("verified_on_portal") && (
+            <p role="alert" data-testid="auth-blocked" className="rounded-lg bg-red-50 p-3 text-sm font-medium text-red-900">{t("authBlocked")}</p>
+          )}
+          <Button type="submit" disabled={busy || (fake && !confirmations.includes("verified_on_portal"))}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {draft ? t("draftAgain") : t("createDraft")}
           </Button>
         </Card>

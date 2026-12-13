@@ -267,7 +267,9 @@ def _portal_workbook(split_header=True):
 
 def test_portal_excel_title_rows_merged_headers_and_other_sheets():
     rows = parse_gstr2b("GSTR2B_27ABCPM9012H1ZR_082026.xlsx", _portal_workbook())
-    assert [r.inv_no for r in rows] == ["SMP/001", "SMP/INTER/7"]
+    assert [r.inv_no for r in rows] == ["SMP/001", "SMP/INTER/7", "AMENDED/9", "CN/1"]
+    assert [r.kind for r in rows] == ["inv", "inv", "inv", "cn"]
+    assert rows[3].cgst == -9  # a credit note reduces ITC
     assert rows[0].gstin == "27ABCPK1234F1Z5" and rows[0].name == "SAMPLE TRADERS"
     assert (rows[0].taxable, rows[0].cgst, rows[0].sgst) == (25000, 2250, 2250)
     assert rows[0].inv_date == date(2026, 8, 7) and rows[0].period == date(2026, 8, 1)
@@ -277,7 +279,7 @@ def test_portal_excel_title_rows_merged_headers_and_other_sheets():
 
 def test_portal_json_and_excel_give_same_invoices():
     a = parse_gstr2b("a.json", (FIXTURES / "portal_2b.json").read_bytes())
-    b = parse_gstr2b("a.xlsx", _portal_workbook())
+    b = parse_gstr2b("a.xlsx", _portal_workbook())[:2]  # the B2B sheet; the other sheets are tested apart
     key = lambda r: (r.gstin, r.inv_no, r.inv_date, r.taxable, r.igst, r.cgst, r.sgst, r.itc_available)
     assert [key(x) for x in a] == [key(x) for x in b]
 
@@ -304,25 +306,43 @@ def test_same_amount_bill_a_month_later_stays_apart():
     assert rec["summary"]["excess_itc"] == 18000
 
 
-def test_interest_per_invoice_at_both_rates():
+def test_interest_per_invoice_at_the_section_50_3_rate():
     rec = reconcile([inv("INV-1"), inv("INV-2", d=date(2024, 12, 31), igst=1000.0)], [inv("INV-2", d=date(2024, 12, 31), igst=1000.0)],
                     today=date(2025, 9, 20))
     it = rec["interest"]
-    assert it["as_of"] == "2025-09-20" and it["rates"] == {"low": 18.0, "high": 24.0}
+    assert it["as_of"] == "2025-09-20" and it["rate"] == 18.0 and "rates" not in it
     assert len(it["lines"]) == 1  # the matched invoice carries no interest
     ln = it["lines"][0]
-    assert ln["due_date"] == "2024-09-20" and ln["days"] == 365
-    assert ln["interest_18"] == 3240.0 and ln["interest_24"] == 4320.0
-    assert it["totals"] == {"itc_at_risk": 18000.0, "interest_18": 3240.0, "interest_24": 4320.0}
-    assert it["pay_later"]["days"] == 30 and it["pay_later"]["extra_18"] == 266.3
+    assert ln["due_date"] == "2024-09-20" and ln["days"] == 365 and ln["basis"] == "invoice_month"
+    assert ln["interest"] == 3240.0 and "interest_24" not in ln
+    assert it["totals"] == {"itc_at_risk": 18000.0, "interest": 3240.0}
+    assert it["pay_later"]["days"] == 30 and it["pay_later"]["extra"] == 266.3
+    assert it["basis"] == "invoice_month" and "invoice month" in it["note"] and "24" not in it["note"]
+    assert "only if this ITC was used to pay tax" in it["note"]
     assert it["citation"]["label"].startswith("Section 50") and it["citation"]["url"]
+
+
+def test_interest_rate_comes_from_the_verified_facts():
+    from app import kb
+    from app.reconcile import INTEREST_RATE
+    assert INTEREST_RATE == kb.fact("50(3)-rate")["value"] == 18
+
+
+def test_interest_counts_from_the_register_claim_month():
+    claimed = inv("C1", d=date(2024, 8, 14), period=date(2024, 10, 1))
+    rec = reconcile([claimed], [], today=date(2025, 11, 20))
+    ln = rec["interest"]["lines"][0]
+    assert ln["due_date"] == "2024-11-20" and ln["basis"] == "claim_period" and ln["days"] == 365
+    assert rec["interest"]["basis"] == "claim_period" and "register shows the ITC was claimed" in rec["interest"]["note"]
+    mixed = reconcile([claimed, inv("C2")], [], today=date(2025, 11, 20))
+    assert mixed["interest"]["basis"] == "mixed"
 
 
 def test_interest_zero_before_due_date_and_dec_to_jan():
     rec = reconcile([inv("INV-1", d=date(2025, 12, 5))], [], today=date(2026, 1, 10))
     ln = rec["interest"]["lines"][0]
-    assert ln["due_date"] == "2026-01-20" and ln["days"] == 0 and ln["interest_18"] == 0
-    assert rec["interest"]["pay_later"]["extra_18"] > 0  # 10 days past the due date after 30 more days
+    assert ln["due_date"] == "2026-01-20" and ln["days"] == 0 and ln["interest"] == 0
+    assert rec["interest"]["pay_later"]["extra"] > 0  # 10 days past the due date after 30 more days
 
 
 def test_supplier_risk_levels():
@@ -337,12 +357,15 @@ def test_supplier_risk_levels():
 
 def test_section_16_4_flag_only_with_claim_period():
     late = inv("L1", d=date(2024, 6, 1), period=date(2025, 12, 1))
-    ok = inv("L2", d=date(2024, 6, 2), period=date(2025, 11, 1))
-    rec = reconcile([late, ok], [inv("L1", d=date(2024, 6, 1)), inv("L2", d=date(2024, 6, 2))])
+    nov = inv("L3", d=date(2024, 6, 3), period=date(2025, 11, 1))  # the November return is filed after 30 Nov
+    ok = inv("L2", d=date(2024, 6, 2), period=date(2025, 10, 1))
+    rec = reconcile([late, ok, nov], [inv("L1", d=date(2024, 6, 1)), inv("L2", d=date(2024, 6, 2)),
+                                      inv("L3", d=date(2024, 6, 3))])
     rows = {r["invoice_no"]: r for r in rec["rows"]}
-    assert rows["L1"]["late_claim"] == {"claimed_in": "2025-12", "last_period": "2025-11"}
+    assert rows["L1"]["late_claim"] == {"claimed_in": "2025-12", "last_period": "2025-10"}
+    assert rows["L3"]["late_claim"] == {"claimed_in": "2025-11", "last_period": "2025-10"}
     assert "late_claim" not in rows["L2"]
-    assert rec["summary"]["late_claims"] == {"count": 1, "itc": 18000.0}
+    assert rec["summary"]["late_claims"] == {"count": 2, "itc": 36000.0}
     plain = reconcile([inv("P1")], [inv("P1")])
     assert "late_claims" not in plain["summary"] and "late_claim" not in plain["rows"][0]
 
@@ -365,5 +388,135 @@ def test_sample_register_has_two_late_claims_and_the_same_tie_out():
                     parse_gstr2b("g.json", (d / "gstr2b.json").read_bytes()), 66006.0,
                     (date(2024, 4, 1), date(2025, 3, 31)))
     late = {r["invoice_no"]: r["late_claim"]["claimed_in"] for r in rec["rows"] if "late_claim" in r}
-    assert late == {"A-0125": "2025-12", "SI-00166": "2026-01"}
+    assert late == {"A-0125": "2025-11", "SI-00166": "2026-01"}
     assert rec["summary"]["late_claims"]["count"] == 2 and rec["summary"]["explained_amount"] == 66006.0
+
+
+def _full_2b():
+    line = lambda no, igst: {"inum": no, "dt": "05-05-2024", "val": 118, "txval": 100, "igst": igst, "cgst": 0,
+                             "sgst": 0, "cess": 0, "itcavl": "Y"}
+    return json.dumps({"data": {"rtnprd": "052024", "docdata": {
+        "b2b": [{"ctin": G1, "trdnm": "S", "inv": [line("A1", 1000), line("A2", 500)]}],
+        "b2ba": [{"ctin": G1, "trdnm": "S", "inv": [{**line("A1", 1200), "oinum": "A1"}]}],
+        "cdnr": [{"ctin": G1, "trdnm": "S", "nt": [{"typ": "C", "ntnum": "CN1", "dt": "10-05-2024", "txval": 50,
+                                                    "igst": 100, "cgst": 0, "sgst": 0, "cess": 0}]}],
+        "isd": [{"ctin": G2, "docs": [{"docnum": "ISD1", "docdt": "11-05-2024", "igst": 40, "cgst": 0, "sgst": 0}]}],
+        "impg": [{"portcode": "INBOM4", "boenum": "9911", "boedt": "12-05-2024", "txval": 1000, "iamt": 180}],
+    }}}).encode()
+
+
+def test_gstr2b_credit_note_and_amendment_reconcile_to_right_total():
+    g = parse_gstr2b("2b.json", _full_2b())
+    assert sorted((i.kind, i.inv_no) for i in g) == [("cn", "CN1"), ("impg", "9911"), ("inv", "A1"),
+                                                     ("inv", "A2"), ("isd", "ISD1")]
+    assert next(i for i in g if i.inv_no == "A1").igst == 1200  # the amendment replaced the original
+    rec = reconcile([inv("A1", igst=1200), inv("A2", igst=500)], g)
+    assert rec["summary"]["itc_2b"]["total"] == 1200 + 500 - 100  # credit note reduces ITC
+    cn = next(r for r in rec["rows"] if r["invoice_no"] == "CN1")
+    assert cn["status"] == "missing_in_books" and cn["doc_type"] == "cn" and cn["gstr2b"]["igst"] == -100
+    assert rec["summary"]["counts"]["matched"] == 2
+
+
+def test_gstr2b_isd_and_impg_listed_not_checked():
+    rec = reconcile([inv("A1", igst=1200)], parse_gstr2b("2b.json", _full_2b()))
+    nc = {x["section"]: x for x in rec["not_checked"]}
+    assert nc["isd"]["doc_no"] == "ISD1" and nc["isd"]["tax"] == 40
+    assert nc["impg"]["doc_no"] == "9911" and nc["impg"]["tax"] == 180
+    assert all(r["invoice_no"] not in ("ISD1", "9911") for r in rec["rows"])
+
+
+def test_gstr2b_xlsx_amendment_replaces_original_across_sheets():
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "B2B"
+    ws.append(["GSTIN of supplier", "Invoice number", "Invoice Date", "Taxable Value", "Integrated Tax"])
+    ws.append([G1, "A1", "05-05-2024", 100, 10])
+    ws = wb.create_sheet("B2BA")
+    ws.append(["GSTIN of supplier", "Original invoice number", "Invoice number", "Invoice Date", "Taxable Value",
+               "Integrated Tax"])
+    ws.append([G1, "A1", "A1X", "05-05-2024", 100, 12])
+    ws = wb.create_sheet("B2B-CDNR")
+    ws.append(["GSTIN of supplier", "Note number", "Note type", "Note Date", "Taxable Value", "Integrated Tax"])
+    ws.append([G1, "N1", "Credit note", "06-05-2024", 10, 4])
+    buf = io.BytesIO()
+    wb.save(buf)
+    out = parse_gstr2b("2b.xlsx", buf.getvalue())
+    assert [(i.inv_no, i.kind, i.igst) for i in out] == [("A1X", "inv", 12), ("N1", "cn", -4)]
+
+
+def test_ims_actions_per_line_and_summary():
+    books = [inv("M1"), inv("D1", igst=2000.0), inv("BOOKONLY7")]
+    g2b = [inv("M1"), inv("D1", igst=1000.0), inv("ZZZ-999"),
+           Invoice(G1, "S", "CN9", date(2024, 8, 14), -100.0, -18.0, 0.0, 0.0, 0.0, kind="cn")]
+    rec = reconcile(books, g2b)
+    act = {r["invoice_no"]: r["ims"]["action"] for r in rec["rows"]}
+    assert act == {"M1": "accept", "D1": "pending", "BOOKONLY7": "none", "ZZZ-999": "reject_or_pending",
+                   "CN9": "reject_or_pending"}
+    assert rec["ims"]["counts"] == {"accept": 1, "pending": 1, "reject_or_pending": 2, "none": 1}
+    assert "deemed accepted" in rec["ims"]["line"] and rec["ims"]["citation"]["url"].startswith("https://")
+    pend = reconcile([inv("C1", igst=500.0)], [Invoice(G1, "S", "C1", date(2024, 8, 14), -100.0, -18.0, 0.0, 0.0,
+                                                          0.0, kind="cn")])
+    assert "one tax period" in pend["rows"][0]["ims"]["reason"]
+
+
+def test_supplier_risk_is_by_rupee_share_not_invoice_count():
+    # three small invoices fine, one large one missing: 1 of 4 invoices but most of the rupees
+    books = [inv("S1", igst=100.0), inv("S2", igst=100.0), inv("S3", igst=100.0), inv("BIG", igst=90000.0)]
+    rec = reconcile(books, [inv("S1", igst=100.0), inv("S2", igst=100.0), inv("S3", igst=100.0)])
+    s = rec["suppliers"][0]
+    assert s["invoices"] == 1 and s["invoices_total"] == 4
+    assert s["risk_share"] > 0.99 and s["risk"] == "high"
+
+
+def test_wrong_gstin_row_joins_supplier_card_by_pan():
+    other = "27AAACX1234B2Z3"  # same PAN, another state
+    books = [inv("A1", gstin=G1, igst=500.0), inv("A2", gstin=G1, igst=700.0)]
+    rec = reconcile(books, [inv("A1", gstin=other, igst=500.0)])
+    assert statuses(rec) == {"A1": "gstin_mismatch", "A2": "missing_in_2b"}
+    assert len(rec["suppliers"]) == 1 and rec["suppliers"][0]["invoices"] == 2
+
+
+def test_supplier_messages_tone_language_and_indian_grouping():
+    rec = reconcile([inv("L1", igst=1234567.5)], [])
+    m = rec["suppliers"][0]["messages"]
+    assert "Rs 12,34,567.50" in m["en"]["polite"]
+    assert "Kindly" in m["en"]["polite"] and "within 7 days" in m["en"]["firm"]
+    assert "नमस्ते" in m["hi"]["polite"] and "12,34,567.50" in m["hi"]["firm"]
+    assert rec["suppliers"][0]["message"] == m["en"]["polite"]
+
+
+def test_amount_note_uses_indian_grouping():
+    rec = reconcile([inv("N1", igst=1234567.5)], [inv("N1", igst=1200000.0)])
+    assert "Rs 12,34,567.50 vs Rs 12,00,000" in rec["rows"][0]["note"]
+
+
+def test_5000_lines_under_three_seconds():
+    import time
+    books, b2b = [], []
+    for i in range(5000):
+        g = f"{27 + i % 3:02d}AAAC{chr(65 + i % 26)}{1000 + i % 9000}B1Z2"
+        books.append(inv(f"B{i}", gstin=g, d=date(2024, 8, 1 + i % 28), igst=100.0 + i))
+        if i % 10:  # one in ten is missing from 2B
+            b2b.append(inv(f"B{i}" if i % 7 else f"b-{i}", gstin=g, d=date(2024, 8, 1 + i % 28), igst=100.0 + i))
+    t = time.perf_counter()
+    rec = reconcile(books, b2b)
+    assert time.perf_counter() - t < 3
+    assert rec["summary"]["counts"]["missing_in_2b"] >= 400
+
+
+def test_money_is_exact_to_the_paisa():
+    books = [inv(f"P{i}", igst=0.1) for i in range(30)]
+    rec = reconcile(books, [])
+    assert rec["summary"]["excess_itc"] == 3.0
+    assert rec["summary"]["itc_books"]["total"] == 3.0
+    assert rec["interest"]["totals"]["itc_at_risk"] == 3.0
+
+
+def test_rows_carry_a_note_code_for_translation():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    rows = TestClient(app).post("/api/reconcile", json={"sample_id": "asmt10-itc"}).json()["rows"]
+    coded = [r for r in rows if r["status"] != "matched"]
+    assert coded and all(r["note_code"] and r["note"] for r in coded)
+    amount = next(r for r in rows if r["note_code"] == "amount")
+    assert set(amount["note_args"]) == {"b", "g"}

@@ -4,16 +4,24 @@
   "train_rows": 0,
   "eval": [
     {
-      "name": "gemma-4-31b-it (live, few-shot)",
+      "name": "gemma-4-31b-it (hosted, few-shot prompt in ml/eval.py)",
       "form_acc": 1.0,
       "field_acc": 0.763,
       "latency_ms": 3770
     }
   ],
   "adaption": {
-    "dataset_id": "dc97c70d-0db6-4ba4-8aaa-304b743c132f"
+    "dataset_id": "dc97c70d-0db6-4ba4-8aaa-304b743c132f",
+    "stack": {
+      "id": "a41d1eff-1068-4843-b652-24f806786781",
+      "model_id": "stack/gst-nivaran",
+      "base": "gemma-4-31b-it",
+      "tools": [],
+      "agentic_memory": false,
+      "self_improvement": false
+    }
   },
-  "served": "gemma-4-31b-it hosted by Adaption with two few-shot examples from our seed dataset; no training rows. Rules extraction runs first for text PDFs and is the fallback.",
+  "served": "gemma-4-31b-it hosted by Adaption, called through a private Adaption stack (stack/gst-nivaran: no web tools, memory off, self-improvement off). The live extraction prompt adds two worked examples for the form the rules detected (api/app/shots.json, taken from the seed dataset); no training rows. Rules extraction runs first for text PDFs and is the fallback. Ask answers through function tools over the app's own engines, on the base gemma-4-31b-it.",
   "eval_set": {
     "n": 60,
     "file": "ml/data/test/test.jsonl",
@@ -30,6 +38,26 @@
       "id": "cc4d36db-4f0d-416e-9a41-1f87ead27169",
       "role": "generated and validated, used for fine-tuning",
       "rows": 1495
+    },
+    {
+      "id": "3e12f9aa-2c00-4add-9489-9b57c0a57bd9",
+      "role": "Adaption augment of the seed (similar rows, 100 added); generated and kept, not used for scoring or training",
+      "rows": 220
+    },
+    {
+      "id": "58ecb504-a409-4d9a-8783-02fc501d1d25",
+      "role": "English explanation and Ask answers of the 6 sample notices, source for the language adapt",
+      "rows": 23
+    },
+    {
+      "id": "33809628-2c94-4781-bd28-ce63fc0f0f57",
+      "role": "Adaption translate to 7 Indian languages: per-language few-shots for explain and Ask",
+      "rows": 184
+    },
+    {
+      "id": "4dc70749-4174-487a-a132-7b62cd410122",
+      "role": "Hindi only translate of the same 23 rows, not yet judged (launch limit)",
+      "rows": 46
     }
   ],
   "finetune": {
@@ -61,7 +89,95 @@
   "pipeline": [
     "Seed dataset (120 rows) uploaded to Adaption",
     "Validated synthetic notices grown to 1,495 rows (used only for the fine-tune)",
+    "Adaption augment of the seed dataset to 220 rows (100 new, not used for scoring); two few-shot examples per form built from the seed with ml/build_shots.py",
     "AutoScientist fine-tune of Qwen3.5-2B (LoRA, 1,495 rows) scored against its base: 0.683 win rate, not served live",
-    "Live extraction: gemma-4-31b-it with few-shot examples on Adaption, no training rows"
+    "Live extraction: gemma-4-31b-it through the Adaption stack, with two seed examples for the detected form in the prompt, then merge with rules and validation"
+  ],
+  "app_eval": {
+    "n": 60,
+    "mode": "app extraction (rules + model + validation, no form hint)",
+    "form_acc": 0.967,
+    "field_acc": 0.914,
+    "model_used_rate": 1.0,
+    "latency_ms": 4456,
+    "note": "Same 60 synthetic notices. Before the few-shot examples: field accuracy 0.902, form accuracy 0.967. Rules alone score 0.570 field accuracy. The two form misses are OCR-garbled form codes. ml/eval.py counts a null interest or penalty as 0.",
+    "field_acc_before_shots": 0.902
+  },
+  "languages": {
+    "dataset_id": "33809628-2c94-4781-bd28-ce63fc0f0f57",
+    "source_dataset_id": "58ecb504-a409-4d9a-8783-02fc501d1d25",
+    "rows": 184,
+    "languages": [
+      "hi",
+      "kn",
+      "ta",
+      "te",
+      "mr",
+      "gu",
+      "bn"
+    ],
+    "credits": 2,
+    "per_language_note": "blocked",
+    "judge": {
+      "rubric": "Five checks, averaged to a 0-10 score per row: plain words, every number grounded in the prompt, correct deadline, correct next step, right language with form names unchanged.",
+      "scale": 10,
+      "all": {
+        "custom_eval_id": "1905faf6-de51-44f8-b1fa-802222fbb79f",
+        "dataset_id": "33809628-2c94-4781-bd28-ce63fc0f0f57",
+        "score_original_rows": 2.04,
+        "score_translated_rows": 6.4,
+        "scored_rows": 100
+      },
+      "per_language": []
+    }
+  },
+  "runs": [
+    {
+      "kind": "AutoScientist",
+      "id": "831cdd8b-2860-499a-a3ed-4de195bfdcf9",
+      "dataset_id": "cc4d36db-4f0d-416e-9a41-1f87ead27169",
+      "note": "Qwen/Qwen3.5-2B LoRA, win rate 0.683 vs base, not served"
+    },
+    {
+      "kind": "Translate",
+      "id": "33809628-2c94-4781-bd28-ce63fc0f0f57",
+      "dataset_id": "58ecb504-a409-4d9a-8783-02fc501d1d25",
+      "note": "7 languages, 23 rows each, 2 credits"
+    },
+    {
+      "kind": "Judge, one combined score",
+      "id": "1905faf6-de51-44f8-b1fa-802222fbb79f",
+      "dataset_id": "33809628-2c94-4781-bd28-ce63fc0f0f57",
+      "note": "mean 6.4 of 10 on 100 translated rows, 7 languages pooled; the original English rows scored 2.04 on the same rubric, which is not a baseline"
+    }
+  ],
+  "features": [
+    {
+      "key": "extract",
+      "artifacts": [
+        "a41d1eff-1068-4843-b652-24f806786781",
+        "3e12f9aa-2c00-4add-9489-9b57c0a57bd9"
+      ]
+    },
+    {
+      "key": "explain",
+      "artifacts": [
+        "a41d1eff-1068-4843-b652-24f806786781",
+        "33809628-2c94-4781-bd28-ce63fc0f0f57"
+      ]
+    },
+    {
+      "key": "ask",
+      "artifacts": [
+        "33809628-2c94-4781-bd28-ce63fc0f0f57"
+      ]
+    },
+    {
+      "key": "compare",
+      "artifacts": [
+        "831cdd8b-2860-499a-a3ed-4de195bfdcf9",
+        "a41d1eff-1068-4843-b652-24f806786781"
+      ]
+    }
   ]
 }

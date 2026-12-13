@@ -56,7 +56,11 @@ class NoticeExtraction(BaseModel):
     reply_form: Optional[str] = None
     confidence: Optional[float] = None
     extracted_by: Optional[str] = None
+    model_pending: bool = False  # rules answered first; /api/notice/extract/model can add more
     raw_text: Optional[str] = None
+    time_limit: Optional[dict[str, Any]] = None  # limits.check: is the notice inside the Section 73/74/74A limits
+    ladder: Optional[dict[str, Any]] = None  # ladder.check: appeal and rectification dates and pre-deposit for DRC-07
+    authenticity: Optional[dict[str, Any]] = None  # authentic.check: signs the notice may not be genuine
 
 
 class Citation(BaseModel):
@@ -68,6 +72,8 @@ class Deadline(BaseModel):
     date: Optional[str] = None
     days_left: Optional[int] = None
     rule: Optional[str] = None
+    estimated: bool = False  # working-day count that ignores public holidays
+    from_issue: bool = False  # counted from the issue date, not from the day the notice was received
 
 
 class Explanation(BaseModel):
@@ -80,6 +86,7 @@ class Explanation(BaseModel):
     deadline: Deadline
     citations: list[Citation]
     speech_lang: str
+    model: str = "rules"  # which model wrote the text, or rules when it came from the built-in templates
 
 
 class ExplainRequest(BaseModel):
@@ -91,6 +98,7 @@ class AskRequest(BaseModel):
     notice: NoticeExtraction
     question: str = Field(min_length=1, max_length=300)
     lang: Literal["en", "hi", "kn", "ta", "te", "mr", "gu", "bn"] = "en"
+    reconciliation: Optional[dict[str, Any]] = None  # lets the tools see invoices, suppliers and interest
 
 
 class Taxpayer(BaseModel):
@@ -119,3 +127,5 @@ class ReplyDraftRequest(BaseModel):
     reconciliation: Optional[dict[str, Any]] = None
     taxpayer: Taxpayer = Taxpayer()
     lang: str = "en"
+    # facts the taxpayer has ticked: goods_received, suppliers_written, default_unintentional
+    confirmations: list[str] = []

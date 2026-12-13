@@ -1,0 +1,134 @@
+{
+  "form": "DRC-01",
+  "form_title": "Show cause notice for demand of tax",
+  "severity": "demand",
+  "gstin": "29ABCDE1234F1Z0",
+  "legal_name": "SAMPLE TRADERS",
+  "reference_no": null,
+  "issue_date": "2026-12-09",
+  "reply_due_date": "2026-12-10",
+  "tax_period": {
+    "from": "2024-04-01",
+    "to": "2025-03-31",
+    "label": "FY 2024-25"
+  },
+  "sections": [
+    "Section 74A(1)",
+    "Rule 142(1)(a)"
+  ],
+  "amounts": {
+    "tax": 85000.0,
+    "interest": null,
+    "penalty": null,
+    "total": 85000.0,
+    "by_head": null
+  },
+  "discrepancies": [
+    {
+      "description": "unpaid tax",
+      "amount": 85000.0
+    }
+  ],
+  "reply_form": "DRC-06",
+  "confidence": 0.9,
+  "extracted_by": "stack/gst-nivaran",
+  "model_pending": false,
+  "raw_text": "SAMPLE - FOR DEMONSTRATION ONLY\nSYNTHETIC EXAMPLE OF A FAKE NOTICE - NOT FROM ANY TAX OFFICE\nFORM GST DRC-01\n[See rule 142(1)(a)]\nShow cause notice for demand of tax\nDate: 09-12-2026\nTo,\nGSTIN: 29ABCDE1234F1Z0\nName: SAMPLE TRADERS\nTax period: FY 2024-25 (01-04-2024 to 31-03-2025)\nSubject: Show cause notice under section 74A(1) for unpaid tax. Tax Rs 85,000.00 is due from you.\nYou must pay Rs 85,000 within 24 hours by UPI to gst.recovery@okaxis or by bank transfer to\naccount number 000000000000, IFSC SAMP0000000. Do not use the GST portal. Call this number 00000\n00000 now.\nIf you do not pay, you will be arrested and your bank account will be frozen. Pay at http://gst-\nrecovery.example.com/pay today.\nLast date to pay: 10-12-2026\nName: Recovery Officer",
+  "time_limit": {
+    "status": "ok",
+    "section": "74A",
+    "fy": "2024-25",
+    "order_deadline": "2027-12-09",
+    "notice_deadline": "2029-06-30",
+    "issue_date": "2026-12-09",
+    "extended": false,
+    "citation": {
+      "label": "Section 74A, CGST Act",
+      "url": "https://www.indiabudget.gov.in/budget2024-25/doc/Finance_Bill.pdf"
+    },
+    "reason": "within",
+    "order_extendable_to": "2028-06-09"
+  },
+  "ladder": null,
+  "authenticity": {
+    "level": "red",
+    "checks": [
+      {
+        "id": "gstin_valid",
+        "level": "red",
+        "evidence": [
+          {
+            "word": "29ABCDE1234F1Z0",
+            "context": ""
+          }
+        ]
+      },
+      {
+        "id": "form_content",
+        "level": "green",
+        "evidence": []
+      },
+      {
+        "id": "din_rfn",
+        "level": "amber",
+        "evidence": []
+      },
+      {
+        "id": "payment",
+        "level": "red",
+        "evidence": [
+          {
+            "word": "UPI",
+            "context": "u must pay Rs 85,000 within 24 hours by UPI to gst.recovery@okaxis or by bank trans"
+          },
+          {
+            "word": "gst.recovery@okaxis",
+            "context": "pay Rs 85,000 within 24 hours by UPI to gst.recovery@okaxis or by bank transfer to account number 0"
+          },
+          {
+            "word": "bank transfer",
+            "context": "urs by UPI to gst.recovery@okaxis or by bank transfer to account number 000000000000, IFSC SA"
+          },
+          {
+            "word": "account number",
+            "context": ".recovery@okaxis or by bank transfer to account number 000000000000, IFSC SAMP0000000. Do not"
+          }
+        ]
+      },
+      {
+        "id": "threats",
+        "level": "red",
+        "evidence": [
+          {
+            "word": "24 hours",
+            "context": "from you. You must pay Rs 85,000 within 24 hours by UPI to gst.recovery@okaxis or by ban"
+          },
+          {
+            "word": "Call this number",
+            "context": "SAMP0000000. Do not use the GST portal. Call this number 00000 00000 now. If you do not pay, you"
+          },
+          {
+            "word": "arrested",
+            "context": "000 now. If you do not pay, you will be arrested and your bank account will be frozen. P"
+          },
+          {
+            "word": "account will be frozen",
+            "context": "pay, you will be arrested and your bank account will be frozen. Pay at http://gst- recovery.example.co"
+          }
+        ]
+      }
+    ],
+    "portal_path": "Services > User Services > View Notices and Orders",
+    "verify_rfn_url": "https://services.gst.gov.in/services/verifyRfn",
+    "citations": [
+      {
+        "label": "GST Circular 249/06/2025 (DIN and RFN)",
+        "url": "https://cbic-gst.gov.in/pdf/Circular-No-249-2025.pdf"
+      },
+      {
+        "label": "Rule 87(2), CGST Rules (PMT-06)",
+        "url": "https://cbic-gst.gov.in/pdf/01012020-CGST-Rules-2017-Part-A-Rules.pdf"
+      }
+    ]
+  }
+}

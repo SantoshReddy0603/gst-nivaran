@@ -29,6 +29,8 @@ class Invoice:
     period: Optional[date] = None  # return period (first of month), 2B only
     itc_available: bool = True
     reason: str = ""
+    kind: str = "inv"  # inv, cn (credit note), dn (debit note); isd and impg lines are listed, not checked
+    orig_no: str = ""  # number of the document an amendment replaces
 
     @property
     def tax_total(self) -> float:
@@ -97,10 +99,10 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "name": ("suppliername", "tradelegalname", "tradename", "legalname", "partyname", "vendorname",
              "particulars", "name", "supplier", "party", "vendor", "nameofsupplier"),
     "inv_no": ("invoiceno", "invoicenumber", "invoicedetailsinvoicenumber", "invoicedetailsnumber", "invno", "invoice", "billno", "billnumber",
-               "supplierinvoiceno", "supplierinvoicenumber", "referenceno", "refno", "vchno",
-               "vouchernoofsupplier", "documentnumber", "docno", "invoicenoofsupplier"),
+               "supplierinvoiceno", "supplierinvoicenumber", "notenumber", "notenum", "referenceno", "refno", "vchno",
+               "vouchernoofsupplier", "documentnumber", "docno", "invoicenoofsupplier", "boenumber", "billofentryno"),
     "inv_date": ("invoicedate", "invdate", "invoicedetailsdate", "date", "billdate", "supplierinvoicedate",
-                 "documentdate", "docdate", "refdate"),
+                 "documentdate", "docdate", "refdate", "notedate", "boedate", "billofentrydate"),
     "taxable": ("taxablevalue", "taxableamount", "taxable", "taxablevalue", "basicvalue", "value",
                 "assessablevalue", "txval", "netamount", "amountbeforetax"),
     "igst": ("igst", "integratedtax", "igstamount", "integratedtaxamount", "igstamt", "integratedgst"),
@@ -112,12 +114,15 @@ ALIASES: dict[str, tuple[str, ...]] = {
                "itcclaimperiod", "claimperiod", "claimedperiod", "gstr3bperiod", "claimmonth", "itcclaimmonth"),
     "itcavl": ("itcavailability", "itcavailable", "itcavl"),
     "reason": ("reason", "rsn"),
+    "note_type": ("notetype", "documenttype", "notetypedocumenttype", "ntty"),
 }
 
 
 def _match_field(header: str) -> Optional[str]:
     if not header:
         return None
+    if "original" in header:  # amendment sheets also carry the number of the document they replace
+        return "orig_no" if "number" in header or header.endswith("no") else None
     for field, names in ALIASES.items():
         if header in names:
             return field
@@ -167,7 +172,7 @@ def _find_header(rows: list[list[Any]]) -> tuple[int, dict[str, int]]:
     return idx, mapping
 
 
-def rows_to_invoices(rows: list[list[Any]], default_period: Optional[date] = None) -> list[Invoice]:
+def rows_to_invoices(rows: list[list[Any]], default_period: Optional[date] = None, kind: str = "inv") -> list[Invoice]:
     hdr, m = _find_header(rows)
     out: list[Invoice] = []
 
@@ -180,17 +185,22 @@ def rows_to_invoices(rows: list[list[Any]], default_period: Optional[date] = Non
         if not inv_no or inv_no.lower().startswith("total"):
             continue
         avl = str(cell(r, "itcavl") or "Yes").strip().lower()
+        k = kind
+        if kind == "note":
+            k = "dn" if str(cell(r, "note_type") or "").strip().lower().startswith("d") else "cn"
+        sign = -1.0 if k == "cn" else 1.0
         out.append(Invoice(
             gstin=str(cell(r, "gstin") or "").strip().upper(),
             name=str(cell(r, "name") or "").strip(),
             inv_no=inv_no,
             inv_date=to_date(cell(r, "inv_date")),
-            taxable=to_float(cell(r, "taxable")),
-            igst=to_float(cell(r, "igst")), cgst=to_float(cell(r, "cgst")),
-            sgst=to_float(cell(r, "sgst")), cess=to_float(cell(r, "cess")),
+            taxable=sign * to_float(cell(r, "taxable")),
+            igst=sign * to_float(cell(r, "igst")), cgst=sign * to_float(cell(r, "cgst")),
+            sgst=sign * to_float(cell(r, "sgst")), cess=sign * to_float(cell(r, "cess")),
             period=period_of(cell(r, "period")) or default_period,
             itc_available=avl not in ("no", "n"),
             reason=str(cell(r, "reason") or "").strip(),
+            kind=k, orig_no=str(cell(r, "orig_no") or "").strip(),
         ))
     return out
 
@@ -272,21 +282,29 @@ def _parse_register(filename: str, data: bytes) -> list[Invoice]:
                        "(save an old .xls file as .xlsx first).", 422)
 
 
-def _inv_from_json(ctin: str, trdnm: str, inv: dict, rtnprd: Optional[date]) -> Invoice:
+def _inv_from_json(ctin: str, trdnm: str, inv: dict, rtnprd: Optional[date], kind: str = "inv") -> Invoice:
     # portal files carry the amounts per item; flat invoices are accepted too
     parts = inv.get("items") or inv.get("itms") or [inv]
     parts = [p.get("itm_det", p) for p in parts]
+    if kind == "note":
+        kind = "dn" if str(inv.get("typ") or inv.get("ntty") or "").upper().startswith("D") else "cn"
+    sign = -1.0 if kind == "cn" else 1.0
 
     def tot(*keys: str) -> float:
-        return sum(to_float(next((p[k] for k in keys if k in p), 0)) for p in parts)
+        return sign * sum(to_float(next((p[k] for k in keys if k in p), 0)) for p in parts)
+
+    def first(*keys: str) -> Any:
+        return next((inv[k] for k in keys if inv.get(k) not in (None, "")), "")
 
     return Invoice(
         gstin=str(ctin or "").strip().upper(), name=trdnm or "",
-        inv_no=str(inv.get("inum", "")).strip(), inv_date=to_date(inv.get("dt")),
+        inv_no=str(first("inum", "ntnum", "nt_num", "docnum", "boenum")).strip(),
+        inv_date=to_date(first("dt", "idt", "ntdt", "docdt", "boedt")),
         taxable=tot("txval"), igst=tot("igst", "iamt"), cgst=tot("cgst", "camt"),
         sgst=tot("sgst", "samt"), cess=tot("cess", "csamt"), period=rtnprd,
-        itc_available=str(inv.get("itcavl", "Y")).upper() != "N",
-        reason=str(inv.get("rsn") or ""),
+        itc_available=str(inv.get("itcavl", "Y")).upper() not in ("N", "NO"),
+        reason=str(inv.get("rsn") or ""), kind=kind,
+        orig_no=str(first("oinum", "ontnum", "odocnum")).strip(),
     )
 
 
@@ -302,23 +320,48 @@ def _docdata(doc: Any) -> tuple[dict, Optional[date]]:
     return {}, None
 
 
+# docdata sections read as documents: key -> (list holding the documents, kind)
+_JSON_SECTIONS = (("b2b", "inv", "inv"), ("b2ba", "inv", "inv"), ("cdnr", "nt", "note"), ("cdnra", "nt", "note"),
+                  ("isd", "docs", "isd"), ("isda", "docs", "isd"), ("impg", None, "impg"), ("impgsez", None, "impg"))
+
+
 def parse_gstr2b_json(data: bytes) -> list[Invoice]:
     try:
         doc = json.loads(_decode(data))
     except (ValueError, RecursionError):
         raise ApiError("bad_gstr2b", "GSTR-2B file is not valid JSON.", 422)
     docdata, rtnprd = _docdata(doc)
-    b2b = docdata.get("b2b") if isinstance(docdata, dict) else None
-    if not isinstance(b2b, list):
+    if not isinstance(docdata, dict) or not any(isinstance(docdata.get(k), list) for k, _, _ in _JSON_SECTIONS):
         raise ApiError("bad_gstr2b", "No docdata.b2b section found in the GSTR-2B JSON.", 422)
     out: list[Invoice] = []
     try:
-        for sup in b2b:
-            for inv in sup.get("inv", []):
-                out.append(_inv_from_json(sup.get("ctin"), sup.get("trdnm"), inv, rtnprd))
+        for key, inner, kind in _JSON_SECTIONS:
+            for sup in docdata.get(key) or []:
+                if inner is None:  # import lines have no supplier
+                    out.append(_inv_from_json(sup.get("portcode") or "", "", sup, rtnprd, kind))
+                    continue
+                for inv in sup.get(inner, []):
+                    out.append(_inv_from_json(sup.get("ctin"), sup.get("trdnm"), inv, rtnprd, kind))
     except (AttributeError, TypeError, ValueError):
-        raise ApiError("bad_gstr2b", "The GSTR-2B JSON has an unexpected structure in docdata.b2b.", 422)
-    return out
+        raise ApiError("bad_gstr2b", "The GSTR-2B JSON has an unexpected structure in docdata.", 422)
+    return apply_amendments(out)
+
+
+def apply_amendments(invs: list[Invoice]) -> list[Invoice]:
+    """An amended document replaces the original it names (the original may sit in another month's file)."""
+    gone = {(i.gstin, i.kind, i.orig_no.upper()) for i in invs if i.orig_no}
+    return [i for i in invs if i.orig_no or (i.gstin, i.kind, i.inv_no.upper()) not in gone]
+
+
+_XLSX_SHEETS = (("b2b", "inv"), ("b2ba", "inv"), ("b2bcdnr", "note"), ("b2bcdnra", "note"), ("cdnr", "note"),
+                ("cdnra", "note"), ("isd", "isd"), ("isda", "isd"), ("impg", "impg"), ("impgsez", "impg"))
+
+
+def _raw_lines(rows: list[list[Any]], kind: str, name: str) -> list[Invoice]:
+    """Listed-only lines from a sheet whose headers are not recognised: one per row holding a number."""
+    nums = [r for r in rows[4:] if any(isinstance(c, (int, float)) for c in r)]
+    return [Invoice(gstin="", name="", inv_no=f"{name} line {n}", inv_date=None, taxable=0, igst=0, cgst=0,
+                    sgst=0, cess=0, kind=kind) for n, _ in enumerate(nums, 1)]
 
 
 def parse_gstr2b_xlsx(data: bytes) -> list[Invoice]:
@@ -328,13 +371,33 @@ def parse_gstr2b_xlsx(data: bytes) -> list[Invoice]:
         raise ApiError("bad_gstr2b", e.message, e.status) if e.status == 422 else e
     except Exception:
         raise ApiError("bad_gstr2b", "Could not read the GSTR-2B Excel file.", 422)
-    sheets = [ws for ws in wb.worksheets if ws.title.strip().lower() == "b2b"] or wb.worksheets
-    for ws in sheets:
-        try:
-            return rows_to_invoices(_sheet_rows(ws))
-        except ApiError:
+    names = dict(_XLSX_SHEETS)
+    out: list[Invoice] = []
+    found = False
+    for ws in wb.worksheets:
+        key = re.sub(r"[^a-z0-9]", "", ws.title.lower())
+        if key not in names:
             continue
-    raise ApiError("bad_gstr2b", "No B2B sheet with invoice columns found in the GSTR-2B Excel.", 422)
+        rows = _sheet_rows(ws)
+        try:
+            got = rows_to_invoices(rows, kind=names[key])
+        except ApiError:
+            if names[key] in ("isd", "impg"):
+                got = _raw_lines(rows, names[key], ws.title)
+            elif key == "b2b":
+                continue
+            else:
+                raise
+        found = found or key == "b2b" or bool(got)
+        out.extend(got)
+    if not found:  # no portal sheet names: use the first sheet with invoice columns
+        for ws in wb.worksheets:
+            try:
+                return rows_to_invoices(_sheet_rows(ws))
+            except ApiError:
+                continue
+        raise ApiError("bad_gstr2b", "No B2B sheet with invoice columns found in the GSTR-2B Excel.", 422)
+    return apply_amendments(out)
 
 
 def parse_gstr2b(filename: str, data: bytes) -> list[Invoice]:
@@ -350,4 +413,4 @@ def parse_many_2b(files: Iterable[tuple[str, bytes]]) -> list[Invoice]:
     out: list[Invoice] = []
     for name, data in files:
         out.extend(parse_gstr2b(name, data))
-    return out
+    return apply_amendments(out)

@@ -1,1 +1,105 @@
-{"form": "DRC-01", "form_title": "Show cause notice for demand of tax", "severity": "demand", "gstin": "29ABCDE1234F1ZW", "legal_name": "SAMPLE TRADERS", "reference_no": "ZD2912260009152", "issue_date": "2026-12-09", "reply_due_date": "2027-01-08", "tax_period": {"from": "2024-04-01", "to": "2025-03-31", "label": "FY 2024-25"}, "sections": ["Section 74A(1)", "Rule 142(1)(a)"], "amounts": {"tax": 120000.0, "interest": 15600.0, "penalty": 12000.0, "total": 147600.0, "by_head": {"igst": 40000.0, "cgst": 40000.0, "sgst": 40000.0, "cess": 0.0}}, "discrepancies": [{"description": "ITC claimed in GSTR-3B exceeds ITC available in GSTR-2B", "amount": 120000.0}], "reply_form": "DRC-06", "confidence": 1.0, "extracted_by": "rules", "raw_text": "SAMPLE - FOR DEMONSTRATION ONLY\nFORM GST DRC-01\n[See rule 142(1)(a)]\nSummary of the show cause notice\nReference No.: ZD2912260009152\nDate: 09-12-2026\nTo,\nGSTIN: 29ABCDE1234F1ZW\nName: SAMPLE TRADERS\nAddress: No. 14, Sample Market Road, Sampleville, Karnataka - 560001\nTax period: FY 2024-25 (01-04-2024 to 31-03-2025)\nSubject: Show cause notice under section 74A(1) of the Central Goods and Services Tax Act, 2017\nand the Karnataka Goods and Services Tax Act, 2017.\nWhereas it appears that you have availed input tax credit in FORM GSTR-3B in excess of the credit\navailable in FORM GSTR-2B and that the tax, interest and penalty mentioned below are payable by\nyou. You are hereby required to show cause as to why the said amounts should not be demanded from\nyou.\nParticulars (Rs) Tax Interest Penalty Total\nIGST 40,000.00 5,200.00 4,000.00 49,200.00\nCGST 40,000.00 5,200.00 4,000.00 49,200.00\nSGST 40,000.00 5,200.00 4,000.00 49,200.00\nTotal 1,20,000.00 15,600.00 12,000.00 1,47,600.00\nYou may pay the amount you accept through FORM GST DRC-03 and intimate the proper officer.\nOtherwise, furnish your reply in FORM GST DRC-06 with supporting documents on or before the date\ngiven below. If you fail to reply, the matter will be decided ex parte on the basis of the\navailable records.\nLast date to reply in FORM GST DRC-06: 08-01-2027\nSignature (digitally signed - sample)\nName: Proper Officer, State Tax\nDesignation: Proper Officer, State Tax\nJurisdiction: Circle - Sample, State Tax Ward 99\nThis is a computer generated sample notice and does not require a physical signature."}
+{
+  "form": "DRC-01",
+  "form_title": "Show cause notice for demand of tax",
+  "severity": "demand",
+  "gstin": "29ABCDE1234F1ZW",
+  "legal_name": "SAMPLE TRADERS",
+  "reference_no": "ZD2912260009152",
+  "issue_date": "2026-12-09",
+  "reply_due_date": "2027-01-08",
+  "tax_period": {
+    "from": "2024-04-01",
+    "to": "2025-03-31",
+    "label": "FY 2024-25"
+  },
+  "sections": [
+    "Section 74A(1)",
+    "Rule 142(1)(a)"
+  ],
+  "amounts": {
+    "tax": 120000.0,
+    "interest": 15600.0,
+    "penalty": 12000.0,
+    "total": 147600.0,
+    "by_head": {
+      "igst": 40000.0,
+      "cgst": 40000.0,
+      "sgst": 40000.0,
+      "cess": 0.0
+    }
+  },
+  "discrepancies": [
+    {
+      "description": "ITC claimed in GSTR-3B exceeds ITC available in GSTR-2B",
+      "amount": 120000.0
+    }
+  ],
+  "reply_form": "DRC-06",
+  "confidence": 1.0,
+  "extracted_by": "stack/gst-nivaran",
+  "model_pending": false,
+  "raw_text": "SAMPLE - FOR DEMONSTRATION ONLY\nFORM GST DRC-01\n[See rule 142(1)(a)]\nSummary of the show cause notice\nReference No.: ZD2912260009152\nDate: 09-12-2026\nTo,\nGSTIN: 29ABCDE1234F1ZW\nName: SAMPLE TRADERS\nAddress: No. 14, Sample Market Road, Sampleville, Karnataka - 560001\nTax period: FY 2024-25 (01-04-2024 to 31-03-2025)\nSubject: Show cause notice under section 74A(1) of the Central Goods and Services Tax Act, 2017\nand the Karnataka Goods and Services Tax Act, 2017.\nWhereas it appears that you have availed input tax credit in FORM GSTR-3B in excess of the credit\navailable in FORM GSTR-2B and that the tax, interest and penalty mentioned below are payable by\nyou. You are hereby required to show cause as to why the said amounts should not be demanded from\nyou.\nParticulars (Rs) Tax Interest Penalty Total\nIGST 40,000.00 5,200.00 4,000.00 49,200.00\nCGST 40,000.00 5,200.00 4,000.00 49,200.00\nSGST 40,000.00 5,200.00 4,000.00 49,200.00\nTotal 1,20,000.00 15,600.00 12,000.00 1,47,600.00\nYou may pay the amount you accept through FORM GST DRC-03 and intimate the proper officer.\nOtherwise, furnish your reply in FORM GST DRC-06 with supporting documents on or before the date\ngiven below. If you fail to reply, the matter will be decided ex parte on the basis of the\navailable records.\nLast date to reply in FORM GST DRC-06: 08-01-2027\nSignature (digitally signed - sample)\nName: Proper Officer, State Tax\nDesignation: Proper Officer, State Tax\nJurisdiction: Circle - Sample, State Tax Ward 99\nThis is a computer generated sample notice and does not require a physical signature.",
+  "time_limit": {
+    "status": "ok",
+    "section": "74A",
+    "fy": "2024-25",
+    "order_deadline": "2027-12-09",
+    "notice_deadline": "2029-06-30",
+    "issue_date": "2026-12-09",
+    "extended": false,
+    "citation": {
+      "label": "Section 74A, CGST Act",
+      "url": "https://www.indiabudget.gov.in/budget2024-25/doc/Finance_Bill.pdf"
+    },
+    "reason": "within",
+    "order_extendable_to": "2028-06-09"
+  },
+  "ladder": null,
+  "authenticity": {
+    "level": "green",
+    "checks": [
+      {
+        "id": "gstin_valid",
+        "level": "green",
+        "evidence": [
+          {
+            "word": "29ABCDE1234F1ZW",
+            "context": ""
+          }
+        ]
+      },
+      {
+        "id": "form_content",
+        "level": "green",
+        "evidence": []
+      },
+      {
+        "id": "din_rfn",
+        "level": "green",
+        "evidence": []
+      },
+      {
+        "id": "payment",
+        "level": "green",
+        "evidence": []
+      },
+      {
+        "id": "threats",
+        "level": "green",
+        "evidence": []
+      }
+    ],
+    "portal_path": "Services > User Services > View Notices and Orders",
+    "verify_rfn_url": "https://services.gst.gov.in/services/verifyRfn",
+    "citations": [
+      {
+        "label": "GST Circular 249/06/2025 (DIN and RFN)",
+        "url": "https://cbic-gst.gov.in/pdf/Circular-No-249-2025.pdf"
+      },
+      {
+        "label": "Rule 87(2), CGST Rules (PMT-06)",
+        "url": "https://cbic-gst.gov.in/pdf/01012020-CGST-Rules-2017-Part-A-Rules.pdf"
+      }
+    ]
+  }
+}

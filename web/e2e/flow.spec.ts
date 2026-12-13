@@ -85,6 +85,25 @@ test("DRC-01A sample skips the mismatch step", async ({ page }) => {
   await expect(page.getByTestId("reply-body")).not.toBeEmpty();
 });
 
+test("reply states supplier facts only when the user confirms them", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("sample-asmt10-itc").click();
+  await page.getByRole("link", { name: /Find the mismatch/ }).first().click();
+  await page.getByRole("button", { name: "Use sample files" }).click();
+  await expect(page.getByTestId("explains")).toBeVisible();
+  await page.getByRole("link", { name: "Draft reply" }).last().click();
+  const boxes = page.getByTestId("confirmations").getByRole("checkbox");
+  await expect(boxes).toHaveCount(2);
+  await expect(boxes.first()).not.toBeChecked();
+  await page.getByRole("button", { name: "Create draft" }).click();
+  const body = page.getByTestId("reply-body");
+  await expect(body).toContainText("section 75(4)");
+  await expect(body).not.toContainText("written to each supplier");
+  await boxes.nth(1).check();
+  await page.getByRole("button", { name: "Draft again" }).click();
+  await expect(body).toContainText("written to each supplier");
+});
+
 test("share link opens read-only for the CA without any server call", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const calls: string[] = [];
@@ -206,8 +225,8 @@ test("DRC-01C goes to the mismatch with interest, supplier risk and an issues-fi
   await expect(issues).toHaveAttribute("aria-pressed", "true");
   await expect(issues).toContainText("(18)");
   await expect(page.getByTestId("invoice-rows").locator("tr").first()).not.toContainText("Matched");
-  await expect(page.getByTestId("interest")).toContainText("18% (Section 50(1))");
-  await expect(page.getByTestId("interest")).toContainText("24% (Section 50(3))");
+  await expect(page.getByTestId("interest")).toContainText("18% a year (Section 50(3))");
+  await expect(page.getByTestId("interest")).toContainText("Interest applies only if this ITC was used to pay tax");
   await expect(page.getByTestId("interest")).toContainText("Pay in 30 days");
   await expect(page.getByText(/(High|Medium|Low) risk/).first()).toBeVisible();
   await shot("drc01c-reconcile");

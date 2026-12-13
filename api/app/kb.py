@@ -22,6 +22,11 @@ def notice_entry(form: Optional[str]) -> Optional[dict]:
     return next((e for e in _load("notices.json") if e["form"].upper() == f), None)
 
 
+def fact(fact_id: str) -> dict:
+    """One verified fact from facts.json (a StopIteration means the id is wrong)."""
+    return next(f for f in _load("facts.json") if f["id"] == fact_id)
+
+
 def section(section_id: str) -> Optional[dict]:
     return next((s for s in _load("sections.json") if s["id"] == section_id), None)
 

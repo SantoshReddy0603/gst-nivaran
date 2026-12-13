@@ -23,13 +23,18 @@ which supplier invoices cause the gap means comparing two registers by hand, and
 3. Reconciles the purchase register (Excel or CSV) with GSTR-2B (JSON or Excel, several months allowed) invoice by
    invoice. Each invoice gets one label: matched, not in GSTR-2B, not in books, amount mismatch, wrong GSTIN, or
    period mismatch. It reports the ITC at risk against the notice amount and a per-supplier summary.
-   Per flagged invoice it estimates Section 50 interest from the GSTR-3B due date (18%, and 24% shown as the
-   alternative because the 50(3) rate is disputed; 24% applies only if the ITC was also utilised), with the saving
-   from paying now rather than in 30 days. Suppliers get a risk share (high, medium, low) and an invoice is flagged
-   when the claim period falls after the Section 16(4) limit (30 November after the financial year). Claim-period
-   columns in the register are read automatically.
+   Per flagged invoice it estimates Section 50(3) interest at 18% a year, which applies only if the wrongly availed
+   ITC was also used to pay tax. It counts from the GSTR-3B due date of the claim month in the register (the invoice
+   month when the register has no claim period) and says which was used, with the saving from paying now rather
+   than in 30 days. Suppliers get a risk share (high, medium, low) and an invoice is flagged when the claim period
+   falls after the Section 16(4) limit: the October return of the next year is the last one in time, because the
+   30 November cut-off comes before the November return can be filed. Claim-period columns in the register are
+   read automatically.
 4. Drafts the reply for the notice type (ASMT-11, DRC-01A Part B, DRC-01C Part B, DRC-01B Part B, DRC-06, REG-18) with citations from a curated
-   knowledge base, and renders a PDF marked "review with your CA".
+   knowledge base, and renders a PDF marked "review with your CA". Facts the taxpayer must vouch for (goods received,
+   suppliers written to, default unintentional) appear in the draft only when ticked on the "Confirm before drafting"
+   list; the draft always asks for a personal hearing under Section 75(4). Model-written explanations and answers are
+   dropped in favour of the template when they contain a number or section the notice and knowledge base do not.
 5. Checks outward tax too: GSTR-1 against GSTR-3B month by month, with the short-paid tax by head (API
    `POST /api/reconcile/outward`; sample `outward-short`).
 6. Web app extras: notice inbox kept in the browser, CA share link, supplier follow-up messages.
@@ -64,9 +69,15 @@ Model calls time out after 12 to 25 seconds so a request stays inside the 30 sec
 
 | Part | What we did |
 | --- | --- |
-| Adaptive Data | Seed set of 120 hand-structured notice rows (dataset `dc97c70d`). A deterministic generator with schema and sanity validation produced 1,495 rows (dataset `cc4d36db`). Adaption augmentation of the seed to 2,120 rows kept only the 120 seed rows after validation, because the added rows drifted to other forms. A second augmentation (3,495 rows) was not validated, so it is unused. |
+| Adaptive Data | Seed set of 120 hand-structured notice rows (dataset `dc97c70d`). A deterministic generator with schema and sanity validation produced 1,495 rows (dataset `cc4d36db`). Adaption augmentation of the seed to 2,120 rows kept only the 120 seed rows after validation, because the added rows drifted to other forms. A second augmentation (3,495 rows) was not validated, so it is unused. A final augment of the seed (`ml/augment_hard.py`, dataset `3e12f9aa`, 220 rows with 100 new) adds 100 generated rows that are not used for scoring or training. |
 | AutoScientist | Run `831cdd8b`, base Qwen/Qwen3.5-2B, supervised LoRA on `cc4d36db`. Succeeded with best win rate 0.683 against its base. |
-| Hosted inference | Live extraction and explanation use `gemma-4-31b-it` on Adaption, with few-shot examples from our dataset (no training rows; the live model is not fine-tuned). Photos are read by a vision call. |
+| Hosted inference | Live extraction and explanation use `gemma-4-31b-it` on Adaption through a private Adaption stack (`stack/gst-nivaran`, created by `ml/create_stack.py`; no web tools, memory off, self-improvement off; set with `ADAPTION_MODEL`). The extraction prompt gives the field schema plus two worked examples for the detected form (`api/app/shots.json`, built from the seed by `ml/build_shots.py`); no training rows, the live model is not fine-tuned. Ask uses function tools over the app's own engines (chat completions serve catalogue models, so it runs on the base `gemma-4-31b-it`) and falls back to rules when a number does not match the tool results. Photos are read by a vision call. |
+
+| Language adapt | `ml/adapt_langs.py` turned the 23 English explanation and Ask pairs of the 6 sample notices (dataset `58ecb504`) into 7 languages with Adaption translate (dataset `33809628`, 184 rows, 2 credits). `ml/build_lang_shots.py` picks one example per language into `api/app/shots_lang.json`; the explanation rewrite and Ask carry it as a wording-only example (every number in it is marked as not a fact). |
+| Judge | `ml/judge_langs.py` runs an Adaption custom eval (plain words, grounded numbers, deadline, next step, language; 0-10). Run `1905faf6` on `33809628` gives one combined score: 6.4 is the mean over the 100 translated rows, all 7 languages pooled. 2.04 is the same rubric applied to the original English rows; it is not a baseline and the two numbers are not a before/after improvement, because the rubric compares each row with the original answer. Per-language scores are pending: further launches were refused (429, launch limit) and per-language files of translated pairs alone failed in the judge. Hindi-only dataset `4dc70749` exists, unjudged. |
+| Compare readers | How it works shows 5 readers on the same held-out notices from recorded files only (`api/app/readers.json`, built by `ml/record_readers.py`, served by `GET /api/readers`). On the 4 shown notices gemma with 2 examples beats the pipeline (85 vs 79 of 88 fields); on all 60 the pipeline wins (0.914 vs 0.763). |
+| Adaption page | `/adaption` is generated from `model_card.json`: datasets, runs, judge score, AutoScientist, stack id and which feature uses which artifact. |
+| Fine-tune serving (checked) | `autoscientist.list_models` lists 17 trainable base models; the hosted model list holds catalogue models and the stack only. A fine-tune output is not served through Adaption, so it stays offline. |
 
 The fine-tuned checkpoint is downloadable as LoRA weights, but Adaption hosted inference serves its catalogue models
 only, so the fine-tune is not used in the live app. The 0.683 is the AutoScientist win rate against its base model.
@@ -80,21 +91,21 @@ never trained on). Field accuracy is the share of 22 reference fields matched. R
 
 | Extractor | Form accuracy | Field accuracy | JSON valid | Latency p50 |
 | --- | --- | --- | --- | --- |
-| gemma-4-31b-it, few-shot, hosted | 1.000 | 0.763 | 1.000 | 3,770 ms |
-| App path: rules + model + validation, no form hint (`python eval.py --app`, `ml/out/eval_app.json`) | 0.967 | 0.902 | n/a | 5,264 ms |
+| gemma-4-31b-it, few-shot prompt in `ml/eval.py` (not the live app prompt), hosted | 1.000 | 0.763 | 1.000 | 3,770 ms |
+| App path: rules + model + validation, no form hint (`python eval.py --app`, `ml/out/eval_app.json`) | 0.967 | 0.914 | n/a | 4,456 ms |
 | Rules only, no model | 0.967 | 0.570 | n/a | under 1 ms |
 | Qwen3.5-2B + Adaption LoRA, local GPU (`python eval_finetune.py <adapter>`, `ml/out/eval_finetune.json`) | 0.967 | 0.833 | 1.000 | 16,371 ms |
 | Qwen3.5-2B base, same prompt, local GPU | n/a | 0.744 | 1.000 | 17,958 ms |
 
-The first row gives the model the form name in the prompt, so its form accuracy of 1.000 is not what the app does.
+`ml/eval.py` counts a null interest or penalty as 0 when it compares with the reference. The first row gives the model the form name and two few-shot examples in the prompt, so its form accuracy of 1.000 is not what the app does.
 The app path gets no hint: it lands at 0.967 on form accuracy (the two misses are form codes garbled by OCR noise)
-and 0.902 on field accuracy, because rules and the model are merged and money fields
+and 0.914 on field accuracy (0.902 before the few-shot examples were added), because rules and the model are merged and money fields
 are cross-checked (total = tax + interest + penalty, heads add up). The model was used on every notice, and the
 app path is slower (median 5.3 s) because it runs rules first and then the model. The set is synthetic, so
 real-notice accuracy is untested.
 The two Qwen rows ran on a laptop RTX 3050 6GB (bf16, greedy, no form hint), so their latency is not comparable to
 the hosted rows. The fine-tune writes form codes as "ASMT 10"; its form accuracy is after the same normalisation the
-app applies. The 2B fine-tune (0.833) beats the hosted 31B few-shot model on raw fields (0.763), which is why it is
+app applies. The 2B fine-tune (0.833) beats the hosted 31B model on raw fields (0.763, few-shot prompt in the eval harness), which is why it is
 the candidate to serve once Adaption hosts custom checkpoints. Reply drafts and explanations are not scored automatically; they were read by hand.
 
 Reconciliation is scored separately (`ml/eval_recon.py`, results in `ml/out/recon_eval.json`): 200 generated
@@ -131,14 +142,16 @@ npm install
 NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
 ```
 
-Set `NEXT_PUBLIC_USE_MOCKS=1` to run the web app on recorded mock responses without the API.
+Set `NEXT_PUBLIC_USE_MOCKS=1` to run the web app on recorded mock responses without the API. The mocks in `web/mocks` are recordings of the live local API (cached samples, no fresh model calls).
+The web app is an installable PWA: a small service worker (`web/public/sw.js`) keeps the app shell, and the six sample notices with their recorded results are part of the app's own scripts, so the shell, the samples list and notices already opened open offline.
+Server settings (all optional): `GST_CORS_ORIGINS`, `GST_CORS_REGEX`, `GST_RATE_MAX`, `GST_RATE_WINDOW`, `GST_MODEL_DAILY_MAX`; see `docs/API.md`.
 Endpoints are listed in `docs/API.md`. Regenerate the samples with `python samples/generate.py` and the cached
 sample explanations with `python samples/build_cache.py` (needs the key) from `api/`.
 
 ## Tests
 
 ```
-cd api && .venv/bin/pytest -q      # 123 tests: reconciliation labels, parsing, extraction, explain, reply, outward check, security
+cd api && .venv/bin/pytest -q      # 225 tests: reconciliation labels, parsing, extraction, explain, reply, outward check, security, limits, authenticity, ladder, tool Ask, provenance
 cd web && npm run lint && npm run e2e
 ```
 

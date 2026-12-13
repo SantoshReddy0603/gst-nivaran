@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
+import time
+from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any, Optional
 
@@ -16,12 +19,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import ask as ask_mod
 from . import explain as explain_mod
-from . import extract, llm, reply
+from . import authentic, extract, llm, reply
 from .errors import ApiError
 from .models import AskRequest, ExplainRequest, NoticeExtraction, ReplyDraft, ReplyDraftRequest, ReplyPdfRequest
 from .parsing import parse_gstr2b, parse_many_2b, parse_register
 from .outward import TEMPLATE_CSV, compare, parse_summary, rows_from_json
 from .reconcile import reconcile
+
+log = logging.getLogger("gst")
 
 VERSION = "0.1.0"
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +45,8 @@ SAMPLE_LIST = [
      "form": "DRC-01C", "has_reconciliation": True},
     {"id": "drc01b-outward", "title": "DRC-01B: liability difference between GSTR-1 and GSTR-3B (Rule 88C)",
      "form": "DRC-01B", "has_reconciliation": False, "has_outward": True},
+    {"id": "fake-notice", "title": "Fake notice (synthetic example): see how the authenticity check catches it",
+     "form": "DRC-01", "has_reconciliation": False},
 ]
 for _s in SAMPLE_LIST:
     _s.setdefault("has_outward", False)
@@ -54,10 +61,11 @@ _SAMPLE_BY_HASH = {
 
 app = FastAPI(title="GST Nivaran API", version=VERSION)
 # browser origins allowed to call the API; override with GST_CORS_ORIGINS (comma separated) and GST_CORS_REGEX
+# (the default regex accepts only this project's Vercel URLs, not every *.vercel.app site)
 _ORIGINS = [o.strip() for o in os.environ.get(
     "GST_CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001").split(",") if o.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=_ORIGINS,
-                   allow_origin_regex=os.environ.get("GST_CORS_REGEX", r"https://[a-z0-9-]+\.vercel\.app"),
+                   allow_origin_regex=os.environ.get("GST_CORS_REGEX", r"https://gst-nivaran[a-z0-9-]*\.vercel\.app"),
                    allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Content-Type"])
 
 MAX_BODY = 40 * 1024 * 1024  # a reconcile request can carry a dozen 2B files
@@ -97,8 +105,32 @@ async def _http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
 
 
 @app.exception_handler(Exception)
-async def _unexpected(_: Request, exc: Exception) -> JSONResponse:
+async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
+    log.exception("unexpected error on %s", request.url.path)
     return _err("internal_error", "Something went wrong on the server.", 500)
+
+
+# per-IP limit on routes that can spend a model call: GST_RATE_MAX calls per GST_RATE_WINDOW seconds
+_hits: dict[str, deque] = defaultdict(deque)
+
+
+def _rate_limit(request: Request) -> None:
+    if not llm.enabled():  # rules answers cost nothing
+        return
+    limit = int(os.environ.get("GST_RATE_MAX") or 20)
+    window = float(os.environ.get("GST_RATE_WINDOW") or 600)
+    fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    ip = fwd or (request.client.host if request.client else "unknown")
+    now = time.monotonic()
+    q = _hits[ip]
+    while q and now - q[0] > window:
+        q.popleft()
+    if len(q) >= limit:
+        raise ApiError("rate_limited", "Too many requests. Please wait a few minutes and try again.", 429)
+    q.append(now)
+    if len(_hits) > 5000:  # forget IPs that have gone quiet
+        for k in [k for k, v in _hits.items() if not v or now - v[-1] > window]:
+            del _hits[k]
 
 
 def _sample_dir(sample_id: str) -> Path:
@@ -135,8 +167,20 @@ def sample_file(sample_id: str, name: str) -> FileResponse:
     return FileResponse(path, media_type=SAMPLE_FILES[name], filename=name)
 
 
-@app.post("/api/notice/extract")
-async def notice_extract(request: Request) -> NoticeExtraction:
+def _finish(res: NoticeExtraction, mine: Any) -> NoticeExtraction:
+    """Add the match with the GSTIN the user saved in the browser, when one was sent."""
+    if res.authenticity and isinstance(mine, str):
+        res.authenticity = authentic.with_profile(res.authenticity, res.gstin, mine)
+    return res
+
+
+def _sample_notice(sid: str) -> NoticeExtraction:
+    """A built-in sample is answered from its PDF text plus the model read recorded for it, with no live call."""
+    text = extract.pdf_text((SAMPLES / sid / "notice.pdf").read_bytes())
+    return extract.extract_from_text(text, use_model=False, recorded=extract.recorded_model_read(sid))
+
+
+async def _extract(request: Request, use_model: bool) -> NoticeExtraction:
     ctype = request.headers.get("content-type", "")
     if ctype.startswith("multipart/"):
         form = await request.form()
@@ -146,28 +190,49 @@ async def notice_extract(request: Request) -> NoticeExtraction:
         data = await up.read()
         sid = _SAMPLE_BY_HASH.get(hashlib.sha256(data).hexdigest())
         if sid:  # one of our own sample files: answer from its PDF text, no model round trip
-            path = SAMPLES / sid / "notice.pdf"
-            return extract.extract_from_text(extract.pdf_text(path.read_bytes()), use_model=False)
-        return extract.extract_from_file(up.filename or "", up.content_type or "", data)
+            return _finish(_sample_notice(sid), form.get("my_gstin"))
+        if use_model or not data.startswith(b"%PDF"):  # the model upgrade and photo OCR spend a model call
+            _rate_limit(request)
+        return _finish(extract.extract_from_file(up.filename or "", up.content_type or "", data, use_model),
+                       form.get("my_gstin"))
     body = await _json_body(request)
     if body.get("sample_id"):
-        path = _sample_dir(str(body["sample_id"])) / "notice.pdf"
-        return extract.extract_from_text(extract.pdf_text(path.read_bytes()), use_model=False)
+        _sample_dir(str(body["sample_id"]))
+        return _finish(_sample_notice(str(body["sample_id"])), body.get("my_gstin"))
     if isinstance(body.get("text"), str) and body["text"].strip():
         if len(body["text"]) > 200_000:
             raise ApiError("file_too_large", "The pasted text is too long.", 413)
-        return extract.extract_from_text(body["text"])
+        if use_model:
+            _rate_limit(request)
+        res = extract.extract_from_text(body["text"], use_model=use_model)
+        res.model_pending = not use_model and llm.enabled()
+        return _finish(res, body.get("my_gstin"))
     raise ApiError("invalid_request", "Send a file, or JSON with sample_id or text.", 400)
 
 
+@app.post("/api/notice/extract")
+async def notice_extract(request: Request) -> NoticeExtraction:
+    """Rules result at once; model_pending tells the client to ask /extract/model for the upgrade."""
+    return await _extract(request, False)
+
+
+@app.post("/api/notice/extract/model")
+async def notice_extract_model(request: Request) -> NoticeExtraction:
+    return await _extract(request, True)
+
+
 @app.post("/api/notice/explain")
-def notice_explain(req: ExplainRequest) -> Any:
+def notice_explain(req: ExplainRequest, request: Request) -> Any:
+    if not explain_mod._cached(req.notice, req.lang):  # recorded sample texts cost no model call
+        _rate_limit(request)
     return explain_mod.explain(req.notice, req.lang)
 
 
 @app.post("/api/notice/ask")
-def notice_ask(req: AskRequest) -> dict:
-    return ask_mod.ask(req.notice, req.question, req.lang)
+def notice_ask(req: AskRequest, request: Request) -> dict:
+    if not ask_mod._cached(req.notice, " ".join(req.question.split()), req.lang):
+        _rate_limit(request)
+    return ask_mod.ask(req.notice, req.question, req.lang, rec=req.reconciliation)
 
 
 def _num(v: Any) -> Optional[float]:
@@ -255,7 +320,13 @@ async def do_reconcile_outward(request: Request) -> dict:
 
 @app.post("/api/reply/draft")
 def reply_draft(req: ReplyDraftRequest) -> ReplyDraft:
-    return reply.draft_reply(req.notice, req.reconciliation, req.taxpayer)
+    if req.notice.form == "DRC-07":
+        raise ApiError("draft_unsupported", "An order is answered by an appeal in APL-01, not a reply letter. "
+                       "Have your CA prepare the grounds.", 422)
+    if (req.notice.authenticity or {}).get("level") == "red" and "verified_on_portal" not in req.confirmations:
+        raise ApiError("notice_unverified", "This notice shows signs of being fake. Confirm it on the GST portal "
+                       "(Services > User Services > View Notices and Orders) before drafting a reply.", 409)
+    return reply.draft_reply(req.notice, req.reconciliation, req.taxpayer, req.confirmations)
 
 
 @app.post("/api/reply/pdf")
@@ -267,3 +338,9 @@ def reply_pdf(req: ReplyPdfRequest) -> Response:
 @app.get("/api/model")
 def model_card() -> Any:
     return json.loads((Path(__file__).parent / "model_card.json").read_text())
+
+
+@app.get("/api/readers")
+def readers() -> Any:
+    """Recorded outputs of each reader on a few held-out notices (api/app/readers.json); no model is called."""
+    return json.loads((Path(__file__).parent / "readers.json").read_text(encoding="utf-8"))

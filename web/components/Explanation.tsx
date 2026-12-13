@@ -6,8 +6,9 @@ import { hasVoice, speak, speechSupported, stopSpeech } from "@/lib/speech";
 import { tOr, useLang } from "@/lib/i18n";
 import { localizeDates } from "@/lib/utils";
 import { Button, Card, SectionTitle } from "./ui";
+import { ModelChip } from "./ModelChip";
 
-const RULE = { ruleASMT10: 1, ruleDRC01A: 1, ruleDRC01: 1, ruleREG17: 1 };
+const RULE = { ruleASMT10: 1, ruleDRC01A: 1, ruleDRC01: 1, ruleREG17: 1, ruleDRC01B: 1, ruleDRC01C: 1, ruleDRC07: 1 };
 
 export function ExplanationPanel({ e: raw, form, children }: { e: Ex; form: string | null; children?: React.ReactNode }) {
   const { t, lang } = useLang();
@@ -64,6 +65,9 @@ export function ExplanationPanel({ e: raw, form, children }: { e: Ex; form: stri
           <p>{e.if_ignored}</p>
         </div>
         {rule && <p className="mt-3 text-sm text-muted">{rule}</p>}
+        {raw.deadline.estimated && <p className="mt-1 text-xs text-muted" data-testid="dl-estimated">{t("dlEstimated")}</p>}
+        {raw.deadline.from_issue && <p className="mt-1 text-xs text-muted" data-testid="dl-from-issue">{t("dlFromIssue")}</p>}
+        <div className="mt-3"><ModelChip kind="explain" model={raw.model} /></div>
       </Card>
       {children}
       <Card>

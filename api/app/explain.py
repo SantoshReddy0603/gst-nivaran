@@ -10,7 +10,9 @@ from typing import Annotated, Optional
 
 from pydantic import BaseModel, Field
 
-from . import kb, llm
+from . import drc07_langs, kb, ladder, llm
+from .extract import FORMS
+from .grounding import grounded
 from .models import Citation, Deadline, Explanation, NoticeExtraction
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -26,6 +28,7 @@ CITES: dict[str, list[tuple[str, str]]] = {
     "DRC-01": [("73", "Section 73, CGST Act"), ("74A", "Section 74A, CGST Act")],
     "DRC-01C": [("Rule 88D", "Rule 88D, CGST Rules"), ("50", "Section 50, CGST Act")],
     "DRC-01B": [("50", "Section 50, CGST Act")],
+    "DRC-07": [("107", "Section 107, CGST Act"), ("161", "Section 161, CGST Act")],
     "REG-17": [("29 and Rule 21/21A/22", "Section 29 and Rule 22, CGST Act and Rules")],
     "GSTR-3A": [("46", "Section 46, CGST Act")],
 }
@@ -39,6 +42,10 @@ RULE_TEXT = {
     "DRC-01C": ("7 days from the intimation (Rule 88D)", "सूचना मिलने से 7 दिन (नियम 88D)"),
     "DRC-01B": ("7 days from the intimation (Rule 88C; the rule text itself was not verified, the notice date governs)",
                 "सूचना मिलने से 7 दिन (नियम 88C; नियम का मूल पाठ जाँचा नहीं गया, नोटिस की तारीख़ मान्य है)"),
+    "DRC-07": ("Appeal within 3 months from the date the order is communicated (Section 107); counted here from the "
+               "order date; if the order reached you later, your date may be later",
+               "आदेश मिलने की तारीख़ से 3 महीने के भीतर अपील (धारा 107); यहाँ आदेश की तारीख़ से गिना गया है; आदेश देर से "
+               "मिला हो तो आपकी तारीख़ बाद की हो सकती है"),
     "REG-17": ("7 working days from service of notice (Rule 22(1))",
                "नोटिस मिलने से 7 कार्य-दिवस (नियम 22(1))"),
 }
@@ -112,7 +119,7 @@ def template_en(n: NoticeExtraction) -> Texts:
         docs = [f"GSTR-1, GSTR-3B and GSTR-2B for {per}", "Purchase register",
                 "Purchase invoices, proof of receipt of goods and payment proof", "Supplier correspondence"]
     elif n.form == "DRC-01A":
-        what = ("Before issuing a formal show cause notice, the officer has told you the tax he believes is "
+        what = ("Before issuing a formal show cause notice, the officer has told you the tax the officer believes is "
                 "payable" + (f": {money(amt)}" if amt else "") +
                 ". You can pay it through DRC-03, or give your side in Part B if you disagree.")
         steps = [f"Note the date to pay or reply: {due}.",
@@ -168,6 +175,25 @@ def template_en(n: NoticeExtraction) -> Texts:
                  "Have a CA review before filing."]
         docs = ["The full notice and its annexures", "Invoice-wise ITC reconciliation with GSTR-2B",
                 "Invoices, proof of receipt of goods and payment proof", "DRC-03 challan for any amount paid"]
+    elif n.form == "DRC-07":
+        L = ladder.check(n) or {}
+        dep = L.get("pre_deposit")
+        what = ("The officer has passed an order" + (f" for tax of {money(amt)}" if amt else "") + ", with "
+                "interest and penalty as stated in it. This is the end of the notice stage. You can pay it, "
+                "appeal against it, or ask for an error in the order to be rectified.")
+        steps = [f"Appeal in FORM GST APL-01 by {L.get('appeal_by') or 'the date in the order'}: 3 months from the "
+                 "date the order is communicated to you, counted here from the order date. If you received it "
+                 "later, your date may be later. One more month can be allowed for sufficient cause"
+                 + (f" (up to {L['appeal_condonable_to']})" if L.get("appeal_condonable_to") else "") + ".",
+                 "Pay before appealing: the whole tax you admit plus 10 percent of the tax in dispute"
+                 + (f", about {money(dep)} on {money(amt)} of disputed tax" if dep else "") +
+                 ". For central tax this 10 percent is capped at Rs 20 crore under the CGST Act. The cap under a State "
+                 "GST Act and under the IGST Act is not checked here, ask your CA.",
+                 "To correct an error apparent on the face of the order, apply under Section 161 by "
+                 f"{L.get('rectify_by') or '3 months from the order date'}.",
+                 "Have a CA prepare the grounds of appeal."]
+        docs = ["The order and its annexures", "Proof of the date the order was communicated to you",
+                "Challan for the pre-deposit", "Your earlier reply and documents"]
     else:
         what = (e["what_it_means"] if e else "The tax department has sent you a notice that needs a reply.")
         steps = [f"Note the reply date: {due}.", "Read the notice fully and list what it asks for.",
@@ -234,6 +260,28 @@ def template_hi(n: NoticeExtraction) -> Texts:
                    ca],
             documents_needed=["पूरा नोटिस और उसके संलग्नक", "GSTR-2B के साथ बीजक-वार ITC मिलान",
                               "बीजक, माल मिलने और भुगतान का प्रमाण", "जमा की गई राशि का DRC-03 चालान"])
+    if n.form == "DRC-07":
+        L = ladder.check(n) or {}
+        dep = L.get("pre_deposit")
+        return Texts(
+            headline="आदेश (DRC-07): अपील की तारीख़ और पूर्व-जमा",
+            what_it_means=(f"अधिकारी ने कर{a} का आदेश पारित किया है, जिसमें ब्याज और जुर्माना भी बताया गया है। "
+                           "नोटिस का चरण पूरा हो गया है। आप राशि जमा कर सकते हैं, अपील कर सकते हैं, या आदेश की "
+                           "स्पष्ट त्रुटि सुधारने का अनुरोध कर सकते हैं।"),
+            if_ignored=("राशि वसूली योग्य हो जाती है और बैंक खाता कुर्क करने जैसी कार्रवाई हो सकती है। अपील की "
+                        "अवधि रुकती नहीं है।"),
+            steps=[f"APL-01 में अपील की अंतिम तारीख़: {L.get('appeal_by') or 'आदेश में लिखी तारीख़'}। यह आदेश "
+                   "मिलने की तारीख़ से 3 महीने है, यहाँ आदेश की तारीख़ से गिना गया है। आदेश देर से मिला हो तो आपकी "
+                   "तारीख़ बाद की हो सकती है। उचित कारण पर एक महीना और मिल सकता है।",
+                   "अपील से पहले जमा करें: आप जो कर मानते हैं वह पूरा, और विवादित कर का 10 प्रतिशत"
+                   + (f" (विवादित {money(amt)} पर लगभग {money(dep)})" if dep and amt else "") +
+                   "। केंद्रीय कर पर यह 10 प्रतिशत CGST अधिनियम में 20 करोड़ रुपये पर सीमित है। राज्य GST अधिनियम और IGST "
+                   "अधिनियम में यह सीमा यहाँ जाँची नहीं गई है; अपने CA से पूछें।",
+                   f"आदेश की स्पष्ट त्रुटि सुधारवाने के लिए धारा 161 में {L.get('rectify_by') or 'आदेश से 3 महीने के भीतर'} "
+                   "तक आवेदन करें।",
+                   "अपील के आधार किसी CA से तैयार कराएँ।"],
+            documents_needed=["आदेश और उसके संलग्नक", "आदेश आपको कब मिला, इसका प्रमाण", "पूर्व-जमा का चालान",
+                              "आपका पिछला जवाब और दस्तावेज़"])
     if n.form == "DRC-01C":
         return Texts(
             headline="ITC में अंतर की सूचना (DRC-01C): भाग B में जवाब दें या DRC-03 से भुगतान करें",
@@ -294,7 +342,9 @@ def build_deadline(n: NoticeExtraction, hi: bool, today: Optional[datetime] = No
         now = (today or datetime.now(IST)).date()
         days = (datetime.fromisoformat(n.reply_due_date).date() - now).days
     en_rule, hi_rule = RULE_TEXT.get(n.form or "", ("Date stated in the notice", "नोटिस में लिखी तारीख़"))
-    return Deadline(date=n.reply_due_date, days_left=days, rule=hi_rule if hi else en_rule)
+    info = FORMS.get(n.form or "", {})
+    return Deadline(date=n.reply_due_date, days_left=days, rule=hi_rule if hi else en_rule,
+                    estimated=bool(info.get("working")), from_issue=bool(info.get("days") or n.form == "DRC-07"))
 
 
 def build_citations(n: NoticeExtraction) -> list[Citation]:
@@ -304,6 +354,20 @@ def build_citations(n: NoticeExtraction) -> list[Citation]:
         if c:
             out.append(Citation(**c))
     return out
+
+
+@lru_cache(maxsize=1)
+def _lang_shots() -> dict:
+    f = Path(__file__).parent / "shots_lang.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+
+
+def style_note(lang: str, kind: str) -> str:
+    """One translated example (from the Adaption translation of the English samples) so the model copies the
+    wording of the language. Its numbers belong to another notice."""
+    ex = _lang_shots().get(lang, {}).get(kind)
+    return (f" STYLE EXAMPLE in {LANG_NAME[lang]} (wording only; every number, date and section in it belongs to "
+            f"another notice and is not a fact about this one): {ex}") if ex else ""
 
 
 _LEAK = re.compile(r"KB_ENTRY|Use ONLY|[Ss]ystem prompt|JSON object with keys")
@@ -317,7 +381,8 @@ def _llm_rewrite(n: NoticeExtraction, base: Texts, lang: str) -> Optional[Texts]
         "Use ONLY the facts in the KB ENTRY, SECTIONS, NOTICE and DRAFT given. Do not add any new legal "
         "claim, section number, deadline, amount or penalty. Keep numbers and dates exactly as given. "
         "Reply with one JSON object with keys headline, what_it_means (2-4 sentences), if_ignored "
-        "(1-2 sentences), steps (list of strings), documents_needed (list of strings). No prose outside JSON.")
+        "(1-2 sentences), steps (list of strings), documents_needed (list of strings). No prose outside JSON."
+        + style_note(lang, "explain"))
     payload = json.dumps({
         "KB_ENTRY": entry, "SECTIONS": sections,
         "NOTICE": n.model_dump(by_alias=True, exclude={"raw_text"}), "DRAFT": base.model_dump(),
@@ -328,7 +393,10 @@ def _llm_rewrite(n: NoticeExtraction, base: Texts, lang: str) -> Optional[Texts]
         return None
     try:
         t = Texts.model_validate(json.loads(m.group(0)))
-        if _LEAK.search(json.dumps(t.model_dump())):  # echoing our prompt is never a valid explanation
+        out = json.dumps(t.model_dump(), ensure_ascii=False)
+        if _LEAK.search(out):  # echoing our prompt is never a valid explanation
+            return None
+        if not grounded(out, payload):  # invented amounts, dates or sections
             return None
         return t
     except Exception:
@@ -336,6 +404,7 @@ def _llm_rewrite(n: NoticeExtraction, base: Texts, lang: str) -> Optional[Texts]
 
 
 CACHE_FILE = Path(__file__).parent / "cache" / "explain.json"
+CACHE_MODEL = "gemma-4-31b-it"  # the model that wrote the stored sample explanations
 
 
 @lru_cache(maxsize=1)
@@ -367,9 +436,18 @@ def explain(n: NoticeExtraction, lang: str = "en", today: Optional[datetime] = N
             use_cache: bool = True) -> Explanation:
     hit = _cached(n, lang) if use_cache else None
     if hit:
+        base = template_hi(n) if lang == "hi" else template_en(n)
+        by = CACHE_MODEL if lang not in ("en", "hi") or hit != base else "rules"
         hit = humanize_dates(hit)
         return Explanation(lang=lang, speech_lang=SPEECH[lang], deadline=build_deadline(n, lang == "hi", today),
-                           citations=build_citations(n), **hit.model_dump())
+                           citations=build_citations(n), model=by, **hit.model_dump())
+    if n.form == "DRC-07" and lang in drc07_langs.TEXT:  # fixed wording for this order, no model rewrite
+        L = ladder.check(n) or {}
+        amt = n.amounts.tax if n.amounts else None
+        texts = humanize_dates(Texts(**drc07_langs.build(
+            lang, L, money(amt) if amt else "", money(L["pre_deposit"]) if L.get("pre_deposit") else "")))
+        return Explanation(lang=lang, speech_lang=SPEECH[lang], deadline=build_deadline(n, False, today),
+                           citations=build_citations(n), model="rules", **texts.model_dump())
     texts = template_hi(n) if lang == "hi" else template_en(n)
     used = "hi" if lang == "hi" else "en"
     rewritten = _llm_rewrite(n, texts, lang) if llm.enabled() else None
@@ -378,4 +456,5 @@ def explain(n: NoticeExtraction, lang: str = "en", today: Optional[datetime] = N
     texts = humanize_dates(texts)
     # without a model only en and hi are available; the reply says which language it is in
     return Explanation(lang=used, speech_lang=SPEECH[used], deadline=build_deadline(n, used == "hi", today),
-                       citations=build_citations(n), **texts.model_dump())
+                       citations=build_citations(n), model=llm.text_model() if rewritten else "rules",
+                       **texts.model_dump())
