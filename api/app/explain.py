@@ -404,6 +404,18 @@ def _llm_rewrite(n: NoticeExtraction, base: Texts, lang: str) -> Optional[Texts]
 
 
 CACHE_FILE = Path(__file__).parent / "cache" / "explain.json"
+
+
+@lru_cache(maxsize=8)
+def _read_json(path: str, mtime: float) -> dict:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def load_cache(path: Path) -> dict:
+    """Parsed cache file, read again only when the file changes."""
+    if not path.exists():
+        return {}
+    return _read_json(str(path), path.stat().st_mtime)
 CACHE_MODEL = "gemma-4-31b-it"  # the model that wrote the stored sample explanations
 
 
@@ -422,9 +434,9 @@ def _sample_keys() -> dict[tuple, str]:
 def _cached(n: NoticeExtraction, lang: str) -> Optional[Texts]:
     """Pre-generated explanation for a built-in sample notice. Matched by form and reference no, or,
     when a photo misreads the reference no, by form, GSTIN and issue date."""
-    if not CACHE_FILE.exists():
+    data = load_cache(CACHE_FILE)
+    if not data:
         return None
-    data = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
     key = f"{n.form}|{n.reference_no}" if n.reference_no else None
     if key not in data:
         key = _sample_keys().get((n.form, n.gstin, n.issue_date))

@@ -214,7 +214,9 @@ def _sections(text: str, default: list[str]) -> list[str]:
 
 
 def confidence(found: list[bool], has_form: bool) -> float:
-    """Share of expected fields found; below 1.0 whenever any is missing."""
+    """Share of expected fields found; below 1.0 whenever any is missing.
+    No form found: 0.2. Form found: 0.3 floor plus up to 0.69, so a partial read tops out at 0.99
+    and only a complete read reaches 1.0."""
     if not has_form:
         return 0.2
     return round(0.3 + 0.69 * sum(found) / len(found), 2) if not all(found) else 1.0

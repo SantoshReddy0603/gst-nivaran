@@ -7,6 +7,7 @@ import logging
 import os
 import time
 from collections import defaultdict, deque
+from datetime import date
 from pathlib import Path
 from typing import Any, Optional
 
@@ -263,7 +264,6 @@ async def do_reconcile(request: Request) -> dict:
         notice_amount = _num(form.get("notice_amount"))
         pf, pt = form.get("period_from"), form.get("period_to")
         if isinstance(pf, str) and isinstance(pt, str) and pf and pt:
-            from datetime import date
             try:
                 period = (date.fromisoformat(pf), date.fromisoformat(pt))
             except ValueError:
@@ -280,7 +280,6 @@ async def do_reconcile(request: Request) -> dict:
             raise ApiError("no_reconciliation", f"Sample '{sid}' has no reconciliation data.", 404)
         meta = json.loads((SAMPLES / "meta.json").read_text())[sid]
         notice_amount = _num(body.get("notice_amount")) if "notice_amount" in body else meta["notice_amount"]
-        from datetime import date
         period = tuple(date.fromisoformat(x) for x in meta["period"])  # type: ignore[assignment]
         gstr2b = parse_gstr2b("gstr2b.json", (d / "gstr2b.json").read_bytes())
         books = parse_register("purchase_register.xlsx", (d / "purchase_register.xlsx").read_bytes())

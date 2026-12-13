@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import agent, kb, llm
-from .explain import (CITES, ISO_DATE, LANG_NAME, _LEAK, _sample_keys, build_citations, build_deadline, human_date,
+from .explain import (CITES, load_cache, ISO_DATE, LANG_NAME, _LEAK, _sample_keys, build_citations, build_deadline, human_date,
                       money, style_note)
 from .grounding import grounded
 from .models import NoticeExtraction
@@ -69,9 +69,9 @@ def _model_answer(n: NoticeExtraction, q: str, lang: str) -> Optional[str]:
 
 
 def _cached(n: NoticeExtraction, q: str, lang: str) -> Optional[dict]:
-    if not CACHE_FILE.exists():
+    data = load_cache(CACHE_FILE)
+    if not data:
         return None
-    data = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
     key = f"{n.form}|{n.reference_no}" if n.reference_no else None
     if key not in data:
         key = _sample_keys().get((n.form, n.gstin, n.issue_date))
