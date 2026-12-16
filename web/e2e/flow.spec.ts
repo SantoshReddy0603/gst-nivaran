@@ -45,6 +45,10 @@ for (const [name, vp] of Object.entries(sizes)) {
     await expect(page.getByTestId("reply-body")).toContainText("66,006");
     await expect(page.getByText("Draft for review with your CA before filing.").first()).toBeVisible();
     await shot("4-reply");
+    await page.getByRole("button", { name: "Download PDF" }).click();
+    await expect(page.getByText("Fill in the authorised signatory")).toBeVisible();
+    await page.getByLabel("Authorised signatory").fill("A. Kumar, Proprietor");
+    await page.getByLabel("Address").fill("12 Market Road, Pune");
     const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
     expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
 
@@ -129,7 +133,7 @@ test("share link opens read-only for the CA without any server call", async ({ p
   await expect(ca.getByTestId("share-notice")).toContainText("ASMT-10");
   await expect(ca.getByTestId("share-notice")).toContainText("Rs 66,006");
   await expect(ca.getByTestId("share-explains")).toContainText("Explains Rs 66,006 of Rs 66,006");
-  await expect(ca.getByTestId("share-rows").locator("tr")).toHaveCount(18);
+  await expect(ca.getByTestId("share-rows").locator("tr")).toHaveCount(20);
   await expect(ca.getByTestId("share-draft")).toContainText("66,006");
   expect(calls.some((c) => c.includes("#d="))).toBe(false);
 
@@ -223,7 +227,7 @@ test("DRC-01C goes to the mismatch with interest, supplier risk and an issues-fi
   await expect(page.getByTestId("explains")).toBeVisible();
   const issues = page.getByTestId("chip-issues");
   await expect(issues).toHaveAttribute("aria-pressed", "true");
-  await expect(issues).toContainText("(18)");
+  await expect(issues).toContainText("(20)");
   await expect(page.getByTestId("invoice-rows").locator("tr").first()).not.toContainText("Matched");
   await expect(page.getByTestId("interest")).toContainText("18% a year (Section 50(3))");
   await expect(page.getByTestId("interest")).toContainText("Interest applies only if this ITC was used to pay tax");

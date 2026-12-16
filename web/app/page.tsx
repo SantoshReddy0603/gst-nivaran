@@ -32,6 +32,7 @@ export default function Home() {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [step, setStep] = useState(0);
+  const [photo, setPhoto] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
   const upFile = useRef<File>(undefined);
@@ -71,13 +72,14 @@ export default function Home() {
 
   const onFile = (f: File | undefined) => {
     if (!f) return;
+    setPhoto(f.type.startsWith("image/"));
     run("upload", async () => extractFile((upFile.current = await prepareUpload(f)), getMyGstin()), undefined, undefined, true);
   };
 
   return (
     <div className="space-y-10">
       <section className="rounded-2xl bg-brand px-5 py-8 text-white sm:px-10 sm:py-12">
-        <h1 className="max-w-2xl text-3xl font-bold leading-tight sm:text-4xl">{t("tagline")}</h1>
+        <h1 className="max-w-2xl text-3xl font-bold leading-tight wrap-break-word sm:text-4xl">{t("tagline")}</h1>
         <p className="mt-4 max-w-2xl text-base text-white/85 sm:text-lg">{t("heroSub")}</p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <Button
@@ -99,7 +101,7 @@ export default function Home() {
       {busy && (
         <div role="status" className="space-y-2 rounded-lg bg-brand-soft p-3 text-sm font-medium text-brand-dark">
           {busy === "upload" ? (
-            [t("stepReading"), t("stepExplaining")].map((label, i) => (
+            [photo ? t("stepReadingPhoto") : t("stepReading"), t("stepExplaining")].map((label, i) => (
               <p key={i} className={`flex items-center gap-2 ${i > step ? "opacity-50" : ""}`}>
                 {i < step ? <Check className="h-4 w-4" aria-hidden /> : i === step ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <span className="h-4 w-4" />}
                 {i + 1}. {label}{i === step ? "..." : ""}
@@ -132,8 +134,14 @@ export default function Home() {
                   data-testid={`sample-${s.id}`}
                   className="flex h-full w-full cursor-pointer flex-col items-start gap-2 rounded-xl border border-line bg-white p-4 text-left shadow-sm transition hover:border-brand hover:shadow-md disabled:opacity-60"
                 >
-                  <Badge className="bg-accent-soft text-accent">{t("sample")}</Badge>
-                  <span className="text-lg font-bold text-brand">{s.form}</span>
+                  {s.id === "fake-notice" ? (
+                    <Badge className="bg-red-100 text-red-900">{t("sample")}</Badge>
+                  ) : s.id === "asmt10-itc" ? (
+                    <Badge className="bg-brand text-white">{t("startHere")}</Badge>
+                  ) : (
+                    <Badge className="bg-accent-soft text-accent">{t("sample")}</Badge>
+                  )}
+                  <span className={`text-lg font-bold ${s.id === "fake-notice" ? "text-red-800" : "text-brand"}`}>{s.id === "fake-notice" ? t("fakeTag") : s.form}</span>
                   <span className="text-sm text-muted">{s.title.replace(/^[^:]+:\s*/, "")}</span>
                   {busy === s.id && <Loader2 className="h-4 w-4 animate-spin text-brand" aria-label="Loading" />}
                 </button>

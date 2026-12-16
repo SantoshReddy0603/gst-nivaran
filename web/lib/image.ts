@@ -1,10 +1,14 @@
 const LIMIT = 4 * 1024 * 1024;
 
-// Shrinks photos below the 4 MB API limit. PDFs and small files pass through.
+const MAX_SIDE = 1600;
+
+// Shrinks photos to about 1600 px on the long side, which reads as well and uploads faster, and below the 4 MB
+// API limit. PDFs and small photos pass through.
 export async function prepareUpload(file: File): Promise<File> {
-  if (!file.type.startsWith("image/") || file.size <= LIMIT * 0.9) return file;
+  if (!file.type.startsWith("image/")) return file;
   const bmp = await createImageBitmap(file);
-  let scale = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+  if (Math.max(bmp.width, bmp.height) <= MAX_SIDE && file.size <= LIMIT * 0.9) return file;
+  let scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
   let quality = 0.85;
   for (let i = 0; i < 6; i++) {
     const c = document.createElement("canvas");

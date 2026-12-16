@@ -17,7 +17,9 @@ export function TimeLimitCard({ tl }: { tl: TimeLimit }) {
   const k = tl.status === "ok" ? LEVEL.green : tl.status === "barred" ? LEVEL.red : LEVEL.amber;
   const Icon = tl.status === "ok" ? CheckCircle2 : k.icon;
   const text = tl.status === "ok" && tl.order_deadline
-    ? t("tlOk").replace("{d}", fmtDate(tl.order_deadline, lang))
+    ? (tl.notice_deadline ? t("tlOkFull").replace("{n}", fmtDate(tl.notice_deadline, lang)) + " " : "") +
+      t("tlOk").replace("{d}", fmtDate(tl.order_deadline, lang)) +
+      (tl.order_extendable_to ? t("tlExtTo").replace("{e}", fmtDate(tl.order_extendable_to, lang)) : "") + "."
     : tl.status === "barred" ? t("tlBarred") : t("tlAskCa");
   return (
     <div data-testid="time-limit" data-status={tl.status} className={`flex items-start gap-3 rounded-xl border p-3 ${k.box}`}>
@@ -51,8 +53,8 @@ export function AuthenticityCard({ a }: { a: Authenticity }) {
   const Icon = k.icon;
   const lead = { green: "authGreen", amber: "authAmber", red: "authRed" } as const;
   const word = { green: "authOk", amber: "authCheck", red: "authBad" } as const;
-  return (
-    <Card data-testid="authenticity" data-level={a.level} className={`space-y-3 border ${k.box}`}>
+  const body = (
+    <>
       <div className="flex items-start gap-3">
         <Icon className={`mt-0.5 h-6 w-6 shrink-0 ${k.text}`} aria-hidden />
         <div>
@@ -65,7 +67,7 @@ export function AuthenticityCard({ a }: { a: Authenticity }) {
           <li key={c.id} className="text-sm">
             <span className={`mr-2 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${LEVEL[c.level].badge}`}>{t(word[c.level])}</span>
             <span className="font-medium">{t(`authc_${c.id}` as "authc_gstin_valid")}</span>
-            {c.evidence.length > 0 && (
+            {c.level !== "green" && c.evidence.length > 0 && (
               <span className="mt-1 block space-y-1">
                 {c.evidence.map((ev, i) => <Fragment key={i}><Evidence ev={ev} /><br /></Fragment>)}
               </span>
@@ -77,6 +79,18 @@ export function AuthenticityCard({ a }: { a: Authenticity }) {
         {t("authPortal")}{" "}
         {a.verify_rfn_url && <a href={a.verify_rfn_url} target="_blank" rel="noreferrer" className="font-medium text-brand underline">{t("authVerifyRfn")}</a>}
       </p>
-    </Card>
+    </>
   );
+  if (a.level === "green") {
+    return (
+      <details data-testid="authenticity" data-level="green" className={`rounded-xl border p-3 ${k.box}`}>
+        <summary className={`flex cursor-pointer items-center gap-2 text-sm font-semibold ${k.text}`}>
+          <Icon className="h-5 w-5 shrink-0" aria-hidden /> {t("authOneLine")}
+          <span className="ml-auto font-medium text-brand underline">{t("authDetails")}</span>
+        </summary>
+        <div className="mt-3 space-y-3">{body}</div>
+      </details>
+    );
+  }
+  return <Card data-testid="authenticity" data-level={a.level} className={`space-y-3 border ${k.box}`}>{body}</Card>;
 }

@@ -66,6 +66,7 @@ export interface TimeLimit {
   fy?: string | null;
   order_deadline?: string | null;
   notice_deadline?: string | null;
+  order_extendable_to?: string | null;
   extended?: boolean;
   reason?: string | null;
   ground?: string | null;
@@ -113,7 +114,8 @@ export type InvoiceStatus =
   | "missing_in_books"
   | "amount_mismatch"
   | "gstin_mismatch"
-  | "period_mismatch";
+  | "period_mismatch"
+  | "late_claim";
 
 export interface TaxLine {
   taxable: number;
@@ -198,6 +200,10 @@ export interface Reconciliation {
   rows: ReconRow[];
   suppliers: SupplierSummary[];
   interest?: InterestInfo;
+  pay_now?: {
+    heads: { head: "igst" | "cgst" | "sgst" | "cess"; tax: number; interest: number; total: number }[];
+    tax: number; interest: number; total: number; wait_days: number; wait_extra: number; form: string; as_of: string;
+  };
   not_checked?: { section: "isd" | "impg"; gstin: string; doc_no: string; doc_date: string | null; tax: number }[];
   ims?: { counts: Record<"accept" | "pending" | "reject_or_pending" | "none", number>; line: string; note: string; citation: Citation };
 }
@@ -241,7 +247,7 @@ export interface ModelInfo {
     best_win_rate_vs_base: number; served_live: boolean; note: string; train_rows?: number;
     local_eval?: { name: string; form_acc: number | null; field_acc: number; latency_ms: number }[]; local_eval_note?: string;
   };
-  app_eval?: { n: number; mode: string; form_acc: number; field_acc: number; model_used_rate: number; latency_ms: number; note: string };
+  app_eval?: { n: number; mode: string; form_acc: number; field_acc: number; model_used_rate: number; latency_ms: number; note: string; field_acc_before_shots?: number };
   pipeline?: string[];
   languages?: {
     dataset_id: string; source_dataset_id: string; rows: number; languages: string[]; credits: number;

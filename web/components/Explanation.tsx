@@ -6,14 +6,22 @@ import { hasVoice, speak, speechSupported, stopSpeech } from "@/lib/speech";
 import { tOr, useLang } from "@/lib/i18n";
 import { localizeDates } from "@/lib/utils";
 import { Button, Card, SectionTitle } from "./ui";
-import { ModelChip } from "./ModelChip";
+import { AdaptionChip, ModelChip } from "./ModelChip";
 
 const RULE = { ruleASMT10: 1, ruleDRC01A: 1, ruleDRC01: 1, ruleREG17: 1, ruleDRC01B: 1, ruleDRC01C: 1, ruleDRC07: 1 };
 
-export function ExplanationPanel({ e: raw, form, children }: { e: Ex; form: string | null; children?: React.ReactNode }) {
+export function ExplanationPanel({ e: raw, form, fake, children }: { e: Ex; form: string | null; fake?: boolean; children?: React.ReactNode }) {
   const { t, lang } = useLang();
   const L = (s: string) => localizeDates(s, lang);
-  const e: Ex = {
+  const e: Ex = fake ? {
+    ...raw,
+    headline: t("fakeHeadline"),
+    what_it_means: t("fakeWhat"),
+    if_ignored: t("fakeIgnored"),
+    steps: [t("fakeStep1"), t("fakeStep2"), t("fakeStep3"), t("fakeStep4")],
+    documents_needed: [],
+    citations: [],
+  } : {
     ...raw,
     headline: L(raw.headline),
     what_it_means: L(raw.what_it_means),
@@ -22,7 +30,7 @@ export function ExplanationPanel({ e: raw, form, children }: { e: Ex; form: stri
     documents_needed: raw.documents_needed.map(L),
   };
   const ruleKey = "rule" + (form ?? "").replace("-", "");
-  const rule = raw.deadline.rule && tOr(t, lang, ruleKey in RULE ? ruleKey : "ruleDefault", L(raw.deadline.rule));
+  const rule = !fake && raw.deadline.rule && tOr(t, lang, ruleKey in RULE ? ruleKey : "ruleDefault", L(raw.deadline.rule));
   const supported = useSyncExternalStore(() => () => {}, speechSupported, () => false);
   const [playing, setPlaying] = useState(false);
   const [noVoice, setNoVoice] = useState(false);
@@ -57,6 +65,7 @@ export function ExplanationPanel({ e: raw, form, children }: { e: Ex; form: stri
             </Button>
           )}
         </div>
+        {fake && <p role="alert" data-testid="fake-warning" className="mb-2 rounded-lg bg-red-50 p-2 text-sm font-semibold text-red-800">{t("authRed")}</p>}
         {noVoice && <p role="note" className="mb-2 rounded-lg bg-accent-soft p-2 text-xs text-accent">{t("noVoice")}</p>}
         <p className="text-lg font-semibold leading-snug">{e.headline}</p>
         <p className="mt-3 text-sm leading-relaxed text-ink/90">{e.what_it_means}</p>
@@ -65,9 +74,9 @@ export function ExplanationPanel({ e: raw, form, children }: { e: Ex; form: stri
           <p>{e.if_ignored}</p>
         </div>
         {rule && <p className="mt-3 text-sm text-muted">{rule}</p>}
-        {raw.deadline.estimated && <p className="mt-1 text-xs text-muted" data-testid="dl-estimated">{t("dlEstimated")}</p>}
-        {raw.deadline.from_issue && <p className="mt-1 text-xs text-muted" data-testid="dl-from-issue">{t("dlFromIssue")}</p>}
-        <div className="mt-3"><ModelChip kind="explain" model={raw.model} /></div>
+        {!fake && raw.deadline.estimated && <p className="mt-1 text-xs text-muted" data-testid="dl-estimated">{t("dlEstimated")}</p>}
+        {!fake && raw.deadline.from_issue && <p className="mt-1 text-xs text-muted" data-testid="dl-from-issue">{t("dlFromIssue")}</p>}
+        <div className="mt-3 flex flex-wrap gap-2"><ModelChip kind="explain" model={raw.model} /><AdaptionChip /></div>
       </Card>
       {children}
       <Card>
@@ -81,7 +90,7 @@ export function ExplanationPanel({ e: raw, form, children }: { e: Ex; form: stri
           ))}
         </ol>
       </Card>
-      <Card>
+      {e.documents_needed.length > 0 && <Card>
         <SectionTitle>{t("documents")}</SectionTitle>
         <ul className="list-disc space-y-1 pl-5 text-sm">
           {e.documents_needed.map((d, i) => <li key={i}>{d}</li>)}
@@ -100,7 +109,7 @@ export function ExplanationPanel({ e: raw, form, children }: { e: Ex; form: stri
             </ul>
           </>
         )}
-      </Card>
+      </Card>}
     </div>
   );
 }

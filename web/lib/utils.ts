@@ -82,3 +82,12 @@ export function download(name: string, data: Blob | string, type = "text/plain")
 export function modelLabel(m: string): string {
   return m.startsWith("stack/") ? `gemma-4-31b-it (Adaption stack ${m.slice(6)})` : m;
 }
+
+// Supplier names come in capitals from the portal; show them as words. Short forms such as LLP, PVT and LTD stay capital.
+export function titleCase(name: string): string {
+  if (name !== name.toUpperCase()) return name;
+  return name
+    .toLowerCase()
+    .replace(/(^|[\s(&./-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase())
+    .replace(/\b(Llp|Pvt|Ltd|Co|Huf|Opc|Ii|Iii)\b/g, (w) => (w === "Co" ? "Co" : w.toUpperCase()));
+}

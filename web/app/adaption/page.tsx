@@ -25,6 +25,10 @@ export default function AdaptionPage() {
   const stack = m.adaption.stack;
   const lg = m.languages;
   const ft = m.finetune;
+  const ae = m.app_eval;
+  const base2b = ft?.local_eval?.find((x) => x.name.endsWith("base"));
+  const lora2b = ft?.local_eval?.find((x) => x.name.includes("LoRA"));
+  const hosted = m.eval?.find((x) => x.name.startsWith("gemma-4-31b"));
 
   return (
     <div className="space-y-8">
@@ -32,6 +36,28 @@ export default function AdaptionPage() {
         <h1 className="text-2xl font-bold">{t("adnTitle")}</h1>
         <p className="mt-1 text-sm text-muted">{t("adnSub")}</p>
       </div>
+
+      {(ae?.field_acc_before_shots != null || base2b) && (
+        <section aria-labelledby="adn-ba" data-testid="before-after">
+          <SectionTitle id="adn-ba">{t("adnBeforeAfter")}</SectionTitle>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {ae?.field_acc_before_shots != null && (
+              <Card className="space-y-1 text-sm">
+                <p className="font-semibold">{t("adnBaShots")}</p>
+                <p className="text-3xl font-bold text-brand">{ae.field_acc_before_shots.toFixed(3)} <span className="text-muted">&rarr;</span> {ae.field_acc.toFixed(3)}</p>
+                <p className="text-muted">{t("adnBaShotsNote").replace("{n}", String(ae.n))}</p>
+              </Card>
+            )}
+            {base2b && lora2b && (
+              <Card className="space-y-1 text-sm">
+                <p className="font-semibold">{t("adnBaLora")}</p>
+                <p className="text-3xl font-bold text-brand">{base2b.field_acc.toFixed(3)} <span className="text-muted">&rarr;</span> {lora2b.field_acc.toFixed(3)}</p>
+                <p className="text-muted">{t("adnBaLoraNote").replace("{h}", hosted ? hosted.field_acc.toFixed(3) : "-")}</p>
+              </Card>
+            )}
+          </div>
+        </section>
+      )}
 
       {stack && (
         <section aria-labelledby="adn-stack">
@@ -101,9 +127,6 @@ export default function AdaptionPage() {
             <p className="text-sm" data-testid="judge-all">
               {t("adnJudgeAll")} <strong>{lg.judge.all.score_translated_rows.toFixed(1)} / {lg.judge.scale}</strong> ({lg.judge.all.scored_rows} {t("adnRowsScored")}) ·{" "}
               <span className="font-mono text-xs" title={lg.judge.all.custom_eval_id}>{short(lg.judge.all.custom_eval_id)}</span>
-            </p>
-            <p className="text-sm text-muted" data-testid="judge-orig">
-              {t("adnJudgeOrig").replace("{s}", lg.judge.all.score_original_rows.toFixed(1)).replace("{n}", String(lg.judge.scale))}
             </p>
             {lg.judge.per_language.length === 0 ? (
               <p className="text-sm text-muted" data-testid="judge-pending">{t("adnJudgePending")}</p>

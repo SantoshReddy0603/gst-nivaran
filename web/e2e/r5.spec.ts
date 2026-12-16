@@ -81,7 +81,7 @@ for (const [w, vp] of Object.entries(sizes)) {
     const zip = await JSZip.loadAsync(fs.readFileSync((await dl.path())!));
     expect(Object.keys(zip.files).sort()).toEqual(["README.txt", "mismatches.csv", "reply-ASMT-11.pdf", "supplier-messages.txt"]);
     expect(await zip.file("README.txt")!.async("string")).toContain("Reply due:");
-    expect((await zip.file("mismatches.csv")!.async("string")).split("\n").length).toBe(1 + 18);
+    expect((await zip.file("mismatches.csv")!.async("string")).split("\n").length).toBe(1 + 20);
   });
 }
 

@@ -8,6 +8,7 @@ const WHY: Record<string, TKey> = {
   period_mismatch: "imsWhyPeriod",
   missing_in_books: "imsWhyMissingBooks",
   missing_in_2b: "imsWhyMissing2b",
+  late_claim: "imsWhyLate",
 };
 
 const NOTE: Record<string, TKey> = {
@@ -21,6 +22,7 @@ const NOTE: Record<string, TKey> = {
   cn_not_in_books: "noteCn",
   dn_not_in_books: "noteDn",
   not_in_books: "noteNotInBooks",
+  late_claim: "noteLate",
 };
 
 // The API writes row notes and IMS reasons in English; show them in the chosen language.

@@ -51,6 +51,10 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
 
   async function pdf() {
     if (!draft) return;
+    if (!tp.signatory.trim() || !tp.address.trim()) {
+      setErr(t("pdfNeedFields"));
+      return;
+    }
     setPdfBusy(true);
     setErr("");
     try {

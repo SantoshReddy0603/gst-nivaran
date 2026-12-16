@@ -31,7 +31,7 @@ for (const [w, vp] of Object.entries(sizes)) {
     test(`adaption page lists datasets, judge scores and the artifact map (${w}, ${lang})`, async ({ page }) => {
       await setup(page, lang, vp);
       await page.goto("/how-it-works");
-      await page.locator('a[href="/adaption"]').click();
+      await page.getByRole("main").locator('a[href="/adaption"]').first().click();
       await expect(page.getByTestId("stack-id")).toContainText("a41d1eff-1068-4843-b652-24f806786781");
       await expect(page.getByTestId("judge-all")).toContainText("/ 10");
       // no page-wide sideways cut: wide tables scroll inside their own box

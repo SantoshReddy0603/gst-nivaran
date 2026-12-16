@@ -56,6 +56,7 @@ export default function NoticePage() {
   // edited details change the explanation inputs, so cached explanations are dropped
   const save = (n: NoticeExtraction) => updateNotice(id, { notice: n, explanations: {} });
   const failed = err && err.lang === lang ? err.msg : "";
+  const fake = rec.notice.authenticity?.level === "red";
 
   return (
     <div className="space-y-5">
@@ -68,8 +69,8 @@ export default function NoticePage() {
         </p>
       )}
       {rec.notice.authenticity && <AuthenticityCard a={rec.notice.authenticity} />}
-      {rec.notice.time_limit && <TimeLimitCard tl={rec.notice.time_limit} />}
-      <NoticeNav id={id} current="notice" noRecon={rec.hasRecon === false} />
+      {rec.notice.time_limit && !fake && <TimeLimitCard tl={rec.notice.time_limit} />}
+      <NoticeNav id={id} current="notice" noRecon={rec.hasRecon === false} noReply={fake} />
       <div className="grid gap-5 lg:grid-cols-[1fr_1fr]">
         <div className="min-w-0 space-y-4 lg:order-2">
           {failed && !ex ? (
@@ -79,8 +80,8 @@ export default function NoticePage() {
               <Skeleton className="h-6 w-3/4" /><Skeleton /><Skeleton /><Skeleton className="w-2/3" /><Skeleton className="h-24" />
             </Card>
           ) : (
-            <ExplanationPanel key={ex.lang + ex.headline} e={ex} form={rec.notice.form}>
-              <AskCard notice={rec.notice} sampleId={sampleId} reconciliation={rec.reconciliation} />
+            <ExplanationPanel key={ex.lang + ex.headline} e={ex} form={rec.notice.form} fake={fake}>
+              <AskCard notice={rec.notice} sampleId={sampleId} reconciliation={rec.reconciliation} fake={fake} />
             </ExplanationPanel>
           )}
         </div>
@@ -91,7 +92,13 @@ export default function NoticePage() {
       <div className="flex flex-col gap-3 sm:flex-row">
         {rec.hasOutward && <LinkButton href="/outward?sample=1" size="lg">{t("checkOutward")}</LinkButton>}
         {rec.hasRecon !== false && <LinkButton href={`/notice/${id}/reconcile`} size="lg">{t("findMismatch")}</LinkButton>}
-        <LinkButton href={`/notice/${id}/reply`} size="lg" variant={rec.hasRecon === false && !rec.hasOutward ? "primary" : "outline"}>{t("draftReply")}</LinkButton>
+        {fake ? (
+          <a data-testid="fake-check-portal" href={rec.notice.authenticity?.verify_rfn_url ?? "https://services.gst.gov.in"} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-red-700 px-6 text-base font-semibold text-white hover:bg-red-800">
+            {t("fakeNoPay")}
+          </a>
+        ) : (
+          <LinkButton href={`/notice/${id}/reply`} size="lg" variant={rec.hasRecon === false && !rec.hasOutward ? "primary" : "outline"}>{t("draftReply")}</LinkButton>
+        )}
       </div>
     </div>
   );

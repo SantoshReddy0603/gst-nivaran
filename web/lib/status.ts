@@ -7,8 +7,9 @@ export const STATUS: Record<InvoiceStatus, { label: string; cls: string }> = {
   amount_mismatch: { label: "Amount mismatch", cls: "bg-amber-100 text-amber-900" },
   gstin_mismatch: { label: "Wrong GSTIN", cls: "bg-orange-100 text-orange-900" },
   period_mismatch: { label: "Period mismatch", cls: "bg-violet-100 text-violet-900" },
+  late_claim: { label: "Late claim", cls: "bg-red-100 text-red-900" },
 };
 
 export const STATUS_ORDER: InvoiceStatus[] = [
-  "missing_in_2b", "amount_mismatch", "gstin_mismatch", "period_mismatch", "missing_in_books", "matched",
+  "missing_in_2b", "amount_mismatch", "gstin_mismatch", "period_mismatch", "late_claim", "missing_in_books", "matched",
 ];

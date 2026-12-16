@@ -8,7 +8,7 @@ import { downloadImsCsv, downloadReconCsv } from "@/lib/csv";
 import { supplierMessage, supplierMessages, type Tone } from "@/lib/capack";
 import { updateNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
-import { download, fmtDate, inr, isoToday, monthLabel } from "@/lib/utils";
+import { download, fmtDate, inr, isoToday, monthLabel, titleCase } from "@/lib/utils";
 import { Badge, Button, Card, SectionTitle } from "./ui";
 
 type SortKey = "status" | "supplier_name" | "invoice_no" | "invoice_date" | "itc_at_risk";
@@ -102,6 +102,85 @@ function LateClaim({ x }: { x: ReconRow }) {
   return <Badge className="bg-red-100 text-red-900" title={t("lateClaimNote").replace("{p}", p)}>{t("lateClaim")}</Badge>;
 }
 
+function SupplierMsg({ msg }: { msg: string }) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-2 rounded-lg bg-paper p-2 text-sm text-muted">
+      <p data-testid="supplier-message" className={open ? "whitespace-pre-line" : "line-clamp-3"}>{msg}</p>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-1 cursor-pointer text-xs font-semibold text-brand underline">
+        {open ? t("showLess") : t("showMore")}
+      </button>
+    </div>
+  );
+}
+
+function PayNowPanel({ r }: { r: Reconciliation }) {
+  const { t } = useLang();
+  const [copied, setCopied] = useState(false);
+  const p = r.pay_now;
+  if (!p || p.total <= 0) return null;
+  const text = p.heads.map((h) => `${h.head.toUpperCase()}\t${h.tax.toFixed(2)}\t${h.interest.toFixed(2)}`).join("\n");
+  return (
+    <Card data-testid="pay-now">
+      <SectionTitle>{t("payNowTitle")}</SectionTitle>
+      <p className="mt-1 text-sm text-muted">{t("payNowIntro").replace("{f}", p.form)}</p>
+      <ul className="mt-3 space-y-2 sm:hidden">
+        {[...p.heads.map((h) => ({ k: h.head, tax: h.tax, interest: h.interest, total: h.total })), { k: "total", tax: p.tax, interest: p.interest, total: p.total }].map((h) => (
+          <li key={h.k} className={`rounded-lg border border-line p-3 text-sm ${h.k === "total" ? "bg-paper font-bold" : ""}`}>
+            <p className="font-semibold uppercase">{h.k === "total" ? t("payNowTotal") : h.k}</p>
+            {([["payNowTax", h.tax], ["payNowInterest", h.interest], ["payNowTotal", h.total]] as const).map(([k, v]) => (
+              <p key={k} className="flex justify-between gap-2"><span className="text-muted">{t(k)}</span><span className="whitespace-nowrap">{inr(v)}</span></p>
+            ))}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 hidden overflow-x-auto sm:block">
+        <table className="w-full text-sm">
+          <thead className="bg-paper text-xs uppercase text-muted">
+            <tr>
+              <th scope="col" className="px-3 py-2 text-left">{t("payNowHead")}</th>
+              <th scope="col" className="px-3 py-2 text-right">{t("payNowTax")}</th>
+              <th scope="col" className="px-3 py-2 text-right">{t("payNowInterest")}</th>
+              <th scope="col" className="px-3 py-2 text-right">{t("payNowTotal")}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {p.heads.map((h) => (
+              <tr key={h.head}>
+                <td className="px-3 py-2 font-medium uppercase">{h.head}</td>
+                <td className="px-3 py-2 text-right">{inr(h.tax)}</td>
+                <td className="px-3 py-2 text-right">{inr(h.interest)}</td>
+                <td className="px-3 py-2 text-right font-semibold">{inr(h.total)}</td>
+              </tr>
+            ))}
+            <tr className="bg-paper font-bold">
+              <td className="px-3 py-2">{t("payNowTotal")}</td>
+              <td className="px-3 py-2 text-right">{inr(p.tax)}</td>
+              <td className="px-3 py-2 text-right">{inr(p.interest)}</td>
+              <td className="px-3 py-2 text-right">{inr(p.total)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-sm text-muted">{t("payNowSaving").replace("{n}", String(p.wait_days)).replace("{a}", inr(p.wait_extra))}</p>
+      <div className="mt-3">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={async () => {
+            try { await navigator.clipboard.writeText(text); } catch {}
+            setCopied(true);
+          }}
+        >
+          {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />} {copied ? t("payNowCopied") : t("payNowCopy")}
+        </Button>
+      </div>
+      <p className="mt-2 text-xs text-muted">{t("payNowNote")}</p>
+    </Card>
+  );
+}
+
 function InterestPanel({ r }: { r: Reconciliation }) {
   const { t, lang } = useLang();
   const i = r.interest;
@@ -140,7 +219,7 @@ function InterestPanel({ r }: { r: Reconciliation }) {
             </table>
           </div>
           <p className="mt-3 text-sm text-muted">
-            <strong>{t("interestUsedOnly")}</strong> {t(basis[i.basis])} {t("interestEstimate")}{" "}
+            <strong>{t("interestUsedOnly")}</strong> {t(basis[i.basis])} {t("interestEstimate")} {t("interestQrmp")}{" "}
             <a href={i.citation.url} target="_blank" rel="noreferrer" className="font-medium text-brand underline">{i.citation.label}</a>
           </p>
         </>
@@ -195,7 +274,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
 
   const head = (key: SortKey, label: string, right?: boolean) => (
     <th scope="col" aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"} className={`px-3 py-2 ${right ? "text-right" : "text-left"}`}>
-      <button className="inline-flex cursor-pointer items-center gap-1 font-semibold" onClick={() => setSort({ key, dir: sort.key === key ? (sort.dir === 1 ? -1 : 1) : 1 })}>
+      <button className="inline-flex cursor-pointer items-center gap-1 font-semibold uppercase" onClick={() => setSort({ key, dir: sort.key === key ? (sort.dir === 1 ? -1 : 1) : 1 })}>
         {label}
         {sort.key === key && (sort.dir === 1 ? <ArrowUp className="h-3 w-3" aria-hidden /> : <ArrowDown className="h-3 w-3" aria-hidden />)}
       </button>
@@ -231,14 +310,15 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
       </Card>
 
       {s.late_claims && s.late_claims.count > 0 && (
-        <p className="rounded-lg bg-red-50 p-3 text-sm font-medium text-red-900" data-testid="late-claims">
+        <button type="button" onClick={() => setFilter("late_claim")} data-testid="late-claims" className="block w-full cursor-pointer rounded-lg bg-red-50 p-3 text-left text-sm font-medium text-red-900 hover:bg-red-100">
           {t("lateClaimsSummary").replace("{n}", String(s.late_claims.count)).replace("{a}", inr(s.late_claims.itc))}
-        </p>
+        </button>
       )}
 
       <ImsPanel r={r} />
       <NotChecked r={r} />
       <InterestPanel r={r} />
+      <PayNowPanel r={r} />
 
       <section aria-labelledby="inv-h">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -271,7 +351,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
               {rows.map((x, i) => (
                 <tr key={x.invoice_no + i} title={rowNote(t, x)}>
                   <td className="px-3 py-2"><div className="flex flex-wrap gap-1"><StatusBadge s={x.status} /><DocBadge x={x} /><LateClaim x={x} /></div></td>
-                  <td className="px-3 py-2"><p className="font-medium">{x.supplier_name}</p><p className="text-xs text-muted">{x.supplier_gstin}</p>{x.gstr2b_gstin && x.gstr2b_gstin !== x.supplier_gstin && <p className="text-xs text-orange-800">In 2B under {x.gstr2b_gstin}</p>}</td>
+                  <td className="px-3 py-2"><p className="font-medium">{titleCase(x.supplier_name)}</p><p className="text-xs text-muted">{x.supplier_gstin}</p>{x.gstr2b_gstin && x.gstr2b_gstin !== x.supplier_gstin && <p className="text-xs text-orange-800">In 2B under {x.gstr2b_gstin}</p>}</td>
                   <td className="px-3 py-2">{x.invoice_no}</td>
                   <td className="whitespace-nowrap px-3 py-2">{fmtDate(x.invoice_date, lang)}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-right">{inr(cell(x) ? cell(x)!.igst + cell(x)!.cgst + cell(x)!.sgst + cell(x)!.cess : 0)}</td>
@@ -290,7 +370,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
                 <div className="flex flex-wrap gap-1"><StatusBadge s={x.status} /><DocBadge x={x} /><LateClaim x={x} /><ImsBadge x={x} /></div>
                 <span className={`font-semibold ${x.itc_at_risk ? "text-red-700" : "text-muted"}`}>{inr(x.itc_at_risk)}</span>
               </div>
-              <p className="mt-2 font-medium">{x.supplier_name}</p>
+              <p className="mt-2 font-medium">{titleCase(x.supplier_name)}</p>
               {x.gstr2b_gstin && x.gstr2b_gstin !== x.supplier_gstin && <p className="text-xs text-orange-800">Books: {x.supplier_gstin}. GSTR-2B: {x.gstr2b_gstin}</p>}
               <p className="text-xs text-muted">{x.invoice_no} &middot; {fmtDate(x.invoice_date, lang)}</p>
               <p className="mt-1 text-xs text-muted">{rowNote(t, x)}</p>
@@ -333,12 +413,12 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
                 <li key={sp.gstin} className="rounded-xl border border-line bg-white p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="flex flex-wrap items-center gap-2 font-semibold">{sp.name} <RiskBadge sp={sp} /></p>
+                      <p className="flex flex-wrap items-center gap-2 font-semibold">{titleCase(sp.name)} <RiskBadge sp={sp} /></p>
                       <p className="text-xs text-muted">{(sp.gstins ?? [sp.gstin]).join(", ")} &middot; {sp.invoices} {sp.invoices > 1 ? t("invoices") : t("invoice")}</p>
                     </div>
                     <p className="font-bold text-red-700">{inr(sp.itc_at_risk)}</p>
                   </div>
-                  <p data-testid="supplier-message" className="mt-2 line-clamp-3 rounded-lg bg-paper p-2 text-sm text-muted" title={msg}>{msg}</p>
+                  <SupplierMsg msg={msg} />
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <a
                       href={`https://wa.me/?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer"

@@ -6,6 +6,7 @@ import { useLang } from "@/lib/i18n";
 import { localizeDates, modelLabel } from "@/lib/utils";
 import type { Answer, NoticeExtraction, Reconciliation } from "@/lib/types";
 import { Button, Card, SectionTitle } from "./ui";
+import { AdaptionChip } from "./ModelChip";
 
 // the suggested questions go to the server in English, which is also how the demo answers are stored
 const SUGGESTED = [
@@ -14,7 +15,9 @@ const SUGGESTED = [
   { key: "askQ3", q: "What happens if I ignore it?" },
 ] as const;
 
-export function AskCard({ notice, sampleId, reconciliation }: { notice: NoticeExtraction; sampleId?: string; reconciliation?: Reconciliation }) {
+const REAL_Q = { key: "askQReal", q: "Is this notice real?" } as const;
+
+export function AskCard({ notice, sampleId, reconciliation, fake }: { notice: NoticeExtraction; sampleId?: string; reconciliation?: Reconciliation; fake?: boolean }) {
   const { t, lang } = useLang();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,8 +41,9 @@ export function AskCard({ notice, sampleId, reconciliation }: { notice: NoticeEx
   return (
     <Card data-testid="ask-card">
       <SectionTitle id="ask-h">{t("askTitle")}</SectionTitle>
+      <div className="-mt-2 mb-3"><AdaptionChip /></div>
       <div className="mb-3 flex flex-wrap gap-2">
-        {SUGGESTED.map((s) => (
+        {SUGGESTED.map((s) => (s.key === "askQ2" && fake ? REAL_Q : s)).map((s) => (
           <button
             key={s.key} type="button" disabled={busy} onClick={() => { setText(""); send(s.q); }}
             className="min-h-9 cursor-pointer rounded-full border border-line px-3 text-sm text-brand hover:bg-brand-soft disabled:opacity-60"

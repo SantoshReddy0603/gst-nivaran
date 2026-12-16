@@ -9,9 +9,18 @@ import { OfflineShell } from "@/components/OfflineShell";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://gst-nivaran.vercel.app"),
   title: "GST Nivaran: understand your GST notice",
   description: "Understand your GST notice. Find the mismatch. Reply on time.",
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    title: "GST Nivaran: understand your GST notice",
+    description: "Understand your GST notice. Find the mismatch. Reply on time.",
+    siteName: "GST Nivaran",
+    type: "website",
+    images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "GST Nivaran" }],
+  },
+  twitter: { card: "summary", title: "GST Nivaran: understand your GST notice", images: ["/icon-512.png"] },
   icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
 };
 

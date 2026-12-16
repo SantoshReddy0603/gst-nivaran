@@ -18,7 +18,7 @@ for (const [w, vp] of Object.entries(sizes)) {
       await setup(page, lang, vp);
       await page.goto("/");
       await page.getByTestId("sample-asmt10-itc").click();
-      await expect(page.getByTestId("chip-read")).toContainText("gst-nivaran", { timeout: 30_000 });
+      await expect(page.getByTestId("chip-read")).toHaveAttribute("title", /gst-nivaran/, { timeout: 30_000 });
       await expect(page.getByTestId("chip-explain")).toContainText("gemma-4-31b-it");
       await page.getByTestId("ask-card").getByRole("button").first().click();
       // a question outside the recorded cache goes to the live model, which may fall back to rules

@@ -20,6 +20,10 @@ for (const [w, vp] of Object.entries(sizes)) {
       await page.getByTestId("sample-fake-notice").click();
       await expect(page.getByTestId("authenticity")).toHaveAttribute("data-level", "red", { timeout: 30_000 });
       await expect(page.getByTestId("authenticity").locator("mark").first()).toBeVisible();
+      await expect(page.getByTestId("time-limit")).toHaveCount(0);
+      await expect(page.getByTestId("days-left")).toHaveCount(0);
+      await expect(page.getByTestId("fake-check-portal")).toHaveAttribute("href", /gst\.gov\.in/);
+      await expect(page.getByRole("link", { name: /Draft reply|जवाब का मसौदा/ })).toHaveCount(0);
       await page.screenshot({ path: `${SHOTS}/r6-p2-${w}-${lang}-fake-notice.png`, fullPage: true });
       await page.goto(page.url() + "/reply");
       await expect(page.getByTestId("auth-blocked")).toBeVisible();

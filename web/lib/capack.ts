@@ -1,16 +1,17 @@
 import type { Reconciliation, ReplyDraft, StoredNotice, SupplierSummary } from "./types";
 import { reconCsv } from "./csv";
 import { replyPdf } from "./api";
-import { fmtDate, inr } from "./utils";
+import { fmtDate, inr, titleCase } from "./utils";
 
 export type Tone = "polite" | "firm";
 
 export function supplierMessage(sp: SupplierSummary, tone: Tone = "polite", lang: "en" | "hi" = "en"): string {
-  return sp.messages?.[lang]?.[tone] ?? sp.message;
+  // the portal gives names in capitals; the message reads better with the same title case as the list
+  return (sp.messages?.[lang]?.[tone] ?? sp.message).split(sp.name).join(titleCase(sp.name));
 }
 
 export function supplierMessages(r: Reconciliation, tone: Tone = "polite", lang: "en" | "hi" = "en"): string {
-  return r.suppliers.map((sp) => `To: ${sp.name} (${sp.gstin})\n\n${supplierMessage(sp, tone, lang)}`).join("\n\n------------------------------\n\n");
+  return r.suppliers.map((sp) => `To: ${titleCase(sp.name)} (${sp.gstin})\n\n${supplierMessage(sp, tone, lang)}`).join("\n\n------------------------------\n\n");
 }
 
 const slug = (s: string | null | undefined) => (s ?? "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
