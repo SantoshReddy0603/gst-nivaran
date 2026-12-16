@@ -309,6 +309,15 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
         <p className="mt-1 text-sm text-muted">{t("tracedPct").replace("{p}", String(pct))}</p>
       </Card>
 
+      <Card data-testid="todo">
+        <SectionTitle>{t("todoTitle")}</SectionTitle>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
+          {r.pay_now && r.pay_now.total > 0 && <li>{t("todoPay").replace("{a}", inr(r.pay_now.total)).replace("{f}", r.pay_now.form)}</li>}
+          {r.suppliers.length > 0 && <li>{t("todoChase").replace("{n}", String(r.suppliers.length))}</li>}
+          <li>{t("todoReply").replace("{a}", inr(explained))}</li>
+        </ol>
+      </Card>
+
       {s.late_claims && s.late_claims.count > 0 && (
         <button type="button" onClick={() => setFilter("late_claim")} data-testid="late-claims" className="block w-full cursor-pointer rounded-lg bg-red-50 p-3 text-left text-sm font-medium text-red-900 hover:bg-red-100">
           {t("lateClaimsSummary").replace("{n}", String(s.late_claims.count)).replace("{a}", inr(s.late_claims.itc))}

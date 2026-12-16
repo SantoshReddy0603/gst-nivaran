@@ -78,7 +78,8 @@ export default function Home() {
 
   return (
     <div className="space-y-10">
-      <section className="rounded-2xl bg-brand px-5 py-8 text-white sm:px-10 sm:py-12">
+      <section className="rounded-2xl bg-brand px-5 py-8 text-white sm:px-10 sm:py-12 lg:grid lg:grid-cols-[1fr_340px] lg:items-center lg:gap-10">
+        <div>
         <h1 className="max-w-2xl text-3xl font-bold leading-tight wrap-break-word sm:text-4xl">{t("tagline")}</h1>
         <p className="mt-4 max-w-2xl text-base text-white/85 sm:text-lg">{t("heroSub")}</p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -96,6 +97,19 @@ export default function Home() {
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {t("privacy")}
         </p>
         <p className="mt-2 text-sm text-white/80" data-testid="impact">{t("impactStat")}</p>
+        </div>
+        <div aria-hidden className="hidden rounded-xl bg-white p-5 text-ink shadow-lg lg:block" data-testid="hero-preview">
+          <p className="text-xs font-semibold uppercase text-muted">{t("previewTitle")}</p>
+          <p className="mt-2 text-2xl font-bold">Rs 66,006</p>
+          <p className="text-sm text-muted">{t("previewOf")}</p>
+          <ol className="mt-4 space-y-2 text-sm">
+            {(["previewS1", "previewS2", "previewS3"] as const).map((k, i) => (
+              <li key={k} className="flex items-center gap-2">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">{i + 1}</span>{t(k)}
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
       {busy && (

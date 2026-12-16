@@ -80,25 +80,24 @@ export default function NoticePage() {
               <Skeleton className="h-6 w-3/4" /><Skeleton /><Skeleton /><Skeleton className="w-2/3" /><Skeleton className="h-24" />
             </Card>
           ) : (
-            <ExplanationPanel key={ex.lang + ex.headline} e={ex} form={rec.notice.form} fake={fake}>
-              <AskCard notice={rec.notice} sampleId={sampleId} reconciliation={rec.reconciliation} fake={fake} />
-            </ExplanationPanel>
+            <ExplanationPanel key={ex.lang + ex.headline} e={ex} form={rec.notice.form} fake={fake} />
           )}
         </div>
         <div className="min-w-0 space-y-4 lg:order-1">
-          <FieldsTable key={JSON.stringify(rec.notice)} n={rec.notice} onSave={save} />
+          <FieldsTable key={JSON.stringify(rec.notice)} n={rec.notice} onSave={save} estimateHref={rec.hasRecon !== false && !fake ? `/notice/${id}/reconcile` : undefined} />
+          <AskCard notice={rec.notice} sampleId={sampleId} reconciliation={rec.reconciliation} fake={fake} />
+          <div className="flex flex-col gap-3">
+            {rec.hasOutward && <LinkButton href="/outward?sample=1" size="lg">{t("checkOutward")}</LinkButton>}
+            {rec.hasRecon !== false && <LinkButton href={`/notice/${id}/reconcile`} size="lg">{t("findMismatch")}</LinkButton>}
+            {fake ? (
+              <a data-testid="fake-check-portal" href={rec.notice.authenticity?.verify_rfn_url ?? "https://services.gst.gov.in"} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-red-700 px-6 text-base font-semibold text-white hover:bg-red-800">
+                {t("fakeNoPay")}
+              </a>
+            ) : (
+              <LinkButton href={`/notice/${id}/reply`} size="lg" variant={rec.hasRecon === false && !rec.hasOutward ? "primary" : "outline"}>{t("draftReply")}</LinkButton>
+            )}
+          </div>
         </div>
-      </div>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        {rec.hasOutward && <LinkButton href="/outward?sample=1" size="lg">{t("checkOutward")}</LinkButton>}
-        {rec.hasRecon !== false && <LinkButton href={`/notice/${id}/reconcile`} size="lg">{t("findMismatch")}</LinkButton>}
-        {fake ? (
-          <a data-testid="fake-check-portal" href={rec.notice.authenticity?.verify_rfn_url ?? "https://services.gst.gov.in"} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-red-700 px-6 text-base font-semibold text-white hover:bg-red-800">
-            {t("fakeNoPay")}
-          </a>
-        ) : (
-          <LinkButton href={`/notice/${id}/reply`} size="lg" variant={rec.hasRecon === false && !rec.hasOutward ? "primary" : "outline"}>{t("draftReply")}</LinkButton>
-        )}
       </div>
     </div>
   );

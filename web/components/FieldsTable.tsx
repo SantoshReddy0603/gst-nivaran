@@ -19,7 +19,7 @@ const DISC: Record<string, string> = {
   "Returns not filed for a continuous period of six months": "discNonfiling",
 };
 
-export function FieldsTable({ n, onSave }: { n: NoticeExtraction; onSave: (n: NoticeExtraction) => void }) {
+export function FieldsTable({ n, onSave, estimateHref }: { n: NoticeExtraction; onSave: (n: NoticeExtraction) => void; estimateHref?: string }) {
   const { t, lang } = useLang();
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState<Record<string, string>>({});
@@ -106,6 +106,9 @@ export function FieldsTable({ n, onSave }: { n: NoticeExtraction; onSave: (n: No
                   className="min-h-10 w-full rounded-md border border-line px-2"
                 />
               ) : val}
+              {!edit && key === "interest" && estimateHref && a?.interest == null && (
+                <a href={estimateHref} className="ml-2 text-xs font-semibold text-brand underline">{t("estimateInterest")}</a>
+              )}
             </dd>
           </div>
         ))}

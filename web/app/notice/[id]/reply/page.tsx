@@ -7,7 +7,7 @@ import { draftReply, replyPdf } from "@/lib/api";
 import { rememberGstin, updateNotice, useNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
 import { buildCaPack } from "@/lib/capack";
-import { download } from "@/lib/utils";
+import { download, inr } from "@/lib/utils";
 import type { ReplyDraft, StoredNotice, Taxpayer } from "@/lib/types";
 import { Button, Card, ErrorState, LinkButton, PageSkeleton, SectionTitle } from "@/components/ui";
 import { NoticeNav } from "@/components/NoticeNav";
@@ -22,9 +22,9 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
   const [confirmations, setConfirmations] = useState<string[]>([]);
   const fake = rec.notice.authenticity?.level === "red";
   const toConfirm = [
-    ...(fake ? [["verified_on_portal", "authConfirm"]] as const : []),
-    ...(rec.reconciliation ? [["goods_received", "confirmGoods"], ["suppliers_written", "confirmSuppliers"]] as const : []),
-    ...(rec.notice.form === "REG-17" ? [["default_unintentional", "confirmUnintentional"]] as const : []),
+    ...(fake ? [["verified_on_portal", "authConfirm", "confirmWhyPortal"]] as const : []),
+    ...(rec.reconciliation ? [["goods_received", "confirmGoods", "confirmWhyGoods"], ["suppliers_written", "confirmSuppliers", "confirmWhySuppliers"]] as const : []),
+    ...(rec.notice.form === "REG-17" ? [["default_unintentional", "confirmUnintentional", "confirmWhyUnintentional"]] as const : []),
   ];
   const tick = (k: string) => setConfirmations((c) => (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]));
   const [draft, setDraft] = useState<ReplyDraft | null>(rec.reply ?? null);
@@ -116,10 +116,10 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
             <fieldset data-testid="confirmations">
               <legend className="text-sm font-semibold">{t("confirmTitle")}</legend>
               <p className="mt-1 text-sm text-muted">{t("confirmHint")}</p>
-              {toConfirm.map(([k, label]) => (
+              {toConfirm.map(([k, label, why]) => (
                 <label key={k} className="mt-2 flex items-start gap-2 text-sm">
                   <input type="checkbox" data-testid={`confirm-${k}`} className="mt-1 h-4 w-4" checked={confirmations.includes(k)} onChange={() => tick(k)} />
-                  <span>{t(label)}</span>
+                  <span>{t(label)}<span className="block text-xs text-muted">{t(why)}</span></span>
                 </label>
               ))}
             </fieldset>
@@ -136,6 +136,13 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
       {busy && !draft && <p role="status" className="text-sm text-muted">{t("drafting")}</p>}
       {draft && (
         <Card className="space-y-3">
+          <p data-testid="reply-says" className="rounded-lg bg-brand-soft p-3 text-sm text-brand-dark">
+            <span className="font-semibold">{t("replySaysTitle")} </span>
+            {(rec.reconciliation ? t("replySaysRecon") : t("replySaysPlain"))
+              .replace("{form}", rec.notice.form ?? "")
+              .replace("{a}", inr(rec.reconciliation?.summary.explained_amount ?? 0))
+              .replace("{b}", inr(rec.reconciliation?.summary.notice_amount ?? rec.notice.amounts?.total ?? 0))}
+          </p>
           <h2 className="text-lg font-semibold">{draft.subject}</h2>
           <label htmlFor="body" className="sr-only">{t("replyText")}</label>
           <textarea
