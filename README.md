@@ -4,6 +4,10 @@ A GST notice, explained in your language, matched to the exact invoices behind i
 
 ![Home](docs/img/home-1440.png)
 
+![Notice explained](docs/img/notice-1440.png)
+
+![Find the mismatch](docs/img/reconcile-1440.png)
+
 **Try it in 30 seconds:** open https://gst-nivaran.vercel.app, tap "ASMT-10" (Start here), then "Find the mismatch" and "Use sample files". Demo video (3 min): https://youtu.be/iyjapfii2As
 
 | 60 synthetic notices | Result |

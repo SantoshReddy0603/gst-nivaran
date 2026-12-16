@@ -554,3 +554,11 @@ def test_pay_now_splits_tax_and_interest_per_head_and_matches_the_interest_block
 def test_pay_now_is_zero_when_nothing_is_flagged():
     rec = reconcile([inv("Z1")], [inv("Z1")], today=date(2026, 3, 1))
     assert rec["pay_now"]["total"] == 0 and rec["pay_now"]["wait_extra"] == 0
+
+
+def test_late_claim_itc_is_in_pay_now_and_row_risk_but_not_in_the_notice_excess():
+    late = inv("L1", d=date(2024, 6, 1), period=date(2025, 12, 1))
+    miss = inv("M1", d=date(2025, 5, 3))
+    rec = reconcile([late, miss], [inv("L1", d=date(2024, 6, 1))], today=date(2026, 3, 1))
+    flagged = sum(r["itc_at_risk"] for r in rec["rows"] if r["status"] != "matched")
+    assert rec["pay_now"]["tax"] == flagged == rec["summary"]["excess_itc"] + rec["summary"]["late_claims"]["itc"]
