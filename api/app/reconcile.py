@@ -20,7 +20,7 @@ FUZZY_GSTIN = 85
 DATE_SLACK = 3  # days
 HEADS = ("igst", "cgst", "sgst", "cess")
 UNCHECKED = ("isd", "impg")  # parsed from GSTR-2B but not matched against the register
-FLAGGED = ("missing_in_2b", "amount_mismatch", "period_mismatch", "gstin_mismatch")
+FLAGGED = ("missing_in_2b", "amount_mismatch", "period_mismatch", "gstin_mismatch", "late_claim")
 INTEREST_RATE = float(kb.fact("50(3)-rate")["value"])  # Section 50(3), percent a year
 PAY_LATER_DAYS = 30
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -44,6 +44,8 @@ IMS_RULES = {  # status -> (action, reason); IMS acts only on records the suppli
     "missing_in_books": ("reject_or_pending", "Not in your books. Reject it if the supplier is not yours or you "
                                               "did not receive the goods; keep it pending if you expect to book "
                                               "it, and ask the supplier."),
+    "late_claim": ("accept", "Matches GSTR-2B, but it was claimed after the Section 16(4) last date. The IMS action "
+                             "does not cure that; ask your CA before relying on this ITC."),
     "missing_in_2b": ("none", "The supplier has not reported it, so there is nothing to act on in IMS. Ask the "
                               "supplier to file it in GSTR-1/IFF."),
 }
@@ -184,6 +186,38 @@ def interest_block(rows: list[dict], as_of: date) -> dict:
             "citation": kb.cite("50", "Section 50, CGST Act")}
 
 
+def _split(total: int, parts: list[int]) -> list[int]:
+    """Share total paise over parts in proportion, by largest remainder, so the shares add up to total."""
+    whole = sum(parts)
+    if not whole:
+        return [0] * len(parts)
+    shares = [total * x // whole for x in parts]
+    order = sorted(range(len(parts)), key=lambda i: (-(total * parts[i] % whole), i))
+    for i in order[: total - sum(shares)]:
+        shares[i] += 1
+    return shares
+
+
+def pay_now(rows: list[dict], interest: dict) -> dict:
+    """What to enter in DRC-03 to pay the flagged ITC back: tax and interest per head, with the cost of waiting."""
+    due = {(x["supplier_gstin"], x["invoice_no"]): paise(x["interest"]) for x in interest["lines"]}
+    tax = dict.fromkeys(HEADS, 0)
+    intr = dict.fromkeys(HEADS, 0)
+    for r in rows:
+        key = (r["supplier_gstin"], r["invoice_no"])
+        if r["status"] not in FLAGGED or r["itc_at_risk"] <= 0 or key not in due:
+            continue
+        parts = [paise(r["risk_heads"][h]) for h in HEADS]
+        for h, t, i in zip(HEADS, parts, _split(due[key], parts)):
+            tax[h] += t
+            intr[h] += i
+    heads = [{"head": h, "tax": rupees(tax[h]), "interest": rupees(intr[h]), "total": rupees(tax[h] + intr[h])} for h in HEADS]
+    return {"heads": heads, "tax": rupees(sum(tax.values())), "interest": rupees(sum(intr.values())),
+            "total": rupees(sum(tax.values()) + sum(intr.values())),
+            "wait_days": interest["pay_later"]["days"], "wait_extra": interest["pay_later"]["extra"],
+            "form": "DRC-03", "as_of": interest["as_of"]}
+
+
 def reconcile(books: list[Invoice], gstr2b: list[Invoice], notice_amount: Optional[float] = None,
               period: Optional[tuple[date, date]] = None, today: Optional[date] = None) -> dict:
     start, end = period or infer_period(books)
@@ -261,13 +295,14 @@ def reconcile(books: list[Invoice], gstr2b: list[Invoice], notice_amount: Option
     def add(status: str, b: Optional[Invoice], g: Optional[Invoice], risk: dict, note: str, code: str = "",
             args: Optional[dict] = None) -> None:
         ref = b or g
-        for h in HEADS:
-            risk_total[h] += risk[h]
+        if status != "late_claim":  # the notice difference is about GSTR-2B; a late claim is extra exposure
+            for h in HEADS:
+                risk_total[h] += risk[h]
         row = {
             "status": status, "supplier_gstin": ref.gstin, "supplier_name": ref.name or (g.name if g else ""),
             "invoice_no": ref.inv_no, "invoice_date": _iso(ref.inv_date),
             "books": _amt(b) if b else None, "gstr2b": _amt(g) if g else None,
-            "itc_at_risk": rupees(sum(risk.values())), "note": note,
+            "itc_at_risk": rupees(sum(risk.values())), "risk_heads": {h: rupees(risk[h]) for h in HEADS}, "note": note,
             "note_code": code, "note_args": args or {},
         }
         kind = (g or ref).kind
@@ -295,6 +330,9 @@ def reconcile(books: list[Invoice], gstr2b: list[Invoice], notice_amount: Option
         elif _out_of_period(b, start, end, False) or _out_of_period(g, start, end, True):
             add("period_mismatch", b, g, _risk(b, g, True),
                 "Invoice or its GSTR-2B return period falls outside the notice period", "period")
+        elif _late_claim(b):
+            add("late_claim", b, g, _risk(b, g, True), "Matches GSTR-2B but was claimed after the Section 16(4) "
+                "last date", "late_claim")
         else:
             same_no = norm_invoice(b.inv_no) == norm_invoice(g.inv_no)
             add("matched", b, g, zero, "" if same_no else f"GSTR-2B shows invoice number {g.inv_no}",
@@ -319,7 +357,7 @@ def reconcile(books: list[Invoice], gstr2b: list[Invoice], notice_amount: Option
         add("missing_in_books", None, g, zero, note, code)
 
     order = {"missing_in_2b": 0, "amount_mismatch": 1, "gstin_mismatch": 2, "period_mismatch": 3,
-             "missing_in_books": 4, "matched": 5}
+             "late_claim": 4, "missing_in_books": 5, "matched": 6}
     rows.sort(key=lambda r: (order[r["status"]], -r["itc_at_risk"], r["supplier_gstin"], r["invoice_no"]))
 
     counts = {k: 0 for k in order}
@@ -338,9 +376,10 @@ def reconcile(books: list[Invoice], gstr2b: list[Invoice], notice_amount: Option
     if any(b.period for b in books):  # the register says when each claim was made
         late = [r for r in rows if "late_claim" in r]
         summary["late_claims"] = {"count": len(late), "itc": rupees(sum(_tax(r["books"]) for r in late))}
+    interest = interest_block(rows, today or datetime.now(IST).date())
     return {"summary": summary, "rows": rows, "not_checked": _not_checked(not_checked), "ims": ims_block(rows),
             "suppliers": suppliers(rows),
-            "interest": interest_block(rows, today or datetime.now(IST).date())}
+            "interest": interest, "pay_now": pay_now(rows, interest)}
 
 
 def ims_block(rows: list[dict]) -> dict:
@@ -380,7 +419,7 @@ def suppliers(rows: list[dict]) -> list[dict]:
         if r["books"]:
             claimed[key] += _tax(r["books"])
             count[key] += 1
-        if r["status"] in FLAGGED:
+        if r["status"] in FLAGGED and r["status"] != "late_claim":  # a late claim is not the supplier's to fix
             groups[key].append(r)
     out = []
     for key, rs in groups.items():

@@ -150,6 +150,11 @@ async def _json_body(request: Request) -> dict:
     return body
 
 
+@app.get("/")
+def root() -> dict:
+    return {"name": "GST Nivaran API", "version": VERSION, "docs": "/docs", "health": "/api/health"}
+
+
 @app.get("/api/health")
 def health() -> dict:
     return {"status": "ok", "version": VERSION, "model": llm.text_model() if llm.enabled() else "rules"}

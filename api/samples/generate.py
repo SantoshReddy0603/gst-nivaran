@@ -482,19 +482,19 @@ def main() -> None:
     itc_2b["total"] = money(sum(itc_2b.values()))
     diff = {**{h: ex[h] for h in ("igst", "cgst", "sgst", "cess")}, "total": ex["total"]}
 
-    issued, due = date(2026, 12, 4), date(2027, 1, 3)
+    issued, due = date(2026, 12, 4), date(2027, 1, 20)
     make_asmt10(d1 / "notice.pdf", {"ref": "ZD2912260004821", "diff": diff, "itc_3b": itc_3b, "itc_2b": itc_2b},
                 issued, due)
     photo_from_pdf(d1 / "notice.pdf", d1 / "notice_photo.jpg")
 
     tax = {"igst": 0.0, "cgst": 59000.0, "sgst": 59000.0}
     make_drc01a(d2 / "notice.pdf", {"ref": "ZD2912260007316", "by_head": tax, "tax": 118000.0,
-                                    "interest": 14160.0}, date(2026, 12, 7), date(2026, 12, 22))
-    make_reg17(d3 / "notice.pdf", {"ref": "ZA2912260000954"}, date(2026, 12, 8), date(2026, 12, 17),
-               date(2026, 12, 24))
+                                    "interest": 14160.0}, date(2026, 12, 7), date(2027, 1, 18))
+    make_reg17(d3 / "notice.pdf", {"ref": "ZA2912260000954"}, date(2026, 12, 8), date(2027, 1, 15),
+               date(2027, 1, 22))
     make_drc01(d4 / "notice.pdf", {"ref": "ZD2912260009152", "by_head": {"igst": 40000.0, "cgst": 40000.0,
                "sgst": 40000.0}, "tax": 120000.0, "interest": 15600.0, "penalty": 12000.0},
-               date(2026, 12, 9), date(2027, 1, 8))
+               date(2026, 12, 9), date(2027, 1, 20))
     print("excess ITC (= notice difference):", diff, rec["summary"]["counts"])
     (HERE / "meta.json").write_text(json.dumps({
         "asmt10-itc": {"notice_amount": diff["total"], "period": ["2024-04-01", "2025-03-31"]}}, indent=1))
@@ -516,7 +516,7 @@ def extra() -> None:
     itc_2b = {h: money(itc_3b[h] - ex[h]) for h in ("igst", "cgst", "sgst", "cess")}
     itc_2b["total"] = money(sum(itc_2b.values()))
     make_drc01c(d5 / "notice.pdf", {"ref": "ZD2912260010238", "diff": ex, "itc_3b": itc_3b, "itc_2b": itc_2b},
-                date(2026, 12, 10), date(2026, 12, 17))
+                date(2026, 12, 10), date(2027, 1, 18))
 
     out = compare(parse_summary("gstr1.csv", (o / "gstr1.csv").read_bytes()),
                   parse_summary("gstr3b.xlsx", (o / "gstr3b.xlsx").read_bytes()))
@@ -530,7 +530,7 @@ def extra() -> None:
     months = " and ".join(date.fromisoformat(r["period"] + "-01").strftime("%B %Y") for r in short)
     make_drc01b(d6 / "notice.pdf", {"ref": "ZD2912260010491", "months": months, "gstr1": tot("gstr1"),
                                     "gstr3b": tot("gstr3b"), "diff": tot("difference")},
-                date(2026, 12, 10), date(2026, 12, 17))
+                date(2026, 12, 10), date(2027, 1, 18))
     meta = json.loads((HERE / "meta.json").read_text())
     meta["drc01c-itc"] = meta["asmt10-itc"]
     (HERE / "meta.json").write_text(json.dumps(meta, indent=1))

@@ -85,3 +85,15 @@ def test_extract_endpoint_gets_saved_gstin_and_reply_is_blocked_until_confirmed(
     assert client.post("/api/reply/draft", json=body).status_code == 200
     mine = client.post("/api/notice/extract", json={"sample_id": "drc01-scn", "my_gstin": "27ZZZZZ9999Z1Z5"}).json()
     assert any(c["id"] == "gstin_mine" for c in mine["authenticity"]["checks"])
+
+
+def test_fake_notice_snippets_are_whole_words_and_not_repeated():
+    n = extract_from_text(pdf_text((SAMPLES / "fake-notice" / "notice.pdf").read_bytes()), use_model=False)
+    text = " ".join(pdf_text((SAMPLES / "fake-notice" / "notice.pdf").read_bytes()).split())
+    for c in n.authenticity["checks"]:
+        ctx = [e["context"] for e in c["evidence"] if e["context"]]
+        assert len(ctx) == len(set(ctx))
+        for s in ctx:
+            i = text.index(s)
+            assert i == 0 or text[i - 1] == " "
+            assert i + len(s) == len(text) or text[i + len(s)] == " "

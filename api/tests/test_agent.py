@@ -46,7 +46,7 @@ CASES = [
     ("Tell me about supplier 27AAACD2222B1ZH", "supplier_summary", {"gstin": "27AAACD2222B1ZH"},
      lambda r: f"{r['name']} has {r['invoices']} flagged invoices out of {r['invoices_total']}.", "en"),
     ("What should I attach?", "what_to_attach", {}, lambda r: "Attach: " + "; ".join(r["documents"]), "en"),
-    ("Is this notice genuine?", "notice_checks", {}, lambda r: f"The authenticity check level is {r['authenticity']['level']}.", "en"),
+    ("What do the checks say about this notice?", "notice_checks", {}, lambda r: f"The authenticity check level is {r['authenticity']['level']}.", "en"),
     ("मुझे कब तक जवाब देना है?", "days_left", {}, lambda r: f"जवाब की तारीख {r['reply_due_date']} है, यानी {r['days_left']} दिन बाकी।", "hi"),
     ("What is the total in the notice?", "get_notice_field", {"field": "total"}, lambda r: f"The total is Rs {r['value']}.", "en"),
 ]

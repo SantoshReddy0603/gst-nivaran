@@ -520,3 +520,37 @@ def test_rows_carry_a_note_code_for_translation():
     assert coded and all(r["note_code"] and r["note"] for r in coded)
     amount = next(r for r in rows if r["note_code"] == "amount")
     assert set(amount["note_args"]) == {"b", "g"}
+
+
+def test_late_claim_matched_invoice_is_flagged_and_counted_in_risk_and_interest():
+    late = inv("L1", d=date(2024, 6, 1), period=date(2025, 12, 1))
+    ok = inv("L2", d=date(2024, 6, 2), period=date(2025, 10, 1))
+    rec = reconcile([late, ok], [inv("L1", d=date(2024, 6, 1)), inv("L2", d=date(2024, 6, 2))],
+                    today=date(2026, 3, 1))
+    rows = {r["invoice_no"]: r for r in rec["rows"]}
+    assert rows["L1"]["status"] == "late_claim" and rows["L1"]["itc_at_risk"] == 18000.0
+    assert rows["L2"]["status"] == "matched" and rows["L2"]["itc_at_risk"] == 0
+    assert rec["summary"]["counts"]["late_claim"] == 1 and rec["summary"]["late_claims"]["itc"] == 18000.0
+    assert rec["summary"]["excess_itc"] == 0  # the notice difference is about GSTR-2B only
+    it = rec["interest"]
+    assert [x["invoice_no"] for x in it["lines"]] == ["L1"]
+    assert it["totals"]["itc_at_risk"] == 18000.0 and it["totals"]["interest"] > 0
+    assert rec["suppliers"] == []
+
+
+def test_pay_now_splits_tax_and_interest_per_head_and_matches_the_interest_block():
+    books = [inv("P1", d=date(2025, 5, 3)), inv("P2", d=date(2025, 6, 9)), inv("P3", d=date(2025, 7, 1))]
+    rec = reconcile(books, [inv("P3", d=date(2025, 7, 1))], today=date(2026, 3, 1))
+    pn, it = rec["pay_now"], rec["interest"]
+    assert pn["form"] == "DRC-03" and [h["head"] for h in pn["heads"]] == ["igst", "cgst", "sgst", "cess"]
+    assert pn["tax"] == it["totals"]["itc_at_risk"] == rec["summary"]["excess_itc"]
+    assert pn["interest"] == it["totals"]["interest"] > 0
+    assert pn["wait_days"] == 30 and pn["wait_extra"] == it["pay_later"]["extra"]
+    assert all(h["total"] == round(h["tax"] + h["interest"], 2) for h in pn["heads"])
+    assert pn["total"] == round(pn["tax"] + pn["interest"], 2)
+    assert sum(h["tax"] for h in pn["heads"]) == pn["tax"] and sum(h["interest"] for h in pn["heads"]) == pn["interest"]
+
+
+def test_pay_now_is_zero_when_nothing_is_flagged():
+    rec = reconcile([inv("Z1")], [inv("Z1")], today=date(2026, 3, 1))
+    assert rec["pay_now"]["total"] == 0 and rec["pay_now"]["wait_extra"] == 0

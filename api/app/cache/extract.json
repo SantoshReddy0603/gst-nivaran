@@ -9,7 +9,7 @@
    "legal_name": "SAMPLE TRADERS",
    "reference_no": "ZD2912260004821",
    "issue_date": "2026-12-04",
-   "reply_due_date": "2027-01-03",
+   "reply_due_date": "2027-01-20",
    "tax_period": {
     "from": "2024-04-01",
     "to": "2025-03-31",
@@ -56,7 +56,7 @@
    "legal_name": "SAMPLE TRADERS",
    "reference_no": "ZD2912260007316",
    "issue_date": "2026-12-07",
-   "reply_due_date": "2026-12-22",
+   "reply_due_date": "2027-01-18",
    "tax_period": {
     "from": "2024-04-01",
     "to": "2025-03-31",
@@ -103,7 +103,7 @@
    "legal_name": "SAMPLE TRADERS",
    "reference_no": "ZA2912260000954",
    "issue_date": "2026-12-08",
-   "reply_due_date": "2026-12-17",
+   "reply_due_date": "2027-01-15",
    "tax_period": {
     "from": "2026-04-01",
     "to": "2026-09-30",
@@ -139,7 +139,7 @@
    "legal_name": "SAMPLE TRADERS",
    "reference_no": "ZD2912260009152",
    "issue_date": "2026-12-09",
-   "reply_due_date": "2027-01-08",
+   "reply_due_date": "2027-01-20",
    "tax_period": {
     "from": "2024-04-01",
     "to": "2025-03-31",
@@ -186,7 +186,7 @@
    "legal_name": "SAMPLE TRADERS",
    "reference_no": "ZD2912260010238",
    "issue_date": "2026-12-10",
-   "reply_due_date": "2026-12-17",
+   "reply_due_date": "2027-01-18",
    "tax_period": {
     "from": "2024-04-01",
     "to": "2025-03-31",
@@ -233,7 +233,7 @@
    "legal_name": "SAMPLE TRADERS",
    "reference_no": "ZD2912260010491",
    "issue_date": "2026-12-10",
-   "reply_due_date": "2026-12-17",
+   "reply_due_date": "2027-01-18",
    "tax_period": {
     "from": "2025-04-01",
     "to": "2025-09-30",

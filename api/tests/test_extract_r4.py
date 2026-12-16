@@ -87,7 +87,7 @@ def _sample(sid):
 def test_drc01c_sample_extracts_and_reconciles():
     c, n = _sample("drc01c-itc")
     assert n["form"] == "DRC-01C" and n["reply_form"] == "DRC-01C Part B" and n["severity"] == "pre_demand"
-    assert n["issue_date"] == "2026-12-10" and n["reply_due_date"] == "2026-12-17"  # 7 days
+    assert n["issue_date"] == "2026-12-10" and n["reply_due_date"] == "2027-01-18"
     assert n["amounts"]["tax"] == 66006.0 and n["amounts"]["interest"] is None and n["confidence"] == 1.0
     assert "SAMPLE" in n["raw_text"]
     rec = c.post("/api/reconcile", json={"sample_id": "drc01c-itc"}).json()
@@ -98,7 +98,7 @@ def test_drc01c_sample_extracts_and_reconciles():
 def test_drc01b_sample_extracts_and_links_to_outward():
     c, n = _sample("drc01b-outward")
     assert n["form"] == "DRC-01B" and n["reply_form"] == "DRC-01B Part B"
-    assert n["reply_due_date"] == "2026-12-17" and n["amounts"]["tax"] == 36000.0
+    assert n["reply_due_date"] == "2027-01-18" and n["amounts"]["tax"] == 36000.0
     assert n["discrepancies"][0]["amount"] == 36000.0 and n["confidence"] == 1.0
     out = c.post("/api/reconcile/outward", json={"sample_id": "drc01b-outward"}).json()
     assert out["summary"]["short_paid_total"] == n["amounts"]["tax"]
@@ -109,7 +109,7 @@ def test_new_forms_explain_and_reply(sid, part):
     c, n = _sample(sid)
     for lang in ("en", "hi"):
         e = c.post("/api/notice/explain", json={"notice": n, "lang": lang}).json()
-        assert e["lang"] == lang and len(e["steps"]) >= 4 and e["deadline"]["date"] == "2026-12-17"
+        assert e["lang"] == lang and len(e["steps"]) >= 4 and e["deadline"]["date"] == "2027-01-18"
     d = c.post("/api/reply/draft", json={"notice": n, "lang": "en"}).json()
     assert d["form"] == n["form"] + " Part B" and "Part B" in d["subject"] and part in d["body"] + str(d["citations"])
     assert c.post("/api/reply/pdf", json=d).content[:4] == b"%PDF"

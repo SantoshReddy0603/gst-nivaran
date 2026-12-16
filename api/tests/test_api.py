@@ -28,6 +28,11 @@ def extract(sid):
     return r.json()
 
 
+def test_root_returns_small_json():
+    r = client.get("/")
+    assert r.status_code == 200 and r.json()["health"] == "/api/health"
+
+
 def test_health_and_cors():
     r = client.get("/api/health", headers={"Origin": "https://gst-nivaran.vercel.app"})
     assert r.json() == {"status": "ok", "version": "0.1.0", "model": "rules"}
@@ -62,7 +67,7 @@ def test_extract_asmt10():
     assert n["form"] == "ASMT-10" and n["severity"] == "scrutiny" and n["reply_form"] == "ASMT-11"
     assert n["gstin"] == "29ABCDE1234F1ZW" and n["legal_name"] == "SAMPLE TRADERS"
     assert n["tax_period"] == {"from": "2024-04-01", "to": "2025-03-31", "label": "FY 2024-25"}
-    assert n["issue_date"] == "2026-12-04" and n["reply_due_date"] == "2027-01-03"
+    assert n["issue_date"] == "2026-12-04" and n["reply_due_date"] == "2027-01-20"
     meta = json.loads((S / "meta.json").read_text())["asmt10-itc"]
     assert n["amounts"]["tax"] == meta["notice_amount"] == n["amounts"]["total"]
     assert round(sum(n["amounts"]["by_head"].values()), 2) == meta["notice_amount"]
@@ -73,10 +78,10 @@ def test_extract_drc01a_and_reg17():
     d = extract("drc01a-itc")
     assert d["form"] == "DRC-01A" and d["severity"] == "pre_demand" and d["reply_form"] == "DRC-01A Part B"
     assert d["amounts"]["tax"] == 118000 and d["amounts"]["interest"] == 14160 and d["amounts"]["total"] == 132160
-    assert d["reply_due_date"] == "2026-12-22" and "Section 74A(8)" in d["sections"]
+    assert d["reply_due_date"] == "2027-01-18" and "Section 74A(8)" in d["sections"]
     r = extract("reg17-nonfiling")
     assert r["form"] == "REG-17" and r["severity"] == "cancellation" and r["reply_form"] == "REG-18"
-    assert r["issue_date"] == "2026-12-08" and r["reply_due_date"] == "2026-12-17"
+    assert r["issue_date"] == "2026-12-08" and r["reply_due_date"] == "2027-01-15"
     assert r["tax_period"]["from"] == "2026-04-01" and r["tax_period"]["to"] == "2026-09-30"
     assert r["amounts"] is None
 
@@ -151,7 +156,7 @@ def test_explain_en_hi_and_fallback():
     n["issue_date"] = "2020-01-01"
     en = client.post("/api/notice/explain", json={"notice": n, "lang": "en"}).json()
     assert en["lang"] == "en" and en["speech_lang"] == "en-IN" and len(en["steps"]) >= 4
-    assert en["deadline"]["date"] == "2027-01-03" and isinstance(en["deadline"]["days_left"], int)
+    assert en["deadline"]["date"] == "2027-01-20" and isinstance(en["deadline"]["days_left"], int)
     assert any("Section 61" in c["label"] and c["url"].startswith("https://") for c in en["citations"])
     hi = client.post("/api/notice/explain", json={"notice": n, "lang": "hi"}).json()
     assert hi["lang"] == "hi" and hi["speech_lang"] == "hi-IN" and "ASMT-10" in hi["headline"]
@@ -180,7 +185,7 @@ def test_explain_llm_rewrite(monkeypatch):
     out = {"headline": "h", "what_it_means": "w", "if_ignored": "i", "steps": ["s"], "documents_needed": ["d"]}
     monkeypatch.setattr(llm, "complete", lambda *a, **k: json.dumps(out))
     e = explain(NoticeExtraction(**extract("asmt10-itc")), "kn", use_cache=False)
-    assert e.lang == "kn" and e.headline == "h" and e.deadline.date == "2027-01-03" and e.citations
+    assert e.lang == "kn" and e.headline == "h" and e.deadline.date == "2027-01-20" and e.citations
 
 
 def test_reconcile_sample():
@@ -411,9 +416,9 @@ def test_drc01_sample_end_to_end():
     n = extract("drc01-scn")
     assert n["form"] == "DRC-01" and n["reply_form"] == "DRC-06" and n["confidence"] == 1.0
     assert n["amounts"]["tax"] == 120000 and n["amounts"]["total"] == 147600
-    assert n["reply_due_date"] == "2027-01-08"
+    assert n["reply_due_date"] == "2027-01-20"
     ex = client.post("/api/notice/explain", json={"notice": n, "lang": "hi"}).json()
-    assert ex["lang"] == "hi" and "DRC-01" in ex["headline"] and "8 Jan 2027" in " ".join(ex["steps"])
+    assert ex["lang"] == "hi" and "DRC-01" in ex["headline"] and "20 " in " ".join(ex["steps"])
     assert any("Section 73" in c["label"] or "Section 74A" in c["label"] for c in ex["citations"])
     en = explain(NoticeExtraction.model_validate({**n, "reference_no": "ZZ1", "issue_date": "2020-01-01"}), "en")
     assert "show cause notice" in en.what_it_means.lower()

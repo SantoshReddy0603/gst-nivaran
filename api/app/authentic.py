@@ -31,9 +31,19 @@ RANK = {"green": 0, "amber": 1, "red": 2}
 
 
 def _hits(rx: re.Pattern, text: str, limit: int = 4, pad: int = 40) -> list[dict]:
+    """Matches with a little text around each, cut on word boundaries; a match that falls inside the previous
+    snippet is skipped so the same line is not shown twice."""
     out = []
+    seen_to = 0
     for m in rx.finditer(text):
+        if m.start() < seen_to:
+            continue
         a, b = max(m.start() - pad, 0), min(m.end() + pad, len(text))
+        while 0 < a < m.start() and text[a - 1].strip():  # do not start or end in the middle of a word
+            a += 1
+        while b > m.end() and b < len(text) and text[b].strip():
+            b -= 1
+        seen_to = b
         out.append({"word": m.group(0), "context": " ".join(text[a:b].split())})
         if len(out) == limit:
             break
