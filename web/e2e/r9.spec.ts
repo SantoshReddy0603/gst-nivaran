@@ -62,6 +62,7 @@ test("early warning: the sample purchases would bring a notice", async ({ page }
   await page.getByRole("button", { name: /sample/i }).click();
   await expect(page.getByTestId("early-result")).toHaveAttribute("data-level", "risk");
   await expect(page.getByTestId("early-result")).toContainText("DRC-01C");
+  await expect(page.getByTestId("early-late")).toContainText("Rs 11,067.50");
   const email = page.getByTestId("early-suppliers").getByRole("link", { name: "Email" }).first();
   expect(await email.getAttribute("href")).toMatch(/^mailto:\?subject=/);
 

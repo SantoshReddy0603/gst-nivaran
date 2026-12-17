@@ -29,6 +29,7 @@ function Result({ r }: { r: Reconciliation }) {
   // the automatic notice compares the whole claim with GSTR-2B; the invoices at risk are found one by one
   const extra = Math.max(0, books - in2b);
   const hold = r.rows.reduce((a, x) => a + x.itc_at_risk, 0);
+  const late = r.summary.late_claims;
   const level = extra > 0 ? "risk" : hold > 0 ? "mid" : "ok";
   const { icon: Icon, title, text, cls } = LEVEL[level];
   const pct = in2b ? Math.max(0.1, Math.round((extra / in2b) * 1000) / 10) : 100;
@@ -67,6 +68,11 @@ function Result({ r }: { r: Reconciliation }) {
               </li>
             ))}
           </ul>
+          {late && late.count > 0 && (
+            <p className="mt-2 rounded-lg bg-red-50 p-3 text-sm font-medium text-red-900" data-testid="early-late">
+              {t("lateClaimsSummary").replace("{n}", String(late.count)).replace("{a}", inr(late.itc))}
+            </p>
+          )}
           <p className="mt-2 text-sm text-muted">{t("earlySaved")} <Link href="/suppliers" className="font-semibold text-brand underline">{t("navSuppliers")}</Link></p>
         </Card>
       )}
