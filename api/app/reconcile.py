@@ -220,7 +220,8 @@ def pay_now(rows: list[dict], interest: dict) -> dict:
 
 
 def reconcile(books: list[Invoice], gstr2b: list[Invoice], notice_amount: Optional[float] = None,
-              period: Optional[tuple[date, date]] = None, today: Optional[date] = None) -> dict:
+              period: Optional[tuple[date, date]] = None, today: Optional[date] = None,
+              before_notice: bool = False) -> dict:
     start, end = period or infer_period(books)
     # lines marked "ITC not available" in 2B give no credit, so they are treated as absent
     not_checked = [g for g in gstr2b if g.kind in UNCHECKED]
@@ -379,7 +380,7 @@ def reconcile(books: list[Invoice], gstr2b: list[Invoice], notice_amount: Option
         summary["late_claims"] = {"count": len(late), "itc": rupees(sum(_tax(r["books"]) for r in late))}
     interest = interest_block(rows, today or datetime.now(IST).date())
     return {"summary": summary, "rows": rows, "not_checked": _not_checked(not_checked), "ims": ims_block(rows),
-            "suppliers": suppliers(rows),
+            "suppliers": suppliers(rows, before_notice),
             "interest": interest, "pay_now": pay_now(rows, interest)}
 
 
@@ -409,7 +410,7 @@ def _tax(b: dict) -> float:
     return sum(paise(b[h]) for h in HEADS)
 
 
-def suppliers(rows: list[dict]) -> list[dict]:
+def suppliers(rows: list[dict], before_notice: bool = False) -> list[dict]:
     """One card per supplier PAN, so a wrong-GSTIN row joins its supplier. Risk is the share of the supplier's
     claimed tax (in rupees) that is at risk, not the share of invoices."""
     groups: dict[str, list[dict]] = defaultdict(list)
@@ -432,9 +433,9 @@ def suppliers(rows: list[dict]) -> list[dict]:
                     "invoices_total": count[key], "risk_share": share,
                     "risk": "high" if share >= .5 else "medium" if share >= .2 else "low",
                     "itc_at_risk": rupees(at_risk),
-                    "message": supplier_message(name, gstins, rs),
-                    "messages": {lang: {tone: supplier_message(name, gstins, rs, tone, lang) for tone in TONES}
-                                 for lang in ("en", "hi")}})
+                    "message": supplier_message(name, gstins, rs, before_notice=before_notice),
+                    "messages": {lang: {tone: supplier_message(name, gstins, rs, tone, lang, before_notice)
+                                        for tone in TONES} for lang in ("en", "hi")}})
     out.sort(key=lambda s: -s["itc_at_risk"])
     return out
 
@@ -481,7 +482,17 @@ TEXT = {
 }
 
 
-def supplier_message(name: str, gstin, rs: list[dict], tone: str = "polite", lang: str = "en") -> str:
+# Sentences about a pending notice, with what to say when the check is made before any notice.
+NOTICE_TEXT = {
+    "en": {"We have a GST notice reply pending, so an early response": "An early response",
+           " is at risk and a GST notice is pending.": " is at risk."},
+    "hi": {"हमारा एक GST नोटिस का जवाब बाकी है, इसलिए जल्दी जवाब": "जल्दी जवाब",
+           " जोखिम में है और GST नोटिस लंबित है।": " जोखिम में है।"},
+}
+
+
+def supplier_message(name: str, gstin, rs: list[dict], tone: str = "polite", lang: str = "en",
+                     before_notice: bool = False) -> str:
     t = TEXT[lang]
     ids = gstin if isinstance(gstin, str) else ", ".join(gstin)
     lines = [t["hello"].format(name=name or t["anon"]), "", t["intro"].format(gstin=ids)]
@@ -489,4 +500,7 @@ def supplier_message(name: str, gstin, rs: list[dict], tone: str = "polite", lan
         b = r["books"]
         lines.append(t["line"].format(no=r["invoice_no"], date=_fmt_date(r["invoice_date"]),
                                       tax=indian(_tax(b) / 100, 2), why=WHY[lang][r["status"]]))
-    return "\n".join(lines + ["", t[tone], "", t["thanks"]])
+    ask = t[tone]
+    for old, new in NOTICE_TEXT[lang].items() if before_notice else ():
+        ask = ask.replace(old, new)
+    return "\n".join(lines + ["", ask, "", t["thanks"]])

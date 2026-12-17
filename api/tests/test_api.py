@@ -586,3 +586,13 @@ def test_reply_annexure_has_no_raw_status_names():
     with pdfplumber.open(io.BytesIO(r.content)) as pdf:
         text = "\n".join(p.extract_text() for p in pdf.pages)
     assert "Late claims: Rs 11,067.50" in text and not re.search(r"\b[a-z]+_[a-z_]+\b", text)
+
+
+def test_messages_before_a_notice_do_not_mention_one():
+    def texts(**extra):
+        r = client.post("/api/reconcile", json={"sample_id": "asmt10-itc", **extra}).json()
+        return [m for s in r["suppliers"] for by_tone in s["messages"].values() for m in by_tone.values()]
+
+    assert all("notice" in m or "नोटिस" in m for m in texts())
+    early = texts(before_notice=True)
+    assert early and not any("notice" in m or "नोटिस" in m for m in early)

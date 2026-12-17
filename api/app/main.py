@@ -281,6 +281,7 @@ async def do_reconcile(request: Request) -> dict:
         if len(reg_data) > MAX_UPLOAD or any(len(d) > MAX_UPLOAD for _, d in pairs):
             raise ApiError("file_too_large", "Each file must be under 10 MB.", 413)
         notice_amount = _num(form.get("notice_amount"))
+        before_notice = form.get("before_notice") == "1"
         pf, pt = form.get("period_from"), form.get("period_to")
         if isinstance(pf, str) and isinstance(pt, str) and pf and pt:
             try:
@@ -299,10 +300,11 @@ async def do_reconcile(request: Request) -> dict:
             raise ApiError("no_reconciliation", f"Sample '{sid}' has no reconciliation data.", 404)
         meta = json.loads((SAMPLES / "meta.json").read_text())[sid]
         notice_amount = _num(body.get("notice_amount")) if "notice_amount" in body else meta["notice_amount"]
+        before_notice = body.get("before_notice") is True
         period = tuple(date.fromisoformat(x) for x in meta["period"])  # type: ignore[assignment]
         gstr2b = parse_gstr2b("gstr2b.json", (d / "gstr2b.json").read_bytes())
         books = parse_register("purchase_register.xlsx", (d / "purchase_register.xlsx").read_bytes())
-    return reconcile(books, gstr2b, notice_amount, period)
+    return reconcile(books, gstr2b, notice_amount, period, before_notice=before_notice)
 
 
 @app.get("/api/reconcile/outward/template")
