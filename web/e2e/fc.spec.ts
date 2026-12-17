@@ -47,7 +47,7 @@ test.describe("live feature check", () => {
       (window as unknown as { spoken: string[] }).spoken = spoken;
       class U { text: string; lang = ""; rate = 1; onend: (() => void) | null = null; onerror: (() => void) | null = null; constructor(t: string) { this.text = t; } }
       (window as unknown as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = U;
-      Object.defineProperty(window, "speechSynthesis", { value: { getVoices: () => [], cancel() {}, speak(u: U) { spoken.push(u.text); } }, configurable: true });
+      Object.defineProperty(window, "speechSynthesis", { value: { getVoices: () => [], addEventListener() {}, removeEventListener() {}, cancel() {}, speak(u: U) { spoken.push(u.text); } }, configurable: true });
     });
     await page.goto("/read");
     await page.getByTestId("sample-asmt10-itc").click();

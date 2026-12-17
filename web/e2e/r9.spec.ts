@@ -101,6 +101,17 @@ test("a spoken question is sent and answered", async ({ page }) => {
       abort() { this.onend?.(); }
     }
     Object.assign(window, { SpeechRecognition: Fake, webkitSpeechRecognition: Fake });
+    // like Chrome and Edge, the voice list is empty until the browser has loaded it
+    const synth = new EventTarget() as EventTarget & Record<string, unknown>;
+    const spoken: string[] = [];
+    let voices: unknown[] = [];
+    Object.assign(window, {
+      spoken,
+      loadVoices: () => { voices = [{ lang: "en-IN", name: "Test", localService: false }]; synth.dispatchEvent(new Event("voiceschanged")); },
+      SpeechSynthesisUtterance: class { constructor(public text: string) {} },
+    });
+    Object.assign(synth, { getVoices: () => voices, cancel() {}, speak(u: { text: string }) { spoken.push(u.text); } });
+    Object.defineProperty(window, "speechSynthesis", { value: synth, configurable: true });
   });
   await page.goto("/read");
   await page.getByTestId("sample-asmt10-itc").click();
@@ -109,6 +120,11 @@ test("a spoken question is sent and answered", async ({ page }) => {
   await page.getByTestId("ask-voice").click();
   await expect(page.getByTestId("ask-voice")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("ask-answer")).toBeVisible();
+  const spoken = () => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken.length);
+  expect(await spoken()).toBe(0);
+  await page.evaluate(() => (window as unknown as { loadVoices: () => void }).loadVoices());
+  await expect.poll(spoken).toBe(1);
+  await expect(page.getByTestId("ask-answer").getByRole("button", { name: "Stop" })).toBeVisible();
   await page.evaluate(() => Object.assign(window, { silent: true }));
   await page.getByTestId("ask-voice").click();
   await expect(card.getByText(/could not hear/i)).toBeVisible();

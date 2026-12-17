@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ExternalLink, Loader2, Mic, Send, Square, Volume2 } from "lucide-react";
 import { askNotice } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
-import { canListen, hasVoice, listen, speak, speechSupported, stopSpeech } from "@/lib/speech";
+import { canListen, hasVoice, listen, speak, speechSupported, stopSpeech, voicesReady } from "@/lib/speech";
 import { localizeDates, modelLabel } from "@/lib/utils";
 import type { Answer, NoticeExtraction, Reconciliation } from "@/lib/types";
 import { Button, Card, SectionTitle } from "./ui";
@@ -29,12 +29,22 @@ export function AskCard({ notice, sampleId, reconciliation, fake }: { notice: No
   const voiceOut = useSyncExternalStore(() => () => {}, speechSupported, () => false);
   const [listening, setListening] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [noVoice, setNoVoice] = useState(false);
   const stopListening = useRef<() => void>(undefined);
 
-  useEffect(() => () => { stopListening.current?.(); stopSpeech(); }, []);
+  const alive = useRef(true);
+
+  useEffect(() => {
+    alive.current = true;
+    void voicesReady(); // start loading the voices before the first answer
+    return () => { alive.current = false; stopListening.current?.(); stopSpeech(); };
+  }, []);
 
   const speechLang = (a: Answer) => `${a.lang ?? lang}-IN`;
-  function readOut(a: Answer) {
+  async function readOut(a: Answer) {
+    await voicesReady();
+    if (!alive.current) return;
+    setNoVoice(!hasVoice(speechLang(a)));
     setPlaying(true);
     speak(localizeDates(a.answer, a.lang === "en" ? "en" : lang), speechLang(a), () => setPlaying(false));
   }
@@ -66,10 +76,11 @@ export function AskCard({ notice, sampleId, reconciliation, fake }: { notice: No
     hush();
     setBusy(true);
     setErr("");
+    setNoVoice(false);
     try {
       const a = await askNotice(notice, q, lang, sampleId, reconciliation);
       setAns(a);
-      if (aloud && hasVoice(speechLang(a))) readOut(a);
+      if (aloud) void readOut(a);
     } catch (x) {
       setErr((x as Error).message || t("askFailed"));
     } finally {
@@ -125,10 +136,11 @@ export function AskCard({ notice, sampleId, reconciliation, fake }: { notice: No
             </ul>
           )}
           {voiceOut && (
-            <Button type="button" size="sm" variant="outline" className="mt-2" aria-pressed={playing} onClick={() => (playing ? hush() : readOut(ans))}>
+            <Button type="button" size="sm" variant="outline" className="mt-2" aria-pressed={playing} onClick={() => (playing ? hush() : void readOut(ans))}>
               {playing ? <Square className="h-4 w-4" aria-hidden /> : <Volume2 className="h-4 w-4" aria-hidden />} {playing ? t("stop") : t("readAloud")}
             </Button>
           )}
+          {noVoice && <p role="status" className="mt-2 text-xs text-muted">{t("noVoice")}</p>}
           {ans.lang === "en" && lang !== "en" && <p className="mt-2 text-xs text-muted" data-testid="ask-english">{t("askEnglishNote")}</p>}
           {ans.trace && ans.trace.length > 0 && (
             <div className="mt-2 text-xs text-muted" data-testid="ask-trace">
