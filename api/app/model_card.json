@@ -162,6 +162,20 @@
           "dataset_id": "1fe759b3-0a4f-4215-a027-debc2200ddc1",
           "score": 5.61,
           "scored_rows": 46
+        },
+        {
+          "lang": "gu",
+          "custom_eval_id": "4f7ea6c6-1c22-4029-a31e-d7f766c0db62",
+          "dataset_id": "6d166b21-7159-43da-95fb-df65c2b932db",
+          "score": 5.93,
+          "scored_rows": 46
+        },
+        {
+          "lang": "bn",
+          "custom_eval_id": "6b14f53a-d87a-4b7b-9225-9e29ab620cf1",
+          "dataset_id": "202e8495-88e6-4ce8-b154-cb8171ec6d97",
+          "score": 5.22,
+          "scored_rows": 46
         }
       ]
     }
