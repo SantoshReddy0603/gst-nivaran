@@ -23,10 +23,14 @@ for path in (os.path.join(ROOT, "api/app/model_card.json"), os.path.join(ROOT, "
         "judge": {"rubric": RUBRIC, "scale": 10,
                   "all": {"custom_eval_id": COMBINED, "dataset_id": ADAPTED, "score_original_rows": 2.04, "score_translated_rows": 6.4, "scored_rows": 100},
                   "per_language": per}}
+    m["ask_eval"] = {"questions": 15, "before_pass": 1, "after_pass": 15,
+                     "before_ref": "api/ at commit cb98bd5, no model", "script": "ml/build_ask_eval.py",
+                     "judge": {"before": {"dataset_id": "ca158eb0-12e5-4a8f-8410-a75e74f10e7b", "adapted_id": "2f5254b3-af5d-42ff-b027-673ad87a719d"},
+                               "after": {"dataset_id": "d1cfd0d4-5351-4377-bd83-3177e3934851", "adapted_id": "eb00eb91-5b6e-4edd-8fe5-0318f213ccd0"}}}
     m["runs"] = [
         {"kind": "AutoScientist", "id": m["finetune"]["run_id"], "dataset_id": m["finetune"]["dataset_id"], "note": "Qwen/Qwen3.5-2B LoRA, win rate 0.683 vs base, not served"},
         {"kind": "Translate", "id": ADAPTED, "dataset_id": SRC, "note": "7 languages, 23 rows each, 2 credits"},
-        {"kind": "Judge, one combined score", "id": COMBINED, "dataset_id": ADAPTED, "note": "mean 6.4 of 10 on 100 translated rows, 7 languages pooled; the original English rows scored 2.04 on the same rubric, which is not a baseline"},
+        {"kind": "Judge, one combined score", "id": COMBINED, "dataset_id": ADAPTED, "note": "mean 6.4 of 10 on 100 translated rows, 7 languages pooled"},
     ]
     m["features"] = [
         {"key": "extract", "artifacts": [m["adaption"]["stack"]["id"], "3e12f9aa-2c00-4add-9489-9b57c0a57bd9"]},

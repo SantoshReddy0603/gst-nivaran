@@ -36,3 +36,26 @@ Every case is labelled correctly except one we keep on purpose as a known limit:
 while GSTR-2B holds another invoice from the same supplier, on the same date, for the same amounts, with a number
 one character off. The engine treats that as a typo and pairs them. The registers are generated, so this measures the
 matching rules, not real-world data quality.
+
+## Ask: before and after
+
+The 15 panel questions of `api/tests/test_ask.py` (part payment, interest, extension, appeal, is the notice real) are
+asked about the ASMT-10 sample with its invoice check. An answer passes when it contains the fact the question needs
+(for example "DRC-03" for part payment, "Section 50(3)" for interest). `ml/build_ask_eval.py` writes the answers to CSV
+and prints the count.
+
+| | Passes |
+|---|---|
+| Before: `api/` at commit `cb98bd5` (before the Ask fix), no model key | 1 of 15 |
+| After: current code, no model key | 15 of 15 |
+
+Both rows are deterministic and reproducible. The before row is the old code run without a model, not the live answer
+recorded in the review ("depends on the specific legal provisions of the notice", also a miss), because the live model
+cannot be re-run on the old code.
+
+Adaption judge scores for Ask are not in. The same answers were uploaded (`ca158eb0`, `d1cfd0d4`) and translated into
+7 languages with Adaption adapt (runs `2f5254b3` before, `eb00eb91` after, about 4 credits), then `ml/judge_ask.py` is
+meant to score them. Adaption left both runs at 0% for over an hour, so no judge score is published. A judge run on a
+plain upload (no adapt) fails with "The evaluation failed" every time, for the Ask sets and for the per-language
+explanation sets (`ml/judge_langs.py ... pairs`), so per-language judge scores are also still missing; only the
+pooled score of the earlier run (6.4 of 10 on 100 translated rows) is real.
