@@ -246,9 +246,10 @@ export function askNotice(notice: NoticeExtraction, question: string, lang: Lang
   );
 }
 
-export function sampleReconcile(sampleId: string): Promise<Reconciliation> {
+// beforeNotice: the check is made before any notice, so the supplier messages do not mention one
+export function sampleReconcile(sampleId: string, beforeNotice = false): Promise<Reconciliation> {
   return withFallback(
-    () => call<Reconciliation>("/api/reconcile", json({ sample_id: sampleId })),
+    () => call<Reconciliation>("/api/reconcile", json({ sample_id: sampleId, ...(beforeNotice ? { before_notice: true } : {}) })),
     async () => {
       await wait(500);
       return reconMock as unknown as Reconciliation;
@@ -258,11 +259,12 @@ export function sampleReconcile(sampleId: string): Promise<Reconciliation> {
   );
 }
 
-export function reconcileFiles(gstr2b: File[], register: File, noticeAmount?: number | null): Promise<Reconciliation> {
+export function reconcileFiles(gstr2b: File[], register: File, noticeAmount?: number | null, beforeNotice = false): Promise<Reconciliation> {
   const fd = new FormData();
   gstr2b.forEach((f) => fd.append("gstr2b", f));
   fd.append("register", register);
   if (noticeAmount) fd.append("notice_amount", String(noticeAmount));
+  if (beforeNotice) fd.append("before_notice", "1");
   return withFallback(
     () => call<Reconciliation>("/api/reconcile", { method: "POST", body: fd }),
     async () => {

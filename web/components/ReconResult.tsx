@@ -1,7 +1,7 @@
 "use client";
 import { imsReason, rowNote } from "@/lib/reconText";
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Download, MessageCircle, Copy, Check } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, Copy, Check } from "lucide-react";
 import type { InvoiceStatus, ReconRow, Reconciliation, StoredNotice, SupplierSummary } from "@/lib/types";
 import { STATUS, STATUS_ORDER } from "@/lib/status";
 import { downloadImsCsv, downloadReconCsv } from "@/lib/csv";
@@ -11,6 +11,7 @@ import { updateNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
 import { download, fmtDate, inr, isoToday, monthLabel, titleCase } from "@/lib/utils";
 import { Badge, Button, Card, SectionTitle } from "./ui";
+import { SendLinks } from "./SendLinks";
 
 type SortKey = "status" | "supplier_name" | "invoice_no" | "invoice_date" | "itc_at_risk";
 
@@ -473,13 +474,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
                   </div>
                   <SupplierMsg msg={msg} />
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <a
-                      href={`https://wa.me/?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer"
-                      onClick={() => markSent(sp.gstin)}
-                      className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#1a7f4b] px-3 text-sm font-semibold text-white hover:bg-[#146339]"
-                    >
-                      <MessageCircle className="h-4 w-4" aria-hidden /> {t("sendWhatsapp")}
-                    </a>
+                    <SendLinks msg={msg} onSent={() => markSent(sp.gstin)} />
                     <CopyButton text={msg} label={t("copy")} done={t("copied")} onCopy={() => markSent(sp.gstin)} />
                     <Button
                       variant={f ? "primary" : "outline"} size="sm" aria-pressed={!!f} data-testid={`sent-${sp.gstin}`}
