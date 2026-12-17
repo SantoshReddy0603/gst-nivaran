@@ -119,7 +119,7 @@ TOO_MANY = "Too many requests. Please wait a few minutes and try again."
 def _rate_limit(request: Request) -> None:
     if not llm.enabled():  # rules answers cost nothing
         return
-    limit = int(os.environ.get("GST_RATE_MAX") or 20)
+    limit = int(os.environ.get("GST_RATE_MAX") or 60)
     window = float(os.environ.get("GST_RATE_WINDOW") or 600)
     fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
     ip = fwd or (request.client.host if request.client else "unknown")
