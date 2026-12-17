@@ -76,3 +76,13 @@ language at a time; the scores are in `api/app/model_card.json` and on the Adapt
 Adaption's adapted (rewritten) answers, not the app's replies; each set holds 23 rows in the language and the same 23 in
 English; and the score of the original rows (about 2) is not a baseline, because the rubric asks for a comparison with an
 original answer.
+
+| Language | Judge score (0-10) | Rows scored |
+| --- | --- | --- |
+| Hindi | 6.89 | 45 |
+| Telugu | 6.24 | 46 |
+| Gujarati | 5.93 | 46 |
+| Marathi | 5.61 | 46 |
+| Kannada | 5.59 | 46 |
+| Bengali | 5.22 | 46 |
+| Tamil | 5.17 | 46 |
