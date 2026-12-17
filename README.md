@@ -10,7 +10,7 @@ A GST notice, explained in your language, matched to the exact invoices behind i
 
 ![Find the mismatch](docs/img/reconcile-1440.png)
 
-**Try it in 30 seconds:** open https://gst-nivaran.vercel.app, press "Try as guest with a sample notice", then "Find the mismatch" and "Use sample files". Demo video (3 min): https://youtu.be/iyjapfii2As
+**Try it in 30 seconds:** open https://gst-nivaran.vercel.app, press "Try as guest with a sample notice", then "Find the mismatch" and "Use sample files". Round 2 demo video (3 min): https://youtu.be/Q7spaUF--Ss
 
 | What we measured | Result |
 | --- | --- |
