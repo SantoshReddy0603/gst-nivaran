@@ -149,3 +149,30 @@ def test_recorded_text_needs_the_same_amount():
     assert sample_key(n) == "ASMT-10|ZD2912260004821"
     assert sample_key(n.model_copy(update={"reference_no": "misread"})) == "ASMT-10|ZD2912260004821"
     assert sample_key(n.model_copy(update={"amounts": None})) is None
+
+
+def test_further_pages_are_read_two_at_a_time(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    client = TestClient(app)
+    _ocr(monkeypatch, lambda instr, prompt, image=None, **kw: "Section 74 of the CGST Act" if image else None)
+    pdf = _scan(5)
+
+    def ask(start, data=pdf):
+        return client.post("/api/notice/extract/pages", data={"start": start}, files={"file": ("s.pdf", data, "application/pdf")})
+
+    first = client.post("/api/notice/extract", files={"file": ("s.pdf", pdf, "application/pdf")}).json()
+    assert (first["pages_read"], first["pages_total"]) == (2, 5) and first["raw_text"].count("Section 74") == 2
+    two = ask(3).json()
+    assert (two["pages_read"], two["pages_total"], two["text"].count("Section 74")) == (2, 5, 2)
+    assert ask(5).json()["pages_read"] == 1
+    assert ask(6).json()["error"]["code"] == "bad_pdf"
+    assert ask(9).status_code == 422
+    assert ask(3, b"\xff\xd8\xffx").status_code == 415
+
+
+def test_the_last_call_stops_at_the_page_limit(monkeypatch):
+    _ocr(monkeypatch, lambda *a, **k: "page")
+    assert extract.scan_text(_scan(12), 7) == {"text": "page\n\npage", "pages_read": 2, "pages_total": 12}
+    assert extract.scan_text(_scan(12), 8)["pages_read"] == 1

@@ -448,16 +448,18 @@ OCR_SECONDS = 24  # a page takes 9 to 27 s; after a slow one the rules read the 
 
 
 MAX_SCAN_PAGES = 2  # measured: two pages at once take about 16 s, four push the notice page past 30 s
+MAX_SCAN_TOTAL = 8  # the web app asks for the pages after the first two in further calls, up to this many
+MAX_SCAN_TEXT = 20_000
 MAX_SCAN_SIDE = 1650  # pixels on the long side, about A4 at 140 dpi; phone scans often declare far larger pages
 
 
-def render_pages(data: bytes, limit: int = MAX_SCAN_PAGES) -> tuple[list[bytes], int]:
-    """JPEGs of the first pages, rendered one after another (pdfium is not thread safe), and the page count."""
+def render_pages(data: bytes, limit: int = MAX_SCAN_PAGES, skip: int = 0) -> tuple[list[bytes], int]:
+    """JPEGs of `limit` pages after the first `skip`, rendered one after another (pdfium is not thread safe), and the page count."""
     try:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
             total = len(pdf.pages)
             images = []
-            for page in pdf.pages[:limit]:
+            for page in pdf.pages[skip:skip + limit]:
                 try:
                     buf = io.BytesIO()
                     dpi = min(150, MAX_SCAN_SIDE * 72 / float(max(page.width, page.height)))
@@ -472,13 +474,11 @@ def render_pages(data: bytes, limit: int = MAX_SCAN_PAGES) -> tuple[list[bytes],
     return images, total
 
 
-def _read_images(images: list[bytes], mime: str) -> tuple[NoticeExtraction, int]:
-    """OCR the images in parallel and extract from the joined text; also returns how many were read."""
-    import time
+def _ocr(images: list[bytes], mime: str) -> list[str]:
+    """The text of each image that could be read, in page order."""
     from concurrent.futures import ThreadPoolExecutor, wait
 
     from . import llm
-    start = time.monotonic()
     if not llm.enabled():
         raise ApiError("ocr_unavailable",
                        "Reading photos needs the OCR model, which is not configured on this server. "
@@ -496,9 +496,31 @@ def _read_images(images: list[bytes], mime: str) -> tuple[NoticeExtraction, int]
     texts = [t for t in (j.result() for j in jobs if j in done) if t]  # page order
     if not texts:
         raise ApiError("ocr_unavailable", "The OCR model could not read this image.", 503)
+    return texts
+
+
+def _read_images(images: list[bytes], mime: str) -> tuple[NoticeExtraction, int]:
+    """OCR the images in parallel and extract from the joined text; also returns how many were read."""
+    import time
+    start = time.monotonic()
+    texts = _ocr(images, mime)
     # the second model call gets what is left of the budget; with too little left, rules on the OCR text answer
     left = BUDGET_SECONDS - (time.monotonic() - start)
-    return extract_from_text(tidy_ocr("\n\n".join(texts)), timeout=min(12, left)), len(texts)
+    text = tidy_ocr("\n\n".join(texts))
+    res = extract_from_text(text, timeout=min(12, left))
+    res.raw_text = text[:MAX_SCAN_TEXT]  # whole, so the client can add the text of further pages to it
+    return res, len(texts)
+
+
+def scan_text(data: bytes, start: int) -> dict:
+    """Text of the next MAX_SCAN_PAGES pages of a scanned PDF, from page `start` (counted from 1)."""
+    if len(data) > MAX_BYTES:
+        raise ApiError("file_too_large", "File is larger than 4 MB.", 413)
+    if data[:5] != b"%PDF-":
+        raise ApiError("unsupported_file", "Only a PDF has further pages.", 415)
+    images, total = render_pages(data, min(MAX_SCAN_PAGES, MAX_SCAN_TOTAL - start + 1), start - 1)
+    texts = _ocr(images, "image/jpeg")
+    return {"text": tidy_ocr("\n\n".join(texts)), "pages_read": len(texts), "pages_total": total}
 
 
 def tidy_ocr(text: str) -> str:

@@ -30,7 +30,7 @@
   {
     "id": "16(4)",
     "title": "Time limit to claim ITC (Section 16(4))",
-    "summary": "ITC on an invoice or debit note cannot be claimed after 30 November following the end of the financial year to which it relates, or the date of filing the annual return, whichever is earlier. Finance Act 2022 changed the old limit (September return due date) to this. The last monthly GSTR-3B that can normally carry the credit is the one for October, because the November return can only be filed after November ends. The commencement date of 1 Oct 2022 is from secondary sources. Finance Act (No.2) 2024 added Section 16(5) and 16(6) giving relief for FY 2017-18 to 2020-21 (returns filed up to 30 Nov 2021).",
+    "summary": "ITC on an invoice or debit note cannot be claimed after 30 November following the end of the financial year to which it relates, or the date of filing the annual return, whichever is earlier. Finance Act 2022 changed the old limit (September return due date) to this. The last monthly GSTR-3B that can normally carry the credit is the one for October, because the November return can only be filed after November ends. Finance Act (No.2) 2024 added Section 16(5) and 16(6) giving relief for FY 2017-18 to 2020-21 (returns filed up to 30 Nov 2021).",
     "status": "verified (commencement date secondary)",
     "sources": [
       "https://gstcouncil.gov.in/sites/default/files/2024-04/finance_act_of_2022.pdf",
@@ -40,7 +40,7 @@
   {
     "id": "Rule 36(4)",
     "title": "ITC limit against GSTR-2B (Rule 36(4) CGST Rules)",
-    "summary": "Until 2021 the rule allowed ITC beyond what the supplier reported up to 20 percent (9 Oct to 31 Dec 2019), 10 percent (2020) and 5 percent (2021) of eligible ITC. From 1 Jan 2022 the rule was substituted so ITC is allowed only for invoices and debit notes reflected in GSTR-2B. Notification 12/2024-CT added a reference to GSTR-1A. Exact current wording was not retrieved from an official consolidated text.",
+    "summary": "Until 2021 the rule allowed ITC beyond what the supplier reported up to 20 percent (9 Oct to 31 Dec 2019), 10 percent (2020) and 5 percent (2021) of eligible ITC. From 1 Jan 2022 the rule was substituted so ITC is allowed only for invoices and debit notes reflected in GSTR-2B. Notification 12/2024-CT added a reference to GSTR-1A.",
     "status": "partly verified (current verbatim text unverified)",
     "sources": [
       "https://www.gstcouncil.gov.in/sites/default/files/2024-06/circular-cgst-193.pdf",
@@ -80,7 +80,7 @@
   {
     "id": "74A",
     "title": "Single demand section from FY 2024-25 onward (Section 74A)",
-    "summary": "Section 74A, inserted by Finance Act (No.2) 2024, covers both fraud and non-fraud cases for FY 2024-25 onward. No notice if the tax is below Rs 1,000 in a financial year. Notice within 42 months of the annual return due date (or of an erroneous refund); order within 12 months of notice, extendable by up to 6 months. Non-fraud penalty: 10 percent of tax or Rs 10,000, whichever is higher; fraud penalty: 100 percent of tax. For non-fraud, paying tax and interest before notice avoids notice and penalty, and paying within 60 days of notice ends the case with no penalty. For fraud, penalty is 15 percent before notice, 25 percent within 60 days of notice, 50 percent within 60 days of the order. Rules 88D, 142 and others were amended from 1 Nov 2024 to refer to 74A. The exact notified date of the section itself (27 Sep 2024 vs 1 Nov 2024) is reported differently in secondary sources.",
+    "summary": "Section 74A, inserted by Finance Act (No.2) 2024, covers both fraud and non-fraud cases for FY 2024-25 onward. No notice if the tax is below Rs 1,000 in a financial year. Notice within 42 months of the annual return due date (or of an erroneous refund); order within 12 months of notice, extendable by up to 6 months. Non-fraud penalty: 10 percent of tax or Rs 10,000, whichever is higher; fraud penalty: 100 percent of tax. For non-fraud, paying tax and interest before notice avoids notice and penalty, and paying within 60 days of notice ends the case with no penalty. For fraud, penalty is 15 percent before notice, 25 percent within 60 days of notice, 50 percent within 60 days of the order. Rules 88D, 142 and others were amended from 1 Nov 2024 to refer to 74A.",
     "status": "verified from the Act text; effective date secondary",
     "sources": [
       "https://d23z1tp9il9etb.cloudfront.net/download/gstlaw/acts/Relevant Extract of Finance Act, 2024 (No.2)-cgst.pdf",
@@ -106,7 +106,7 @@
   {
     "id": "Rule 88D",
     "title": "Difference between ITC in GSTR-3B and GSTR-2B (Rule 88D, DRC-01C)",
-    "summary": "If ITC availed in GSTR-3B exceeds ITC in GSTR-2B by the amount and percentage recommended by the GST Council, the system sends an intimation in Part A of DRC-01C. Within seven days you must pay the excess ITC with interest (DRC-03, details in Part B) or explain in Part B using the listed reasons. If you do neither, or the officer is not satisfied, a demand follows under Section 73, 74 or (from 1 Nov 2024) 74A. GSTR-1/IFF of later periods can be blocked under Rule 59(6)(e). The amount and percentage thresholds were not found as notified.",
+    "summary": "If ITC availed in GSTR-3B exceeds ITC in GSTR-2B by the amount and percentage recommended by the GST Council, the system sends an intimation in Part A of DRC-01C. Within seven days you must pay the excess ITC with interest (DRC-03, details in Part B) or explain in Part B using the listed reasons. If you do neither, or the officer is not satisfied, a demand follows under Section 73, 74 or (from 1 Nov 2024) 74A. GSTR-1/IFF of later periods can be blocked under Rule 59(6)(e).",
     "status": "verified (rule text); thresholds unverified",
     "sources": [
       "https://gstcouncil.gov.in/sites/default/files/2024-05/gst-ct-38-2023.pdf",

@@ -66,9 +66,13 @@ Both rows are deterministic and reproducible. The before row is the old code run
 recorded in the review ("depends on the specific legal provisions of the notice", also a miss), because the live model
 cannot be re-run on the old code.
 
-Adaption judge scores for Ask are not in. The same answers were uploaded (`ca158eb0`, `d1cfd0d4`) and translated into
-7 languages with Adaption adapt (runs `2f5254b3` before, `eb00eb91` after, about 4 credits), then `ml/judge_ask.py` is
-meant to score them. Adaption left both runs at 0% for over an hour, so no judge score is published. A judge run on a
-plain upload (no adapt) fails with "The evaluation failed" every time, for the Ask sets and for the per-language
-explanation sets (`ml/judge_langs.py ... pairs`), so per-language judge scores are also still missing; only the
-pooled score of the earlier run (6.4 of 10 on 100 translated rows) is real.
+There is no Adaption judge score for Ask: the answers were uploaded (`ca158eb0`, `d1cfd0d4`) and translated into 7
+languages (`2f5254b3` before, `eb00eb91` after), but not judged.
+
+### Judge scores for the explanation sets
+
+Run `1905faf6` gave 6.4 of 10 on 100 sampled rows, 7 languages pooled. `ml/judge_each.py` runs the same rubric on one
+language at a time; the scores are in `api/app/model_card.json` and on the Adaption page. How to read them: the judge scores
+Adaption's adapted (rewritten) answers, not the app's replies; each set holds 23 rows in the language and the same 23 in
+English; and the score of the original rows (about 2) is not a baseline, because the rubric asks for a comparison with an
+original answer.

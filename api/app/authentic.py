@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from urllib.parse import urlsplit
 
@@ -18,8 +19,9 @@ FORM_WORDS = {
     "DRC-01C": ("88d", "gstr-2b"),
     "REG-17": ("cancel", "section 29", "rule 22"),
 }
-# the kb documents no DIN layout beyond "a 20 character code", so only length and letters plus digits are checked
-DIN_RE = re.compile(r"\bDIN\b\s*[:\-]?\s*([A-Z0-9]{20})\b")
+DIN_RE = re.compile(r"\bDIN\b\s*[:\-]?\s*(?:CBIC[\s\-]*)?([A-Z0-9]{20})\b")
+DIN_START = "2019-11"  # DINs began on 8 Nov 2019 (Circular 122/41/2019-GST)
+IST = timezone(timedelta(hours=5, minutes=30))
 DIN_ANY_RE = re.compile(r"\bDIN\b\s*[:\-]?\s*([A-Z0-9]{4,})", re.I)
 RFN_RE = re.compile(r"\bRFN\b|reference\s*(?:no|number)", re.I)
 PAY_RE = re.compile(
@@ -78,6 +80,13 @@ def _din_hits(text: str) -> list[dict]:
     return out
 
 
+def _din_date_ok(code: str, issued: Optional[str]) -> bool:
+    """Central tax DINs start with the year and month of generation, which cannot be after the notice date or today."""
+    ym = f"{code[:4]}-{code[4:6]}"
+    latest = min((issued or "9999")[:7], datetime.now(IST).strftime("%Y-%m"))
+    return bool(re.fullmatch(r"20\d\d-(?:0[1-9]|1[0-2])", ym)) and DIN_START <= ym <= latest
+
+
 def _check(cid: str, level: str, evidence: Optional[list[dict]] = None) -> dict:
     return {"id": cid, "level": level, "evidence": evidence or []}
 
@@ -89,6 +98,7 @@ def _overall(checks: list[dict]) -> dict:
             "portal_path": "Services > User Services > View Notices and Orders",
             "verify_rfn_url": f["verify_url"],
             "citations": [{"label": "GST Circular 249/06/2025 (DIN and RFN)", "url": f["source_url"]},
+                          {"label": "GST Circular 122/41/2019 (DIN layout)", "url": f["layout_url"]},
                           {"label": "Rule 87(2), CGST Rules (PMT-06)", "url": kb.fact("pmt-06")["source_url"]}]}
 
 
@@ -113,6 +123,9 @@ def check(text: str, n: NoticeExtraction) -> dict:
         checks.append(_check("din_rfn", "amber", _hits(DIN_ANY_RE, text, 1)))
     else:
         checks.append(_check("din_rfn", "amber"))
+    if din:  # amber at most: state offices may number their DINs another way
+        code = DIN_RE.search(din[0]["word"]).group(1)
+        checks.append(_check("din_date", "green" if _din_date_ok(code, n.issue_date) else "amber", din))
     pay = _hits(PAY_RE, text)
     links = _link_hits(text)
     checks.append(_check("payment", "red" if pay else "amber" if links else "green", pay or links))

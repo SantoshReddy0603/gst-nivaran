@@ -115,3 +115,17 @@ def test_din_needs_twenty_letters_and_digits():
     assert level(din("20241259XX000000ABCD"), "din_rfn") == "green"
     for code in ("ABCDEFGHIJKL", "ABCDEFGHIJKLMNOPQRST", "12345678901234567890", "2024125900"):
         assert level(din(code), "din_rfn") == "amber", code
+
+
+def test_din_date_part_is_checked_against_the_notice_date():
+    def din_date(code):
+        return next((c["level"] for c in notice(f"DIN: {code}").authenticity["checks"] if c["id"] == "din_date"), None)
+
+    assert din_date("20261264WW0000222C86") == "green"
+    assert din_date("CBIC-20261164WW0000222C86") == "green"
+    assert din_date("20270164WW0000222C86") == "amber"  # a month after the notice
+    assert din_date("20261364WW0000222C86") == "amber"  # no such month
+    assert din_date("20180564WW0000222C86") == "amber"  # before DINs existed
+    assert din_date("ZXQW1264WW0000222C86") == "amber"
+    assert din_date("12345") is None  # malformed codes are already flagged by din_rfn
+    assert notice("DIN: 20270164WW0000222C86").authenticity["level"] == "amber"  # never red on its own

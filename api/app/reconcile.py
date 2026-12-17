@@ -49,7 +49,8 @@ IMS_RULES = {  # status -> (action, reason); IMS acts only on records the suppli
     "missing_in_2b": ("none", "The supplier has not reported it, so there is nothing to act on in IMS. Ask the "
                               "supplier to file it in GSTR-1/IFF."),
 }
-IMS_CN_NOTE = " A credit note can be kept pending for one tax period only (from the October 2025 tax period)."
+IMS_CN_NOTE = (" A credit note can be kept pending for one tax period only (from the October 2025 tax period, "
+               "GSTN advisory of 23 Sep 2025).")
 
 
 def paise(v: float) -> int:

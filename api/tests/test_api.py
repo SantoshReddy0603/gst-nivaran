@@ -1,4 +1,5 @@
 import io
+import re
 import json
 from datetime import datetime
 from pathlib import Path
@@ -35,7 +36,7 @@ def test_root_returns_small_json():
 
 def test_health_and_cors():
     r = client.get("/api/health", headers={"Origin": "https://gst-nivaran.vercel.app"})
-    assert r.json() == {"status": "ok", "version": "0.1.0", "model": "rules"}
+    assert r.json() == {"status": "ok", "version": "1.0.0", "model": "rules"}
     assert r.headers["access-control-allow-origin"] == "https://gst-nivaran.vercel.app"
     assert "access-control-allow-origin" not in client.get("/api/health", headers={"Origin": "https://example.com"}).headers
 
@@ -549,7 +550,7 @@ def test_explain_live_skips_recorded_text_and_falls_back_to_rules(monkeypatch):
     assert client.post("/api/notice/explain", json={"notice": n}).json()["recorded"] is True
 
 
-def test_reply_pdf_rejects_text_the_font_cannot_draw():
+def test_reply_pdf_prints_the_app_languages_and_rejects_other_scripts():
     d = client.post("/api/reply/draft", json={"notice": client.post(
         "/api/notice/extract", json={"sample_id": "asmt10-itc"}).json()}).json()
     ok = client.post("/api/reply/pdf", json={**d, "body": d["body"] + "\n\nIt\u2019s \u2013 fine."})
@@ -557,14 +558,31 @@ def test_reply_pdf_rejects_text_the_font_cannot_draw():
     rupee = client.post("/api/reply/pdf", json={**d, "body": "Paid \u20b9 500"})
     with pdfplumber.open(io.BytesIO(rupee.content)) as pdf:
         assert "Paid Rs 500" in pdf.pages[0].extract_text()
-    for field in ("body", "subject"):
-        r = client.post("/api/reply/pdf", json={**d, field: "\u0928\u092e\u0938\u094d\u0924\u0947 " + d[field]})
+    words = {"Devanagari": "नमस्ते", "Kannada": "ವ್ಯತ್ಯಾಸ", "Tamil": "அறிவிப்பு", "Telugu": "వ్యత్యాసం",
+             "Gujarati": "ક્રેડિટ", "Bengali": "পার্থক্য"}
+    for script, word in words.items():
+        r = client.post("/api/reply/pdf", json={**d, "subject": f"{word} {d['subject']}", "body": f"({word}, 7) {d['body']}"})
+        assert r.status_code == 200 and f"NotoSans{script}".encode() in r.content
+    for field, text in (("body", "\u0645\u0631\u062d\u0628\u0627"), ("subject", "\U0001f600")):
+        r = client.post("/api/reply/pdf", json={**d, field: f"{text} {d[field]}"})
         assert r.status_code == 422 and r.json()["error"]["code"] == "unsupported_script"
 
 
-def test_reply_pdf_leaves_out_a_supplier_name_in_another_script():
+@pytest.mark.parametrize("name,printed", [("\u0930\u093e\u092e", True), ("\u0645\u0631", False)])
+def test_reply_pdf_prints_a_supplier_name_when_it_has_the_font(name, printed):
     d = client.post("/api/reply/draft", json={"notice": client.post(
         "/api/notice/extract", json={"sample_id": "asmt10-itc"}).json()}).json()
     rec = {"summary": {"excess_itc": 0, "counts": {}}, "rows": [
-        {"supplier_name": "\u0930\u093e\u092e", "supplier_gstin": "29ABCDE1234F1Z5", "invoice_no": "A1", "status": "matched"}]}
-    assert client.post("/api/reply/pdf", json={**d, "reconciliation": rec}).status_code == 200
+        {"supplier_name": name, "supplier_gstin": "29ABCDE1234F1Z5", "invoice_no": "A1", "status": "matched"}]}
+    r = client.post("/api/reply/pdf", json={**d, "reconciliation": rec})
+    assert r.status_code == 200 and (b"NotoSansDevanagari" in r.content) is printed
+
+
+def test_reply_annexure_has_no_raw_status_names():
+    n = client.post("/api/notice/extract", json={"sample_id": "asmt10-itc"}).json()
+    rec = client.post("/api/reconcile", json={"sample_id": "asmt10-itc"}).json()
+    d = client.post("/api/reply/draft", json={"notice": n, "reconciliation": rec}).json()
+    r = client.post("/api/reply/pdf", json={**d, "reconciliation": rec})
+    with pdfplumber.open(io.BytesIO(r.content)) as pdf:
+        text = "\n".join(p.extract_text() for p in pdf.pages)
+    assert "Late claims: Rs 11,067.50" in text and not re.search(r"\b[a-z]+_[a-z_]+\b", text)

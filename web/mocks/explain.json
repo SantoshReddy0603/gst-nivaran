@@ -1506,7 +1506,7 @@
    "deadline": {
     "date": "2027-01-18",
     "days_left": 33,
-    "rule": "7 days from the intimation (Rule 88C; the rule text itself was not verified, the notice date governs)",
+    "rule": "7 days from the intimation (Rule 88C; the date in the notice governs)",
     "estimated": false,
     "from_issue": true
    },
@@ -1540,7 +1540,7 @@
    "deadline": {
     "date": "2027-01-18",
     "days_left": 33,
-    "rule": "सूचना मिलने से 7 दिन (नियम 88C; नियम का मूल पाठ जाँचा नहीं गया, नोटिस की तारीख़ मान्य है)",
+    "rule": "सूचना मिलने से 7 दिन (नियम 88C; नोटिस की तारीख़ मान्य है)",
     "estimated": false,
     "from_issue": true
    },
@@ -1573,7 +1573,7 @@
    "deadline": {
     "date": "2027-01-18",
     "days_left": 33,
-    "rule": "7 days from the intimation (Rule 88C; the rule text itself was not verified, the notice date governs)",
+    "rule": "7 days from the intimation (Rule 88C; the date in the notice governs)",
     "estimated": false,
     "from_issue": true
    },
@@ -1606,7 +1606,7 @@
    "deadline": {
     "date": "2027-01-18",
     "days_left": 33,
-    "rule": "7 days from the intimation (Rule 88C; the rule text itself was not verified, the notice date governs)",
+    "rule": "7 days from the intimation (Rule 88C; the date in the notice governs)",
     "estimated": false,
     "from_issue": true
    },
@@ -1639,7 +1639,7 @@
    "deadline": {
     "date": "2027-01-18",
     "days_left": 33,
-    "rule": "7 days from the intimation (Rule 88C; the rule text itself was not verified, the notice date governs)",
+    "rule": "7 days from the intimation (Rule 88C; the date in the notice governs)",
     "estimated": false,
     "from_issue": true
    },
@@ -1672,7 +1672,7 @@
    "deadline": {
     "date": "2027-01-18",
     "days_left": 33,
-    "rule": "7 days from the intimation (Rule 88C; the rule text itself was not verified, the notice date governs)",
+    "rule": "7 days from the intimation (Rule 88C; the date in the notice governs)",
     "estimated": false,
     "from_issue": true
    },
@@ -1705,7 +1705,7 @@
    "deadline": {
     "date": "2027-01-18",
     "days_left": 33,
-    "rule": "7 days from the intimation (Rule 88C; the rule text itself was not verified, the notice date governs)",
+    "rule": "7 days from the intimation (Rule 88C; the date in the notice governs)",
     "estimated": false,
     "from_issue": true
    },
@@ -1738,7 +1738,7 @@
    "deadline": {
     "date": "2027-01-18",
     "days_left": 33,
-    "rule": "7 days from the intimation (Rule 88C; the rule text itself was not verified, the notice date governs)",
+    "rule": "7 days from the intimation (Rule 88C; the date in the notice governs)",
     "estimated": false,
     "from_issue": true
    },

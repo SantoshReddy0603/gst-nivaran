@@ -98,13 +98,14 @@
   },
   {
     "id": "din",
-    "fact": "Communications from CBIC (central tax) officers must carry a Document Identification Number (DIN); one without it, outside the listed exceptions, is treated as invalid. Since Circular 249/06/2025-GST (9 June 2025), a notice served on the GST portal with a verifiable Reference Number (RFN) is valid without a DIN. RFNs can be checked at services.gst.gov.in/services/verifyRfn. DIN rules come from CBIC circulars, so they apply to central tax officers; state officers follow their own state's instructions.",
+    "fact": "Communications from CBIC (central tax) officers must carry a Document Identification Number (DIN); one without it, outside the listed exceptions, is treated as invalid. Since Circular 249/06/2025-GST (9 June 2025), a notice served on the GST portal with a verifiable Reference Number (RFN) is valid without a DIN. RFNs can be checked at services.gst.gov.in/services/verifyRfn. DIN rules come from CBIC circulars, so they apply to central tax officers; state officers follow their own state's instructions. A central tax DIN starts with the year and month it was generated (Circular 122/41/2019-GST, para 9: CBIC-YYYY MM ZCDR NNNNNN).",
     "quote": "shall be treated as invalid and shall be deemed to have never been issued ... for communications via common portal (in compliance with Section 169 of the CGST Act, 2017) having verifiable Reference Number (RFN), quoting of Document Identification Number (DIN) is not required",
     "source_url": "https://cbic-gst.gov.in/pdf/Circular-No-249-2025.pdf",
     "other_sources": [
       "https://www.gstcouncil.gov.in/sites/default/files/2024-06/circular-cgst-122.pdf",
       "https://gstcouncil.gov.in/sites/default/files/2024-06/circular-cgst-128.pdf"
     ],
+    "layout_url": "https://www.gstcouncil.gov.in/sites/default/files/2024-06/circular-cgst-122.pdf",
     "verify_url": "https://services.gst.gov.in/services/verifyRfn",
     "checked_on": "2026-12-13"
   },
@@ -120,7 +121,8 @@
     "fact": "In the Invoice Management System a recipient can Accept, Reject or keep Pending each supplier record. Accepted records go to GSTR-2B and their ITC auto-fills GSTR-3B; rejected records go to the ITC Rejected section and give no ITC; pending records stay out of GSTR-2B. A record with no action is deemed accepted when GSTR-2B is generated. From the October 2025 tax period, credit notes and some amendments can be kept pending for one tax period only.",
     "quote": "Accept - Accepted records will become part of ... GSTR 2B. ITC of accepted records will auto-populate in GSTR 3B ... Reject - Rejected records will become part of 'ITC Rejected' section of respective GSTR 2B ... Pending - Pending records will not become part of GSTR 2B ... deemed accepted at the time of GSTR-2B generation",
     "source_url": "https://tutorial.gst.gov.in/downloads/news/final_faqs_on_ims_22_09_2024.pdf",
-    "other_sources": ["https://www.mahagst.gov.in/public/uploads/gstnadvisory/1760528794_371%20Advisory%20New%20Changes%20in%20Invoice%20Management%20System%20(IMS).pdf"],
+    "other_sources": ["https://www.mahagst.gov.in/public/uploads/gstnadvisory/1760528794_371%20Advisory%20New%20Changes%20in%20Invoice%20Management%20System%20(IMS).pdf",
+      "https://www.mahagst.gov.in/public/uploads/gstnadvisory/1768890634_378%20Introduction%20of%20Pending%20Option%20for%20Credit%20Notes%20and%20declaration%20of%20Reversal%20amount%20in.pdf"],
     "checked_on": "2026-12-13"
   }
 ]

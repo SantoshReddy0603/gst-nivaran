@@ -30,7 +30,7 @@ for path in (os.path.join(ROOT, "api/app/model_card.json"), os.path.join(ROOT, "
     m["runs"] = [
         {"kind": "AutoScientist", "id": m["finetune"]["run_id"], "dataset_id": m["finetune"]["dataset_id"], "note": "Qwen/Qwen3.5-2B LoRA, win rate 0.683 vs base, not served"},
         {"kind": "Translate", "id": ADAPTED, "dataset_id": SRC, "note": "7 languages, 23 rows each, 2 credits"},
-        {"kind": "Judge, one combined score", "id": COMBINED, "dataset_id": ADAPTED, "note": "mean 6.4 of 10 on 100 translated rows, 7 languages pooled"},
+        {"kind": "Judge, one combined score", "id": COMBINED, "dataset_id": ADAPTED, "note": "mean 6.4 of 10 on 100 sampled adapted rows, 7 languages pooled"},
     ]
     m["features"] = [
         {"key": "extract", "artifacts": [m["adaption"]["stack"]["id"], "3e12f9aa-2c00-4add-9489-9b57c0a57bd9"]},

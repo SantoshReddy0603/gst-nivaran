@@ -75,8 +75,8 @@ def to_date(v: Any) -> Optional[date]:
 
 
 def period_of(v: Any) -> Optional[date]:
-    """Return period such as '042024' or 'Apr-2024' to the first day of the month."""
-    s = str(v or "").strip()
+    """Return period such as '042024', 'Apr-2024' or the portal's "May'25" to the first day of the month."""
+    s = re.sub(r"\s*['\u2019]\s*", "-", str(v or "").strip())
     if re.fullmatch(r"\d{6}", s):
         return date(int(s[2:]), int(s[:2]), 1)
     m = re.fullmatch(r"(\d{4})-(\d{1,2})", s)
@@ -95,16 +95,19 @@ def _norm_header(h: Any) -> str:
 # canonical field -> accepted normalised header names
 ALIASES: dict[str, tuple[str, ...]] = {
     "gstin": ("suppliergstin", "gstinofsupplier", "gstin", "gstinuin", "gstno", "partygstin",
-              "vendorgstin", "suppliergst", "ctin", "gstinnumber", "partygstinuin"),
+              "vendorgstin", "suppliergst", "ctin", "gstinnumber", "partygstinuin", "gstinofeco", "gstinofisd",
+              "gstidentificationnumbergstin"),
     "name": ("suppliername", "tradelegalname", "tradename", "legalname", "partyname", "vendorname",
              "particulars", "name", "supplier", "party", "vendor", "nameofsupplier"),
     "inv_no": ("invoiceno", "invoicenumber", "invoicedetailsinvoicenumber", "invoicedetailsnumber", "invno", "invoice", "billno", "billnumber",
-               "supplierinvoiceno", "supplierinvoicenumber", "notenumber", "notenum", "referenceno", "refno", "vchno",
-               "vouchernoofsupplier", "documentnumber", "docno", "invoicenoofsupplier", "boenumber", "billofentryno"),
+               "supplierinvoiceno", "supplierinvoicenumber", "notenumber", "notenum", "referenceno", "refno", "vchno", "voucherno",
+               "vouchernumber", "vchbillno", "vouchernoofsupplier", "documentnumber", "docno", "invoicenoofsupplier",
+               "boenumber", "billofentryno", "billofentrydetailsnumber", "isddocumentnumber"),
     "inv_date": ("invoicedate", "invdate", "invoicedetailsdate", "date", "billdate", "supplierinvoicedate",
-                 "documentdate", "docdate", "refdate", "notedate", "boedate", "billofentrydate"),
+                 "documentdate", "docdate", "refdate", "notedate", "boedate", "billofentrydate",
+                 "billofentrydetailsdate", "isddocumentdate", "voucherdate", "vchdate"),
     "taxable": ("taxablevalue", "taxableamount", "taxable", "taxablevalue", "basicvalue", "value",
-                "assessablevalue", "txval", "netamount", "amountbeforetax"),
+                "assessablevalue", "txval", "netamount", "amountbeforetax", "taxableamt", "itemtotal", "subtotal"),
     "igst": ("igst", "integratedtax", "igstamount", "integratedtaxamount", "igstamt", "integratedgst"),
     "cgst": ("cgst", "centraltax", "cgstamount", "centraltaxamount", "cgstamt", "centralgst"),
     "sgst": ("sgst", "sgstutgst", "statetax", "stateuttax", "sgstamount", "statetaxamount",
@@ -112,29 +115,47 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "cess": ("cess", "cessamount", "cessamt"),
     "period": ("gstr1iffgstr5period", "returnperiod", "period", "gstr1period", "filingperiod", "itcclaimedperiod",
                "itcclaimperiod", "claimperiod", "claimedperiod", "gstr3bperiod", "claimmonth", "itcclaimmonth"),
-    "itcavl": ("itcavailability", "itcavailable", "itcavl"),
+    "itcavl": ("itcavailability", "itcavailable", "itcavl", "eligibilityofitc"),
     "reason": ("reason", "rsn"),
     "note_type": ("notetype", "documenttype", "notetypedocumenttype", "ntty"),
+    "gross": ("grosstotal", "invoicevalue", "billamount", "totalamount", "billtotal"),
 }
+# names that also fit another column, such as the buyer's own voucher number: used only when nothing clearer is there
+WEAK = {"date", "voucherdate", "vchdate", "refdate", "vchno", "voucherno", "vouchernumber", "vchbillno", "referenceno",
+        "refno", "documentnumber", "docno", "documentdate", "docdate", "value", "netamount", "subtotal", "name", "particulars"}
+TAX_KEYS = {"igst": ("integrated", "igst"), "cgst": ("central", "cgst"),
+            "sgst": ("statetax", "stateut", "stategst", "sgst", "utgst"), "cess": ("cess",)}
+# "Purchase IGST 18%" in a Tally columnar register is the value bought at that rate; "CGST Rate %" is a rate
+NOT_TAX = ("rate", "fcy", "taxable", "purchase", "sales", "charges", "expense", "freight", "ledger")
+ITEM_HEADERS = {"itemname", "itemtotal", "itemdesc", "itemdescription", "productname", "nameofitem", "hsnsac", "hsnsaccode"}
 
 
-def _match_field(header: str) -> Optional[str]:
-    if not header:
+def _tax_head(header: str) -> Optional[str]:
+    heads = [h for h, keys in TAX_KEYS.items() if any(k in header for k in keys)]
+    if len(heads) != 1:
         return None
+    plain = header.replace("integrated", "")  # "integrated" holds the letters "rate"
+    return None if any(w in plain for w in NOT_TAX) else heads[0]
+
+
+def _match_field(header: str) -> tuple[Optional[str], int]:
+    """The field a header names, and how clearly: 2 an exact name, 1 an exact but ambiguous name, 0 a keyword,
+    -1 a total that only counts when its parts are not listed."""
+    if not header:
+        return None, 0
     if "original" in header:  # amendment sheets also carry the number of the document they replace
-        return "orig_no" if "number" in header or header.endswith("no") else None
+        return ("orig_no" if "number" in header or header.endswith("no") else None), 2
     for field, names in ALIASES.items():
         if header in names:
-            return field
-    # keyword fallback for unusual headers such as "Integrated Tax(Rs)"
-    for field, keys in (("igst", ("integrated", "igst")), ("cgst", ("central", "cgst")),
-                        ("sgst", ("state", "sgst", "utgst")), ("cess", ("cess",)),
-                        ("taxable", ("taxable",)), ("gstin", ("gstin",)),
-                        ("inv_date", ("invoicedate", "invdate")),
+            return field, 1 if header in WEAK else 2
+    head = _tax_head(header)  # unusual headers such as "Integrated Tax(Rs)" or the ledger "Input CGST 9%"
+    if head:
+        return head, -1 if "total" in header else 0
+    for field, keys in (("taxable", ("taxable",)), ("gstin", ("gstin",)), ("inv_date", ("invoicedate", "invdate")),
                         ("inv_no", ("invoiceno", "invoicenumber", "invno"))):
         if any(k in header for k in keys):
-            return field
-    return None
+            return field, 0
+    return None, 0
 
 
 def _merged_header(prev: list[Any], row: list[Any]) -> list[Any]:
@@ -151,16 +172,30 @@ def _merged_header(prev: list[Any], row: list[Any]) -> list[Any]:
     return out
 
 
-def _find_header(rows: list[list[Any]]) -> tuple[int, dict[str, int]]:
-    best: tuple[int, dict[str, int]] = (-1, {})
+def _map_columns(cells: list[Any], plain: list[Any]) -> dict[str, list[int]]:
+    """Field to column numbers. The clearest header wins; tax ledgers split by rate ("Input CGST 9%") are all kept."""
+    cols: dict[str, list[int]] = {}
+    sure: dict[str, int] = {}
+    for j, cell in enumerate(cells):
+        header = _norm_header(cell)
+        f, how = _match_field(header)
+        if not f and "original" not in header:  # a group title above the header can hide it
+            f, how = _match_field(_norm_header(plain[j]))
+        if not f:
+            continue
+        if f not in cols or how > sure[f]:
+            cols[f], sure[f] = [j], how
+        elif f in TAX_KEYS and how == sure[f] == 0:
+            cols[f].append(j)
+    return cols
+
+
+def _find_header(rows: list[list[Any]]) -> tuple[int, dict[str, list[int]]]:
+    best: tuple[int, dict[str, list[int]]] = (-1, {})
     for i, row in enumerate(rows[:40]):
         # portal files can split a header over two rows, e.g. "Invoice details" above "Invoice number"
         for cells in (row, _merged_header(rows[i - 1], row) if i else row):
-            mapping: dict[str, int] = {}
-            for j, cell in enumerate(cells):
-                f = _match_field(_norm_header(cell))
-                if f and f not in mapping:
-                    mapping[f] = j
+            mapping = _map_columns(cells, row)
             if len(mapping) > len(best[1]):
                 best = (i, mapping)
     idx, mapping = best
@@ -172,13 +207,31 @@ def _find_header(rows: list[list[Any]]) -> tuple[int, dict[str, int]]:
     return idx, mapping
 
 
+def _combine(invs: list[Invoice]) -> list[Invoice]:
+    """One record per document when a file has a row per item or per tax rate."""
+    out: dict[tuple, Invoice] = {}
+    for i in invs:
+        k = (i.gstin, i.name if not i.gstin else "", i.inv_no.upper(), i.inv_date, i.kind, i.itc_available, i.orig_no,
+             i.period)
+        if k not in out:
+            out[k] = i
+            continue
+        for h in ("taxable", "igst", "cgst", "sgst", "cess"):
+            setattr(out[k], h, round(getattr(out[k], h) + getattr(i, h), 2))
+    return list(out.values())
+
+
 def rows_to_invoices(rows: list[list[Any]], default_period: Optional[date] = None, kind: str = "inv") -> list[Invoice]:
     hdr, m = _find_header(rows)
+    by_item = bool({_norm_header(c) for c in rows[hdr]} & ITEM_HEADERS)
     out: list[Invoice] = []
 
     def cell(r: list[Any], f: str) -> Any:
-        j = m.get(f)
+        j = m[f][0] if f in m else None
         return r[j] if j is not None and j < len(r) else None
+
+    def amount(r: list[Any], f: str) -> float:
+        return round(sum(to_float(r[j]) for j in m.get(f, ()) if j < len(r)), 2)
 
     for r in rows[hdr + 1:]:
         inv_no = str(cell(r, "inv_no") or "").strip()
@@ -189,20 +242,22 @@ def rows_to_invoices(rows: list[list[Any]], default_period: Optional[date] = Non
         if kind == "note":
             k = "dn" if str(cell(r, "note_type") or "").strip().lower().startswith("d") else "cn"
         sign = -1.0 if k == "cn" else 1.0
+        taxes = {h: amount(r, h) for h in TAX_KEYS}
+        taxable = amount(r, "taxable")
+        if "taxable" not in m and "gross" in m:
+            taxable = round(amount(r, "gross") - sum(taxes.values()), 2)
         out.append(Invoice(
             gstin=str(cell(r, "gstin") or "").strip().upper(),
             name=str(cell(r, "name") or "").strip(),
             inv_no=inv_no,
             inv_date=to_date(cell(r, "inv_date")),
-            taxable=sign * to_float(cell(r, "taxable")),
-            igst=sign * to_float(cell(r, "igst")), cgst=sign * to_float(cell(r, "cgst")),
-            sgst=sign * to_float(cell(r, "sgst")), cess=sign * to_float(cell(r, "cess")),
+            taxable=sign * taxable, **{h: sign * v for h, v in taxes.items()},
             period=period_of(cell(r, "period")) or default_period,
             itc_available=avl not in ("no", "n"),
             reason=str(cell(r, "reason") or "").strip(),
             kind=k, orig_no=str(cell(r, "orig_no") or "").strip(),
         ))
-    return out
+    return _combine(out) if by_item else out
 
 
 def _decode(data: bytes) -> str:
@@ -354,7 +409,8 @@ def apply_amendments(invs: list[Invoice]) -> list[Invoice]:
 
 
 _XLSX_SHEETS = (("b2b", "inv"), ("b2ba", "inv"), ("b2bcdnr", "note"), ("b2bcdnra", "note"), ("cdnr", "note"),
-                ("cdnra", "note"), ("isd", "isd"), ("isda", "isd"), ("impg", "impg"), ("impgsez", "impg"))
+                ("cdnra", "note"), ("eco", "inv"), ("ecoa", "inv"), ("isd", "isd"), ("isda", "isd"), ("impg", "impg"),
+                ("impga", "impg"), ("impgsez", "impg"), ("impgseza", "impg"))
 
 
 def _raw_lines(rows: list[list[Any]], kind: str, name: str) -> list[Invoice]:
@@ -384,7 +440,7 @@ def parse_gstr2b_xlsx(data: bytes) -> list[Invoice]:
         except ApiError:
             if names[key] in ("isd", "impg"):
                 got = _raw_lines(rows, names[key], ws.title)
-            elif key == "b2b":
+            elif key in ("b2b", "eco", "ecoa"):
                 continue
             else:
                 raise
@@ -397,7 +453,7 @@ def parse_gstr2b_xlsx(data: bytes) -> list[Invoice]:
             except ApiError:
                 continue
         raise ApiError("bad_gstr2b", "No B2B sheet with invoice columns found in the GSTR-2B Excel.", 422)
-    return apply_amendments(out)
+    return apply_amendments(_combine(out))
 
 
 def parse_gstr2b(filename: str, data: bytes) -> list[Invoice]:

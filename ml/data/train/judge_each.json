@@ -1,0 +1,25 @@
+{
+ "hi": {
+  "dataset_id": "4dc70749-4174-487a-a132-7b62cd410122",
+  "custom_eval_id": "d815227e-8cf7-4822-8114-fb40b1d94bd0"
+ },
+ "kn": {
+  "dataset_id": "856d2822-b8f2-47cf-84f3-55afdf7abfeb",
+  "custom_eval_id": "338ccbbc-d6b2-4f5b-bcc1-2a7fe8afa36e"
+ },
+ "ta": {
+  "dataset_id": "8a7207d4-9426-4cd5-be19-a9c36ae70711",
+  "custom_eval_id": "207e4f7d-e94f-410f-ab8c-cf110f90f63d"
+ },
+ "te": {
+  "dataset_id": "0059b69c-6120-47d2-bbc0-df230eebec1f",
+  "custom_eval_id": "354e8cf8-4bcc-4f11-a716-a1f57ad33f37"
+ },
+ "mr": {
+  "dataset_id": "1fe759b3-0a4f-4215-a027-debc2200ddc1",
+  "custom_eval_id": "9aa1262d-63bd-4cad-8faa-db91c1226352"
+ },
+ "gu": {
+  "dataset_id": "6d166b21-7159-43da-95fb-df65c2b932db"
+ }
+}

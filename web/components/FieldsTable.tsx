@@ -107,7 +107,7 @@ export function FieldsTable({ n, onSave, estimateHref }: { n: NoticeExtraction; 
                 />
               ) : val}
               {!edit && key === "interest" && estimateHref && a?.interest == null && (
-                <a href={estimateHref} className="ml-2 text-xs font-semibold text-brand underline">{t("estimateInterest")}</a>
+                <>{" "}<a href={estimateHref} className="ml-1 text-xs font-semibold text-brand underline">{t("estimateInterest")}</a></>
               )}
             </dd>
           </div>

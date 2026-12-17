@@ -69,6 +69,7 @@ export default function AdaptionPage() {
               <Badge className="bg-brand-soft text-brand-dark">{t("adnNoTools")}</Badge>
               <Badge className="bg-brand-soft text-brand-dark">{t("adnNoMemory")}</Badge>
             </div>
+            <p className="text-muted">{t("adnMemWhy")}</p>
           </Card>
         </section>
       )}
@@ -128,9 +129,7 @@ export default function AdaptionPage() {
               {t("adnJudgeAll")} <strong>{lg.judge.all.score_translated_rows.toFixed(1)} / {lg.judge.scale}</strong> ({lg.judge.all.scored_rows} {t("adnRowsScored")}) ·{" "}
               <span className="font-mono text-xs" title={lg.judge.all.custom_eval_id}>{short(lg.judge.all.custom_eval_id)}</span>
             </p>
-            {lg.judge.per_language.length === 0 ? (
-              <p className="text-sm text-muted" data-testid="judge-pending">{t("adnJudgePending")}</p>
-            ) : (
+            {lg.judge.per_language.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[420px] text-left text-sm" data-testid="judge-scores">
                   <thead className="bg-paper text-xs uppercase text-muted">
@@ -149,6 +148,7 @@ export default function AdaptionPage() {
                 </table>
               </div>
             )}
+            <p className="text-sm text-muted" data-testid="judge-note">{t("adnJudgePending")}</p>
           </Card>
         </section>
       )}

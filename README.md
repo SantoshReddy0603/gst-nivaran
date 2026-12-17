@@ -103,6 +103,8 @@ api/  FastAPI, stateless, nothing uploaded is stored
       app/reconcile.py  deterministic matching on supplier GSTIN and normalised invoice number
       app/explain.py    templates (en, hi), model rewrite for other languages, cached sample texts
       app/reply.py      reply letter and PDF (reportlab)
+      app/pdftext.py    fonts and letter shaping for the Indian scripts in the PDF
+      app/counter.py    call counters shared by all servers (optional)
       kb/               GST facts, each tied to a CBIC or GST-portal source (kb/SOURCES.md)
 ml/   Adaption data generation, validation, fine-tune and eval scripts
 ```
@@ -118,9 +120,9 @@ Model calls are given 12 to 25 seconds, and reading images is cut off at 24, so 
 | --- | --- |
 | Adaptive Data | Seed set of 120 hand-structured notice rows (dataset `dc97c70d`). A deterministic generator with schema and sanity validation produced 1,495 rows (dataset `cc4d36db`). Adaption augmentation of the seed to 2,120 rows kept only the 120 seed rows after validation, because the added rows drifted to other forms. A second augmentation (3,495 rows) was not validated, so it is unused. A final augment of the seed (`ml/augment_hard.py`, dataset `3e12f9aa`, 220 rows with 100 new) adds 100 generated rows that are not used for scoring or training. |
 | AutoScientist | Run `831cdd8b`, base Qwen/Qwen3.5-2B, supervised LoRA on `cc4d36db`. Succeeded with best win rate 0.683 against its base. |
-| Hosted inference | Live extraction and explanation use `gemma-4-31b-it` on Adaption through a private Adaption stack (`stack/gst-nivaran`, created by `ml/create_stack.py`; no web tools, memory off, self-improvement off; set with `ADAPTION_MODEL`). The extraction prompt gives the field schema plus two worked examples for the detected form (`api/app/shots.json`, built from the seed by `ml/build_shots.py`); no training rows, the live model is not fine-tuned. Ask uses function tools over the app's own engines (chat completions serve catalogue models, so it runs on the base `gemma-4-31b-it`) and falls back to rules when a number does not match the tool results. Photos and the first two pages of a scanned PDF are read by `gemma-4-26b-a4b-it` (set with `ADAPTION_VISION_MODEL`), which read a page in about 10 s in our checks; the 31B model took 22 s or more. |
+| Hosted inference | Live extraction and explanation use `gemma-4-31b-it` on Adaption through a private Adaption stack (`stack/gst-nivaran`, created by `ml/create_stack.py`; no web tools; memory and self-improvement are off on purpose, because a notice is private and nothing from one user may reach another; set with `ADAPTION_MODEL`). The extraction prompt gives the field schema plus two worked examples for the detected form (`api/app/shots.json`, built from the seed by `ml/build_shots.py`); no training rows, the live model is not fine-tuned. Ask uses function tools over the app's own engines (chat completions serve catalogue models, so it runs on the base `gemma-4-31b-it`) and falls back to rules when a number does not match the tool results. Photos and scanned PDFs (two pages a call, up to 8) are read by `gemma-4-26b-a4b-it` (set with `ADAPTION_VISION_MODEL`), which read a page in about 10 s in our checks; the 31B model took 22 s or more. |
 | Language adapt | `ml/adapt_langs.py` turned the 23 English explanation and Ask pairs of the 6 sample notices (dataset `58ecb504`) into 7 languages with Adaption translate (dataset `33809628`, 184 rows, 2 credits). `ml/build_lang_shots.py` picks one example per language into `api/app/shots_lang.json`; the explanation rewrite and Ask carry it as a wording-only example (every number in it is marked as not a fact). |
-| Judge | `ml/judge_langs.py` runs an Adaption custom eval (plain words, grounded numbers, deadline, next step, language; 0-10). Run `1905faf6` on `33809628` gives one combined score: 6.4 is the mean over the 100 translated rows, all 7 languages pooled. |
+| Judge | `ml/judge_langs.py` runs an Adaption custom eval (plain words, grounded numbers, deadline, next step, language; 0-10). Run `1905faf6` on `33809628` gives one combined score: 6.4 is the mean over 100 sampled rows, all 7 languages pooled. `ml/judge_each.py` runs it per language. The judge reads Adaption's adapted (rewritten) answers, not the app's replies, and each language set also holds the 23 English rows. |
 | Compare readers | How it works shows 5 readers on the same held-out notices from recorded files only (`api/app/readers.json`, built by `ml/record_readers.py`, served by `GET /api/readers`). On the 4 shown notices gemma with 2 examples beats the pipeline (85 vs 79 of 88 fields); on all 60 the pipeline wins (0.914 vs 0.763). |
 | Adaption page | `/adaption` is generated from `model_card.json`: datasets, runs, judge score, AutoScientist, stack id and which feature uses which artifact. |
 | Fine-tune serving (checked) | `autoscientist.list_models` lists 17 trainable base models; the hosted model list holds catalogue models and the stack only. A fine-tune output is not served through Adaption, so it stays offline. |
@@ -165,7 +167,7 @@ sample explanations with `python samples/build_cache.py` (needs the key) from `a
 ## Tests
 
 ```
-cd api && .venv/bin/pytest -q      # 264 tests: reconciliation labels, parsing, extraction, explain, reply, outward check, security, limits, authenticity, ladder, tool Ask, provenance
+cd api && .venv/bin/pytest -q      # 289 tests: reconciliation labels, parsing, extraction, explain, reply, outward check, security, limits, authenticity, ladder, tool Ask, provenance
 cd web && npm run lint && npm run e2e
 ```
 
@@ -181,10 +183,12 @@ notice in a language without a template. Samples use fake GSTINs and names and a
 - Handles ASMT-10, DRC-01A, DRC-01, DRC-01C, DRC-01B and REG-17 fully. Other forms in the knowledge base (REG-03,
   REG-31, GSTR-3A, CMP-05) get a generic explanation.
 - Purchase reconciliation reads b2b, b2ba, cdnr and cdnra (invoices, amendments, credit and debit notes) from GSTR-2B and matches them. ISD and import lines (isd, impg) are parsed and listed but not matched. The GSTR-2B
-  portal JSON layout is checked against a real portal file; the portal Excel layout is not yet verified.
-- Reply letters are in English. The reply PDF uses a Latin font: text in another script is refused with a clear message, and a supplier name in
-  another script is left out (the GSTIN stays).
-- A scanned PDF is read from its first two pages only. The notice page says so when there are more.
+  portal JSON layout is checked against a real portal file; the portal Excel layout was checked against a public copy of a portal workbook, not a download of our own.
+- Purchase registers are tested on files built with the usual Tally, Busy and Zoho Books column names; real Busy and Zoho exports have not been tried yet.
+- Reply letters are drafted in English. You can edit them in any of the eight languages and the PDF prints them (Noto Sans fonts, SIL Open Font
+  License). Other scripts and emoji are refused with a clear message.
+- A scanned PDF opens from its first two pages; the next ones are read in the background, up to 8 pages. The notice page says so when there are more.
+- Call limits are counted per server instance unless a shared Redis store is set (see `docs/API.md`).
 - The web app accepts 4 MB per upload, and 4 MB in total for the reconciliation files, because Vercel refuses a request
   over 4.5 MB. Real GSTR-2B and register files for a small business are usually far smaller.
 - Legal points not verified against a primary source are left out; the open items are in `api/kb/SOURCES.md`.

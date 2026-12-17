@@ -56,7 +56,7 @@
     },
     {
       "id": "4dc70749-4174-487a-a132-7b62cd410122",
-      "role": "Hindi only translate of the same 23 rows, not yet judged (launch limit)",
+      "role": "Hindi translate of the same 23 rows, with the English rows, for the Hindi judge score",
       "rows": 46
     }
   ],
@@ -117,7 +117,6 @@
       "bn"
     ],
     "credits": 2,
-    "per_language_note": "blocked",
     "judge": {
       "rubric": "Five checks, averaged to a 0-10 score per row: plain words, every number grounded in the prompt, correct deadline, correct next step, right language with form names unchanged.",
       "scale": 10,
@@ -128,7 +127,43 @@
         "score_translated_rows": 6.4,
         "scored_rows": 100
       },
-      "per_language": []
+      "per_language": [
+        {
+          "lang": "hi",
+          "custom_eval_id": "d815227e-8cf7-4822-8114-fb40b1d94bd0",
+          "dataset_id": "4dc70749-4174-487a-a132-7b62cd410122",
+          "score": 6.89,
+          "scored_rows": 45
+        },
+        {
+          "lang": "kn",
+          "custom_eval_id": "338ccbbc-d6b2-4f5b-bcc1-2a7fe8afa36e",
+          "dataset_id": "856d2822-b8f2-47cf-84f3-55afdf7abfeb",
+          "score": 5.59,
+          "scored_rows": 46
+        },
+        {
+          "lang": "ta",
+          "custom_eval_id": "207e4f7d-e94f-410f-ab8c-cf110f90f63d",
+          "dataset_id": "8a7207d4-9426-4cd5-be19-a9c36ae70711",
+          "score": 5.17,
+          "scored_rows": 46
+        },
+        {
+          "lang": "te",
+          "custom_eval_id": "354e8cf8-4bcc-4f11-a716-a1f57ad33f37",
+          "dataset_id": "0059b69c-6120-47d2-bbc0-df230eebec1f",
+          "score": 6.24,
+          "scored_rows": 46
+        },
+        {
+          "lang": "mr",
+          "custom_eval_id": "9aa1262d-63bd-4cad-8faa-db91c1226352",
+          "dataset_id": "1fe759b3-0a4f-4215-a027-debc2200ddc1",
+          "score": 5.61,
+          "scored_rows": 46
+        }
+      ]
     }
   },
   "runs": [
@@ -148,7 +183,7 @@
       "kind": "Judge, one combined score",
       "id": "1905faf6-de51-44f8-b1fa-802222fbb79f",
       "dataset_id": "33809628-2c94-4781-bd28-ce63fc0f0f57",
-      "note": "mean 6.4 of 10 on 100 translated rows, 7 languages pooled"
+      "note": "mean 6.4 of 10 on 100 sampled adapted rows, 7 languages pooled"
     }
   ],
   "features": [

@@ -40,8 +40,8 @@ RULE_TEXT = {
                 "नोटिस में लिखी तारीख़ (नियम 142(1A) में दिनों की संख्या तय नहीं है)"),
     "DRC-01": ("Date stated in the notice (Rule 142(4))", "नोटिस में लिखी तारीख़ (नियम 142(4))"),
     "DRC-01C": ("7 days from the intimation (Rule 88D)", "सूचना मिलने से 7 दिन (नियम 88D)"),
-    "DRC-01B": ("7 days from the intimation (Rule 88C; the rule text itself was not verified, the notice date governs)",
-                "सूचना मिलने से 7 दिन (नियम 88C; नियम का मूल पाठ जाँचा नहीं गया, नोटिस की तारीख़ मान्य है)"),
+    "DRC-01B": ("7 days from the intimation (Rule 88C; the date in the notice governs)",
+                "सूचना मिलने से 7 दिन (नियम 88C; नोटिस की तारीख़ मान्य है)"),
     "DRC-07": ("Appeal within 3 months from the date the order is communicated (Section 107); counted here from the "
                "order date; if the order reached you later, your date may be later",
                "आदेश मिलने की तारीख़ से 3 महीने के भीतर अपील (धारा 107); यहाँ आदेश की तारीख़ से गिना गया है; आदेश देर से "
@@ -147,7 +147,7 @@ def template_en(n: NoticeExtraction) -> Texts:
                 + (f", a difference of {money(amt)}" if amt else "") +
                 ". You can pay the difference with interest through DRC-03, or give your reasons in Part B of "
                 "DRC-01B. This is an automatic intimation, not yet a demand.")
-        steps = [f"Note the last date: {due} (7 days from the intimation, as per secondary sources).",
+        steps = [f"Note the last date: {due} (7 days from the intimation, Rule 88C).",
                  "Compare GSTR-1 and GSTR-3B month by month and head by head (the Outward check does this).",
                  "Check whether the difference is due to timing or amended invoices, and keep proof.",
                  "Pay any real shortfall with interest through DRC-03.",

@@ -43,7 +43,7 @@ def _from_table(rows: list[list[Any]]) -> list[dict]:
         headers: dict[str, int] = {}
         for j, cell in enumerate(row):
             h = _norm_header(cell)
-            f = "period" if h in _PERIOD_NAMES else _match_field(h)
+            f = "period" if h in _PERIOD_NAMES else _match_field(h)[0]
             if f in ("period", "taxable") + HEADS and f not in headers:
                 headers[f] = j
         if "period" in headers and set(headers) & set(HEADS):
@@ -122,8 +122,8 @@ def _next_steps(periods: list[date]) -> tuple[list[str], list[dict]]:
         "FY 2024-25 onward (no notice or penalty for non-fraud cases when tax and interest are paid before the notice).",
         "If a notice already came (ASMT-10, DRC-01A, DRC-01 or DRC-01B), reply with this month-wise table, "
         "proof of the explained differences and the DRC-03 details for any amount you accept.",
-        "The system alert DRC-01B (Rule 88C) asks for the GSTR-1 against GSTR-3B difference to be paid or explained; "
-        "the 7 day period reported in secondary sources is unverified, so follow the date on the intimation.",
+        "The system alert DRC-01B (Rule 88C) asks for the GSTR-1 against GSTR-3B difference to be paid or explained "
+        "within 7 days, so follow the date on the intimation.",
     ]
     if last_old:
         steps[2] = ("Paying before any notice is allowed under Section 73(5) for periods up to FY 2023-24 "

@@ -188,7 +188,7 @@
   "If the shortfall is real, pay it with interest through DRC-03. Interest under Section 50(1) is 18 percent a year on tax paid late.",
   "Paying before any notice is allowed: Section 73(5) for periods up to FY 2023-24 and Section 74A for FY 2024-25 onward (no notice or penalty for non-fraud cases when tax and interest are paid before the notice).",
   "If a notice already came (ASMT-10, DRC-01A, DRC-01 or DRC-01B), reply with this month-wise table, proof of the explained differences and the DRC-03 details for any amount you accept.",
-  "The system alert DRC-01B (Rule 88C) asks for the GSTR-1 against GSTR-3B difference to be paid or explained; the 7 day period reported in secondary sources is unverified, so follow the date on the intimation."
+  "The system alert DRC-01B (Rule 88C) asks for the GSTR-1 against GSTR-3B difference to be paid or explained within 7 days, so follow the date on the intimation."
  ],
  "citations": [
   {

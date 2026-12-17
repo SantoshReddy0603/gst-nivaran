@@ -91,7 +91,9 @@ export default function NoticePage() {
       <NoticeHeader n={rec.notice} />
       {(rec.notice.model_pending || rec.ai) && (
         <p role="status" data-testid="ai-note" className="rounded-lg bg-brand-soft px-3 py-2 text-sm font-medium text-brand-dark">
-          {rec.notice.model_pending ? t("aiChecking")
+          {rec.notice.model_pending && n.pages_total != null && n.pages_read != null
+            ? t("pagesReading").replace("{a}", String(n.pages_read)).replace("{b}", String(Math.min(n.pages_total, 8)))
+            : rec.notice.model_pending ? t("aiChecking")
             : rec.ai?.state === "failed" ? t("aiFailed")
             : rec.ai?.added ? `${t("aiAdded")} ${rec.ai.added}` : t("aiNone")}
         </p>
@@ -112,7 +114,7 @@ export default function NoticePage() {
           )}
         </div>
         <div className="min-w-0 space-y-4 lg:order-1">
-          {n.pages_total != null && n.pages_read != null && n.pages_read < n.pages_total && (
+          {!n.model_pending && n.pages_total != null && n.pages_read != null && n.pages_read < n.pages_total && (
             <p role="note" data-testid="pages-warn" className="rounded-lg border-l-4 border-accent bg-accent-soft p-3 text-sm font-medium">
               {t("pagesWarn").replace("{a}", String(n.pages_read)).replace("{b}", String(n.pages_total))}
             </p>

@@ -24,6 +24,15 @@ jobs:
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - run: pytest -q
 
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t gst-nivaran-api api
+      - run: |
+          docker run -d -p 8000:8000 --name api gst-nivaran-api
+          curl --retry 15 --retry-delay 2 --retry-all-errors -fsS http://localhost:8000/api/health || (docker logs api; exit 1)
+
   web:
     runs-on: ubuntu-latest
     defaults:

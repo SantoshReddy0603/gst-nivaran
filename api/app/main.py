@@ -11,7 +11,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -20,7 +20,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import ask as ask_mod
 from . import explain as explain_mod
-from . import authentic, extract, llm, reply
+from . import authentic, counter, extract, llm, reply
 from .errors import ApiError
 from .models import AskRequest, ExplainRequest, NoticeExtraction, ReplyDraft, ReplyDraftRequest, ReplyPdfRequest
 from .parsing import parse_gstr2b, parse_many_2b, parse_register
@@ -29,7 +29,7 @@ from .reconcile import reconcile
 
 log = logging.getLogger("gst")
 
-VERSION = "0.1.0"
+VERSION = "1.0.0"
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ROOT / "samples"
 MAX_UPLOAD = 10 * 1024 * 1024
@@ -113,6 +113,7 @@ async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
 
 # per-IP limit on routes that can spend a model call: GST_RATE_MAX calls per GST_RATE_WINDOW seconds
 _hits: dict[str, deque] = defaultdict(deque)
+TOO_MANY = "Too many requests. Please wait a few minutes and try again."
 
 
 def _rate_limit(request: Request) -> None:
@@ -122,12 +123,18 @@ def _rate_limit(request: Request) -> None:
     window = float(os.environ.get("GST_RATE_WINDOW") or 600)
     fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
     ip = fwd or (request.client.host if request.client else "unknown")
+    # the shared store gets a hash, never the address
+    shared = counter.add(f"gst:ip:{hashlib.sha256(ip.encode()).hexdigest()[:24]}:{int(time.time() // window)}", int(window) + 1)
+    if shared is not None:
+        if shared > limit:
+            raise ApiError("rate_limited", TOO_MANY, 429)
+        return
     now = time.monotonic()
     q = _hits[ip]
     while q and now - q[0] > window:
         q.popleft()
     if len(q) >= limit:
-        raise ApiError("rate_limited", "Too many requests. Please wait a few minutes and try again.", 429)
+        raise ApiError("rate_limited", TOO_MANY, 429)
     q.append(now)
     if len(_hits) > 5000:  # forget IPs that have gone quiet
         for k in [k for k, v in _hits.items() if not v or now - v[-1] > window]:
@@ -225,6 +232,13 @@ async def notice_extract(request: Request) -> NoticeExtraction:
 @app.post("/api/notice/extract/model")
 async def notice_extract_model(request: Request) -> NoticeExtraction:
     return await _extract(request, True)
+
+
+@app.post("/api/notice/extract/pages")
+def notice_extract_pages(request: Request, file: UploadFile = File(...), start: int = Form(3, ge=1, le=extract.MAX_SCAN_TOTAL)) -> dict:
+    """Text of the next pages of a scanned PDF, from page `start` (counted from 1); a few pages per call."""
+    _rate_limit(request)
+    return extract.scan_text(file.file.read(), start)
 
 
 @app.post("/api/notice/explain")

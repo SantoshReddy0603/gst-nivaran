@@ -37,10 +37,13 @@ function DocBadge({ x }: { x: ReconRow }) {
   return x.doc_type ? <Badge className="bg-slate-100 text-slate-800">{x.doc_type === "cn" ? t("cnBadge") : t("dnBadge")}</Badge> : null;
 }
 
+const CN_ADVISORY = "https://www.mahagst.gov.in/public/uploads/gstnadvisory/1760528794_371%20Advisory%20New%20Changes%20in%20Invoice%20Management%20System%20(IMS).pdf";
+
 function ImsPanel({ r }: { r: Reconciliation }) {
   const { t } = useLang();
   const i = r.ims;
   if (!i) return null;
+  const cnPending = r.rows.some((x) => x.doc_type === "cn" && x.ims?.action.includes("pending"));
   const line = t("imsLine").replace("{a}", String(i.counts.accept)).replace("{p}", String(i.counts.pending)).replace("{r}", String(i.counts.reject_or_pending));
   return (
     <Card data-testid="ims">
@@ -50,6 +53,11 @@ function ImsPanel({ r }: { r: Reconciliation }) {
         <Button variant="outline" size="sm" data-testid="ims-csv" onClick={() => downloadImsCsv(r)}><Download className="h-4 w-4" aria-hidden /> {t("imsDownload")}</Button>
         <a href={i.citation.url} target="_blank" rel="noreferrer" className="text-sm font-medium text-brand underline">{i.citation.label}</a>
       </div>
+      {cnPending && (
+        <p data-testid="ims-cn" className="mt-3 text-sm text-muted">
+          {t("imsCnNote")} <a href={CN_ADVISORY} target="_blank" rel="noreferrer" className="font-medium text-brand underline">GSTN advisory, 23 Sep 2025</a>
+        </p>
+      )}
     </Card>
   );
 }
@@ -116,6 +124,26 @@ function SupplierMsg({ msg }: { msg: string }) {
   );
 }
 
+// What the DRC-03 tax leaves open of the tax the notice asks for.
+function DemandOffset({ demand, tax }: { demand: number; tax: number }) {
+  const { t } = useLang();
+  const covered = Math.min(demand, tax);
+  const over = tax - covered;
+  return (
+    <div data-testid="pay-offset" className="mt-3 rounded-lg bg-paper p-3 text-sm">
+      <dl className="space-y-1">
+        {([["amountInNotice", inr(demand)], ["payOffPaid", `- ${inr(covered)}`], ["payOffLeft", inr(demand - covered)]] as const).map(([k, v]) => (
+          <div key={k} className={`flex justify-between gap-3 ${k === "payOffLeft" ? "border-t border-line pt-1 font-bold" : ""}`}>
+            <dt>{t(k)}</dt><dd className="shrink-0 tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {over >= 0.01 && <p className="mt-2 text-muted">{t("payOffOver").replace("{x}", inr(over))}</p>}
+      <p className="mt-2 text-muted">{t("payOffNote")}</p>
+    </div>
+  );
+}
+
 function PayNowPanel({ r, p }: { r: Reconciliation; p: Reconciliation["pay_now"] }) {
   const { t } = useLang();
   const [copied, setCopied] = useState(false);
@@ -163,6 +191,7 @@ function PayNowPanel({ r, p }: { r: Reconciliation; p: Reconciliation["pay_now"]
           </tbody>
         </table>
       </div>
+      {r.summary.notice_amount != null && r.summary.notice_amount > 0 && <DemandOffset demand={r.summary.notice_amount} tax={p.tax} />}
       <p className="mt-3 text-sm text-muted">{t("payNowSaving").replace("{n}", String(p.wait_days)).replace("{a}", inr(p.wait_extra))}</p>
       <div className="mt-3">
         <Button

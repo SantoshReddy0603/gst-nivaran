@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Check, FileText, Search, ShieldCheck, Upload, Loader2, Languages } from "lucide-react";
-import { explain, extractFile, extractFileModel, extractSample, getSamples } from "@/lib/api";
+import { explain, extractFile, extractFileModel, extractPages, extractSample, extractTextModel, getSamples } from "@/lib/api";
 import { checkSize, prepareUpload } from "@/lib/image";
 import { createNotice, getMyGstin, updateNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
@@ -21,6 +21,31 @@ function upgrade(id: string, rules: NoticeExtraction, file: File) {
     const added = Math.max(0, filled(m) - filled(rules));
     // new details change what the explanation says, so it is fetched again
     updateNotice(id, { notice: { ...m, model_pending: false }, ai: { state: "done", added }, ...(added ? { explanations: {} } : {}) });
+  });
+}
+
+const SCAN_STEP = 2; // pages the API reads in one call
+const SCAN_MAX = 8;
+const morePages = (n: NoticeExtraction) => n.pages_total != null && n.pages_read != null && Math.min(n.pages_total, SCAN_MAX) > SCAN_STEP;
+
+// A long scan: the notice opens from its first two pages, the rest are read here and then used together.
+async function readRest(id: string, first: NoticeExtraction, file: File) {
+  const last = Math.min(first.pages_total ?? 0, SCAN_MAX);
+  let text = first.raw_text ?? "";
+  let read = first.pages_read ?? 0;
+  for (let start = SCAN_STEP + 1; start <= last; start += SCAN_STEP) {
+    const more = await extractPages(file, start);
+    if (!more) break;
+    text += `\n\n${more.text}`;
+    read += more.pages_read;
+    updateNotice(id, { notice: { ...first, pages_read: read, model_pending: true } });
+  }
+  const all = read > (first.pages_read ?? 0) ? await extractTextModel(text, getMyGstin()) : null;
+  if (!all) return updateNotice(id, { notice: { ...first, model_pending: false }, ai: { state: "failed", added: 0 } });
+  const added = Math.max(0, filled(all) - filled(first));
+  updateNotice(id, {
+    notice: { ...all, pages_read: read, pages_total: first.pages_total, model_pending: false },
+    ai: { state: "done", added }, explanations: {},
   });
 }
 
@@ -55,14 +80,17 @@ export default function Home() {
     setStep(0);
     setErr("");
     try {
-      const n = await fn();
+      const got = await fn();
+      const long = withSteps && !!upFile.current && morePages(got);
+      const n = long ? { ...got, model_pending: true } : got;
       if (!withSteps) return finish(n, sampleId, hasRecon, hasOutward);
       // uploads take a few seconds: explain here so the second step is real
       setStep(1);
       const e = await explain(n, lang, sampleId).catch(() => null);
       const id = createNotice(n, sampleId, hasRecon, hasOutward);
       if (e) updateNotice(id, { explanations: { [lang]: e } });
-      if (n.model_pending && upFile.current) upgrade(id, n, upFile.current);
+      if (long && upFile.current) readRest(id, n, upFile.current);
+      else if (n.model_pending && upFile.current) upgrade(id, n, upFile.current);
       router.push(`/notice/${id}`);
     } catch (e) {
       setErr((e as Error).message);

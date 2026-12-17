@@ -17,7 +17,11 @@ Date accessed: 11 Dec 2026. "Opened" means the page or PDF was read in full or s
 | https://cbic-gst.gov.in/pdf/circular-183.pdf | Circular 183/15/2022-GST |
 | https://www.gstcouncil.gov.in/sites/default/files/2024-06/circular-cgst-193.pdf | Circular 193/05/2023-GST |
 | https://www.gstcouncil.gov.in/sites/default/files/2024-06/circular-cgst-192.pdf | Circular 192/04/2023-GST (interest under 50(3), Rule 88B) |
-| https://gstcouncil.gov.in/sites/default/files/2024-05/ct26-2022.pdf | Opened; does not contain Rule 88C |
+| https://gstcouncil.gov.in/sites/default/files/2024-05/ct26-2022.pdf | Notification 26/2022-CT (26 Dec 2022): inserts Rule 88C (seven days to pay or explain), Rule 59(6)(d) and FORM GST DRC-01B |
+| https://www.cggst.com/uploads/document/1754119374-rule-88c.pdf | Rule 88C as amended by Notification 12/2024-CT (GSTR-1A), state tax department copy |
+| https://www.gstcouncil.gov.in/sites/default/files/2024-06/circular-cgst-122.pdf | Circular 122/41/2019-GST, para 9: DIN layout CBIC-YYYY MM ZCDR NNNNNN |
+| https://www.mahagst.gov.in/public/uploads/gstnadvisory/1760528794_371%20Advisory%20New%20Changes%20in%20Invoice%20Management%20System%20(IMS).pdf | GSTN advisory 23 Sep 2025: credit notes can stay pending for one tax period, from the October 2025 tax period |
+| https://www.mahagst.gov.in/public/uploads/gstnadvisory/1768890634_378%20Introduction%20of%20Pending%20Option%20for%20Credit%20Notes%20and%20declaration%20of%20Reversal%20amount%20in.pdf | GSTN advisory 17 Oct 2025: pending option for credit notes and declaring the reversal amount |
 | https://tutorial.gst.gov.in/userguide/returns/FAQ_gstr2b.htm | GSTR-2B generation, tables 3 and 4 |
 | https://tutorial.gst.gov.in/userguide/returns/Manual_gstr2b.htm | GSTR-2B download, table list |
 | https://www.mahagst.gov.in/public/uploads/gstnadvisory/1760531435_297 Advisory regarding IMS during initial phase of its implementation.pdf | GSTN advisory 12 Nov 2024 on IMS (copy hosted on a state site) |
@@ -46,9 +50,9 @@ taxinformation.cbic.gov.in (certificate error, not bypassed), indiacode.nic.in P
 
 ## Unverified / conflicting
 
-1. GSTR-2B Excel sheet names and B2B column headers: not found in any opened source (the GST portal manual only shows them in screenshots). The parser finds the header row by text, joins two-row headers, reads the sheet named B2B and ignores B2BA, CDNR and the other sheets. The test fixture follows the layout reported by practitioners (title rows, merged group headers, rupee sign in headers) and is not a real download.
+1. GSTR-2B Excel: no official page lists the sheet names and column headers. The parser was checked against a public workbook in the portal layout (third-party copy, processed by its author's tool) with the sheets B2B, B2BA, B2B-CDNR, B2B-CDNRA, ECO, ISD, IMPG and the "Rejected" and "ITC Reversal" sheets. It finds the header row by text, so a moved column still reads. Not yet checked against a file downloaded directly from the portal.
 2. GSTR-2B JSON: field names, DD-MM-YYYY dates, numeric amounts and the `data.docdata` nesting are confirmed by one real portal file (public repo sample above). Other envelopes (`data.data.docdata`, `docdata`) come from vendor docs only. That file has b2b invoices only, so the field names used to read amendments and credit notes (b2ba, cdnr, cdnra) are not confirmed by a real file.
-3. Rule 88C / DRC-01B: primary text not retrieved. The 7-day limit, the Rule 59(6)(d) block and the insertion by Notification 26/2022-CT (26 Dec 2022) come from secondary sources; the 26/2022 PDF opened does not contain Rule 88C.
+3. Resolved: Rule 88C, the 7 days, the Rule 59(6)(d) block and DRC-01B are confirmed by Notification 26/2022-CT.
 4. Rule 88D amount and percentage thresholds: no notified values found.
 5. Section 74A effective date: sources report 27 Sep 2024 (Notification 17/2024-CT) and 1 Nov 2024 for related rules. The Act text itself was read and the rule amendments (Notification 20/2024) are confirmed from 1 Nov 2024.
 6. Rule 36(4) current verbatim text (substituted from 1 Jan 2022 by Notification 40/2021-CT): only secondary sources and Circular 193 confirm the effect.
@@ -61,3 +65,4 @@ taxinformation.cbic.gov.in (certificate error, not bypassed), indiacode.nic.in P
 13. Circular 254/11/2025-GST (27 Oct 2025), Notification 18/2025-CT (31 Oct 2025) and a reported change to DRC-01 and DRC-01A from 1 Apr 2027: only secondary or search-snippet evidence; primary text not opened.
 14. Section 74A 60-day payment windows read from the Finance Act extract; the extract is not the consolidated current Act.
 15. Revocation period (90 days, extendable by 180) per Notification 38/2023-CT; Rule 23 current text not separately opened.
+16. FORM GST DRC-03A (Rule 142(2B)), used in the payment note: https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter18/rule142_v1.00.html was seen only as a search extract; the inserting notification (reported as 12/2024-CT, 10 Jul 2024) was not opened.

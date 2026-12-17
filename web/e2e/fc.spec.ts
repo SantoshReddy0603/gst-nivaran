@@ -117,7 +117,8 @@ test.describe("live feature check", () => {
         await page.goto("/");
         await page.getByTestId(`sample-${id}`).click();
         await expect(page.getByTestId("authenticity")).toBeVisible({ timeout: 30_000 });
-        await expect(page.getByTestId("days-left").first().or(page.getByTestId("time-limit")).first()).toBeVisible();
+        if (id === "fake-notice") await expect(page.getByTestId("days-left")).toHaveCount(0); // a fake notice gets no countdown
+        else await expect(page.getByTestId("days-left").first().or(page.getByTestId("time-limit")).first()).toBeVisible();
         const txt = await page.locator("main").innerText();
         expect(bad(txt), id).toEqual([]);
         expect(txt).not.toMatch(/undefined|\[object|NaN/);

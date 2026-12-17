@@ -171,6 +171,26 @@ export async function extractFileModel(file: File, myGstin = ""): Promise<Notice
   }
 }
 
+// The next pages of a scanned PDF, from page `start`; null when they could not be read.
+export async function extractPages(file: File, start: number): Promise<{ text: string; pages_read: number } | null> {
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("start", String(start));
+  try {
+    return await call("/api/notice/extract/pages", { method: "POST", body: fd });
+  } catch {
+    return null;
+  }
+}
+
+export async function extractTextModel(text: string, myGstin = ""): Promise<NoticeExtraction | null> {
+  try {
+    return await call<NoticeExtraction>("/api/notice/extract/model", json({ text, my_gstin: myGstin || undefined }));
+  } catch {
+    return null;
+  }
+}
+
 export function explain(notice: NoticeExtraction, lang: Lang, sampleId?: string, live = false): Promise<Explanation> {
   // a live run never falls back to the recording: the point is to see the model answer
   if (live && !FORCE_MOCKS) return call<Explanation>("/api/notice/explain", json({ notice, lang, live: true }));

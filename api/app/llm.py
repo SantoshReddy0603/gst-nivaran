@@ -9,6 +9,8 @@ import time
 from datetime import datetime, timezone
 from typing import Optional
 
+from . import counter
+
 log = logging.getLogger("gst")
 
 TEXT_MODEL_DEFAULT = "gemma-4-31b-it"
@@ -41,9 +43,13 @@ _lock = threading.Lock()
 
 
 def _within_budget() -> bool:
-    """GST_MODEL_DAILY_MAX model calls a day (UTC, per server instance); 0 turns the cap off."""
+    """GST_MODEL_DAILY_MAX model calls a day (UTC); 0 turns the cap off. Per instance unless a shared store is set."""
     cap = int(os.environ.get("GST_MODEL_DAILY_MAX") or 1000)
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    if cap > 0:
+        shared = counter.add(f"gst:model:{today}", 2 * 86400)
+        if shared is not None:
+            return shared <= cap
     with _lock:
         if _spent["day"] != today:
             _spent.update(day=today, calls=0)

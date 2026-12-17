@@ -5,7 +5,6 @@ import io
 import re
 from datetime import date
 from typing import Any, Optional
-from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_JUSTIFY
@@ -17,6 +16,7 @@ from reportlab.platypus import (PageBreak, Paragraph, SimpleDocTemplate, Spacer,
 from . import kb, limits
 from .errors import ApiError
 from .explain import CITES, indian, money
+from .pdftext import drawable, para
 from .reconcile import rupee_sum
 from .models import Citation, NoticeExtraction, ReplyDraft, ReplyPdfRequest, Taxpayer
 
@@ -26,7 +26,7 @@ FORM_LABEL = {"ASMT-10": "ASMT-11", "DRC-01A": "DRC-01A Part B", "DRC-01": "DRC-
               "DRC-01B": "DRC-01B Part B", "DRC-01C": "DRC-01C Part B"}
 STATUS_LABEL = {"matched": "Matched", "missing_in_2b": "Not in GSTR-2B", "missing_in_books": "Not in books",
                 "amount_mismatch": "Amount mismatch", "gstin_mismatch": "GSTIN mismatch",
-                "period_mismatch": "Period mismatch"}
+                "period_mismatch": "Period mismatch", "late_claim": "Late claim, 16(4)"}
 
 
 def inr(v: float) -> str:
@@ -244,27 +244,18 @@ def draft_reply(notice: NoticeExtraction, recon: Optional[dict], taxpayer: Taxpa
 
 # ---- PDF -----------------------------------------------------------------------
 
-RUPEE = re.compile(r"\u20b9\s*")  # the PDF font has no rupee sign
-
-
-def _drawable(s: Any) -> bool:
-    """True when the built-in PDF font (Windows-1252: Latin letters, dashes, curly quotes) can draw every character."""
-    try:
-        str(s or "").encode("cp1252")
-        return True
-    except UnicodeEncodeError:
-        return False
+RUPEE = re.compile(r"\u20b9\s*")  # the Latin PDF font has no rupee sign
 
 
 def _check_script(req: ReplyPdfRequest) -> None:
-    """The PDF font cannot draw Hindi or other scripts; say so instead of printing empty boxes."""
+    """Say so when a script has no font here, instead of printing empty boxes."""
     texts = [req.form, req.subject, req.body, req.disclaimer, *req.annexures]
     texts += [x for c in req.citations for x in (c.label, c.url)]
     if _is_itc(req.reconciliation):
         texts += [r.get(k) for r in req.reconciliation.get("rows", []) for k in ("invoice_no", "supplier_gstin")]
-    if not all(_drawable(t) for t in texts):
-        raise ApiError("unsupported_script", "The PDF can only print English letters and digits. "
-                       "Write the subject and the reply in English, then download the PDF again.", 422)
+    if not all(drawable(t) for t in texts):
+        raise ApiError("unsupported_script", "The PDF can print English and the Indian languages of this app only. "
+                       "Remove the other letters or symbols, then download the PDF again.", 422)
 
 
 def _styles() -> dict[str, ParagraphStyle]:
@@ -273,7 +264,7 @@ def _styles() -> dict[str, ParagraphStyle]:
                           alignment=TA_JUSTIFY, spaceAfter=6)
     return {
         "body": body,
-        "head": ParagraphStyle("head", parent=body, fontName="Helvetica-Bold", fontSize=10.5, spaceBefore=6,
+        "head": ParagraphStyle("head", parent=body, fontName="Helvetica-Bold", fontSize=10.5, spaceBefore=6, keepWithNext=1,
                                textColor=colors.HexColor("#1f3a5f")),
         "sub": ParagraphStyle("sub", parent=body, leftIndent=14),
         "subject": ParagraphStyle("subject", parent=body, fontName="Helvetica-Bold"),
@@ -304,16 +295,15 @@ def _paragraphs(text: str, st: dict) -> list:
         b = block.strip()
         if not b:
             continue
-        html = escape(b).replace("\n", "<br/>")
         first = b.split("\n")[0]
         if len(b) < 40 and first[:2].rstrip(".").isdigit() and "\n" not in b:
-            out.append(Paragraph(html, st["head"]))
+            out.append(para(b, st["head"]))
         elif b.startswith("Subject:"):
-            out.append(Paragraph(html, st["subject"]))
+            out.append(para(b, st["subject"]))
         elif b.startswith("(") and b[2:3] == ")":
-            out.append(Paragraph(html, st["sub"]))
+            out.append(para(b, st["sub"]))
         else:
-            out.append(Paragraph(html, st["body"]))
+            out.append(para(b, st["body"]))
     return out
 
 
@@ -322,17 +312,19 @@ def _annexure(rec: dict, st: dict) -> list:
     s = rec.get("summary", {})
     story: list = [PageBreak(), Paragraph("Annexure A: invoice-wise reconciliation", st["title"])]
     c = s.get("counts", {})
+    late = float((s.get("late_claims") or {}).get("itc") or 0)  # not part of the excess over GSTR-2B
     story.append(Paragraph(
         "Purchase register vs GSTR-2B. " + ", ".join(f"{STATUS_LABEL.get(k, k)}: {v}" for k, v in c.items() if v)
-        + f". ITC at risk: {inr(float(s.get('excess_itc', 0) or 0))}.", st["small"]))
+        + f". Excess ITC: {inr(float(s.get('excess_itc', 0) or 0))}."
+        + (f" Late claims: {inr(late)}." if late else ""), st["small"]))
     story.append(Spacer(1, 6))
     data = [["#", "Supplier", "Invoice no", "Date", "Status", "Books tax", "2B tax", "At risk"]]
     sp = ParagraphStyle("cell", parent=st["small"], fontSize=7, leading=8.5)
     for i, r in enumerate(rows, 1):
         name = str(r.get("supplier_name") or "")
-        name = name if _drawable(name) else ""  # a name in another script is left out, the GSTIN still identifies it
-        sup = f"{escape(name)[:28]}<br/>{escape(str(r.get('supplier_gstin') or ''))}"
-        data.append([str(i), Paragraph(sup, sp), Paragraph(escape(str(r.get("invoice_no", ""))), sp),
+        name = name if drawable(name) else ""  # a name this PDF has no font for is left out, the GSTIN still identifies it
+        sup = f"{name[:28]}\n{r.get('supplier_gstin') or ''}"
+        data.append([str(i), para(sup, sp), para(str(r.get("invoice_no", "")), sp),
                      _fmt_date(r.get("invoice_date")), STATUS_LABEL.get(r.get("status", ""), r.get("status", "")),
                      f"{_num(_tax(r.get('books')))}", f"{_num(_tax(r.get('gstr2b')))}",
                      f"{_num(r.get('itc_at_risk', 0) or 0)}"])
@@ -360,17 +352,17 @@ def render_pdf(req: ReplyPdfRequest) -> bytes:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=20 * mm,
                             bottomMargin=18 * mm, title=req.subject, author="GST Nivaran")
-    story: list = [Paragraph(f"Reply in {escape(req.form or 'reply')}", st["title"])]
+    story: list = [para(f"Reply in {req.form or 'reply'}", st["title"])]
     story += _paragraphs(req.body, st)
     if req.citations:
         story.append(Paragraph("Provisions relied on", st["head"]))
         for c in req.citations:
-            story.append(Paragraph(escape(c.label) + (f" - {escape(c.url)}" if c.url else ""), st["small"]))
+            story.append(para(c.label + (f" - {c.url}" if c.url else ""), st["small"]))
     if req.annexures:
         story.append(Paragraph("Enclosures", st["head"]))
         for a in req.annexures:
-            story.append(Paragraph(escape(a), st["body"]))
-    story.append(Paragraph(escape(req.disclaimer or DISCLAIMER), st["small"]))
+            story.append(para(a, st["body"]))
+    story.append(para(req.disclaimer or DISCLAIMER, st["small"]))
     if _is_itc(req.reconciliation) and req.reconciliation.get("rows"):
         story += _annexure(req.reconciliation, st)
     doc.build(story, onFirstPage=_decorate, onLaterPages=_decorate)

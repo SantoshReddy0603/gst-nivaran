@@ -87,7 +87,7 @@
     "what_it_means": "The system found that tax declared in GSTR-1 is higher than tax paid in GSTR-3B, beyond a limit set by the authorities. You must pay the difference or explain it. It is an automated alert, not a human-issued notice.",
     "severity": "pre_demand",
     "reply_form": "Part B of DRC-01B (explain) and/or payment through DRC-03.",
-    "reply_time_limit": "7 days (per secondary sources; the primary text of Rule 88C was not retrievable, see SOURCES.md unverified list).",
+    "reply_time_limit": "7 days from the intimation (Rule 88C).",
     "consequence_if_ignored": "GSTR-1 for later periods can be blocked (Rule 59(6)(d)), and the officer can proceed to recover the amount (DRC-01D, Section 79) or issue a demand notice.",
     "typical_triggers": [
       "Output tax in GSTR-1 higher than in GSTR-3B for the same month",
