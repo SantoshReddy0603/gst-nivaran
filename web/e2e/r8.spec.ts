@@ -11,7 +11,7 @@ test("a language file is fetched only when that language is chosen, and stays av
     if (r.url().includes("/_next/static/") && r.url().endsWith(".js")) scripts.push(await r.text().catch(() => ""));
   });
   const has = (s: string) => scripts.some((x) => x.includes(s));
-  await page.goto("/");
+  await page.goto("/read");
   await page.waitForLoadState("networkidle");
   expect(has("{b} ಪುಟಗಳಲ್ಲಿ")).toBe(false);
   expect(has("{b} பக்கங்களில்")).toBe(false);
@@ -30,7 +30,7 @@ test("a language file is fetched only when that language is chosen, and stays av
 });
 
 test("the offline cache is named after the build", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/read");
   const url = await page.evaluate(() => navigator.serviceWorker.ready.then((r) => r.active!.scriptURL));
   const build = new URL(url).searchParams.get("v");
   expect(build).toBeTruthy();
@@ -56,7 +56,7 @@ for (const ok of [true, false]) {
       sent = r.request().postDataJSON().text;
       return r.fulfill({ json: { ...notice, legal_name: "READ FROM PAGE FIVE", model_pending: false } });
     });
-    await page.goto("/");
+    await page.goto("/read");
     await page.getByTestId("notice-file").setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 scan") });
     await expect(page.getByTestId("ai-note")).toContainText("2 of 6");
     if (ok) {

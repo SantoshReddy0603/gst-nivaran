@@ -16,7 +16,7 @@ for (const [w, vp] of Object.entries(sizes)) {
   for (const lang of ["en", "hi"]) {
     test(`provenance chips on the notice, the explanation and the answer (${w}, ${lang})`, async ({ page }) => {
       await setup(page, lang, vp);
-      await page.goto("/");
+      await page.goto("/read");
       await page.getByTestId("sample-asmt10-itc").click();
       await expect(page.getByTestId("chip-read")).toHaveAttribute("title", /gst-nivaran/, { timeout: 30_000 });
       await expect(page.getByTestId("chip-explain")).toContainText("gemma-4-31b-it");
@@ -34,7 +34,7 @@ for (const [w, vp] of Object.entries(sizes)) {
     test(`ask answers with tools and shows how (${w}, ${lang})`, async ({ page }) => {
       test.skip(!live, "live API only");
       await setup(page, lang, vp);
-      await page.goto("/");
+      await page.goto("/read");
       await page.getByTestId("sample-asmt10-itc").click();
       await page.locator('a[href$="/reconcile"]').first().click();
       await page.getByRole("button", { name: /Use sample files|सैंपल फाइलें/ }).first().click();

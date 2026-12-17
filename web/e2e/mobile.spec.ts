@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-const pages: [string, string][] = [["home", "/"], ["inbox", "/inbox"], ["how", "/how-it-works"], ["outward", "/outward"]];
+const pages: [string, string][] = [
+  ["login", "/login"], ["read", "/read"], ["inbox", "/inbox"], ["match", "/match"], ["draft", "/draft"], ["early", "/early"],
+  ["suppliers", "/suppliers"], ["clients", "/clients"], ["how", "/how-it-works"], ["outward", "/outward"],
+];
 
 async function noOverflow(page: import("@playwright/test").Page, name: string) {
   const wide = await page.evaluate(() => {
@@ -21,7 +24,7 @@ test("no sideways scroll on a phone", async ({ page }) => {
     await page.goto(url);
     await noOverflow(page, name);
   }
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-asmt10-itc").click();
   await expect(page.getByRole("heading", { name: "What this means" })).toBeVisible();
   await noOverflow(page, "notice");

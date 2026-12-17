@@ -8,7 +8,7 @@ const live = !!process.env.E2E_URL;
 const OWN_PDF = path.resolve(__dirname, "fixtures/own-notice.pdf");
 
 async function uploadOwn(page: Page) {
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("notice-file").setInputFiles(OWN_PDF);
   await expect(page.getByRole("heading", { name: /What this means|इसका मतलब/ })).toBeVisible({ timeout: 60_000 });
 }
@@ -47,7 +47,7 @@ test("a full browser store drops the oldest invoice rows and still saves", async
       return set.call(this, k, v);
     };
   });
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-asmt10-itc").click();
   await page.getByRole("link", { name: "Find the mismatch" }).first().click();
   await page.getByRole("button", { name: "Use sample files" }).click();
@@ -55,7 +55,7 @@ test("a full browser store drops the oldest invoice rows and still saves", async
   const size = await page.evaluate(() => localStorage.getItem("gstn.notices.v1")!.length);
   const rowsBefore = await page.evaluate(() => JSON.parse(localStorage.getItem("gstn.notices.v1")!)[0].reconciliation.rows.length);
   expect(rowsBefore).toBeGreaterThan(10);
-  await page.goto("/");
+  await page.goto("/read");
   await page.evaluate((s) => ((window as unknown as { __cap: number }).__cap = s + 300), size);
   await page.getByTestId("sample-reg17-nonfiling").click();
   await expect(page.getByRole("heading", { name: "What this means" })).toBeVisible();
@@ -70,12 +70,12 @@ test("manifest and icons are served", async ({ page, request }) => {
   const j = await m.json();
   expect(j.display).toBe("standalone");
   for (const i of j.icons) expect((await request.get(i.src)).ok()).toBeTruthy();
-  await page.goto("/");
+  await page.goto("/read");
   await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
 });
 
 test("the shell and an opened notice work offline", async ({ page, context }) => {
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-asmt10-itc").click();
   await expect(page.getByRole("heading", { name: "What this means" })).toBeVisible();
   await page.reload();
@@ -92,7 +92,7 @@ test("the shell and an opened notice work offline", async ({ page, context }) =>
   await expect(page.getByRole("heading", { name: "What this means" })).toBeVisible({ timeout: 20_000 });
   await page.goto("/how-it-works");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
-  await page.goto("/");
+  await page.goto("/read");
   await expect(page.getByTestId("sample-asmt10-itc")).toBeVisible();
   expect(url).toContain("/notice/");
   await context.setOffline(false);
@@ -102,17 +102,17 @@ test("a failing server falls back to the recording for a sample, and says so for
   test.skip(!live, "needs the live API");
   await page.route("**/api/notice/extract", (r) => r.fulfill({ status: 503, body: "{}" }));
   await page.route("**/api/notice/explain", (r) => r.fulfill({ status: 504, body: "{}" }));
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-asmt10-itc").click();
   await expect(page.getByRole("heading", { name: "What this means" })).toBeVisible({ timeout: 20_000 });
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("notice-file").setInputFiles(OWN_PDF);
   await expect(page.getByText("Request failed (503).")).toBeVisible({ timeout: 20_000 });
 });
 
 test("IMS reasons and row notes are shown in the chosen language", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("gstn.lang", "hi"));
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-asmt10-itc").click();
   await page.getByRole("link", { name: /Find the mismatch|अंतर ढूंढें/ }).first().click();
   await page.getByRole("button", { name: /Use sample files|सैंपल फाइलें/ }).click();
@@ -129,7 +129,7 @@ test("IMS reasons and row notes are shown in the chosen language", async ({ page
 test("DRC-07 rule text is translated, not the default", async ({ page }) => {
   test.skip(!live, "needs the live API for a DRC-07 order");
   await page.addInitScript(() => localStorage.setItem("gstn.lang", "kn"));
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("notice-file").setInputFiles(path.resolve(__dirname, "fixtures/drc07-order.pdf"));
   await expect(page.getByText(/Section 107/).first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/ಆದೇಶ/).first()).toBeVisible();

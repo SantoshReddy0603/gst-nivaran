@@ -9,7 +9,7 @@ const sizes = { 1440: { width: 1440, height: 900 }, 390: { width: 390, height: 8
 const shot = (page: Page, n: string) => page.screenshot({ path: `${SHOTS}/r5-${page.viewportSize()!.width}-${n}.png`, fullPage: true });
 
 async function openSample(page: Page, id: string, heading = "What this means") {
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId(`sample-${id}`).click();
   await expect(page.getByRole("heading", { name: heading })).toBeVisible();
 }
@@ -21,7 +21,7 @@ for (const [w, vp] of Object.entries(sizes)) {
     await openSample(page, "asmt10-itc");
     const card = page.getByTestId("ask-card");
     await expect(card.getByRole("heading", { name: "Ask about this notice" })).toBeVisible();
-    await expect(card.getByRole("button")).toHaveCount(4);
+    await expect(card.getByRole("button")).toHaveCount(5); // three ready questions, Ask and the microphone
     await card.getByRole("button", { name: "What happens if I ignore it?" }).click();
     const ans = page.getByTestId("ask-answer");
     await expect(ans).toContainText("Section 6");

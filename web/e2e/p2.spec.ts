@@ -16,14 +16,14 @@ for (const [w, vp] of Object.entries(sizes)) {
   for (const lang of ["en", "hi"]) {
     test(`fake notice is red and blocks the reply until confirmed (${w}, ${lang})`, async ({ page }) => {
       await setup(page, lang, vp);
-      await page.goto("/");
+      await page.goto("/read");
       await page.getByTestId("sample-fake-notice").click();
       await expect(page.getByTestId("authenticity")).toHaveAttribute("data-level", "red", { timeout: 30_000 });
       await expect(page.getByTestId("authenticity").locator("mark").first()).toBeVisible();
       await expect(page.getByTestId("time-limit")).toHaveCount(0);
       await expect(page.getByTestId("days-left")).toHaveCount(0);
       await expect(page.getByTestId("fake-check-portal")).toHaveAttribute("href", /gst\.gov\.in/);
-      await expect(page.getByRole("link", { name: /Draft reply|जवाब का मसौदा/ })).toHaveCount(0);
+      await expect(page.locator("main").getByRole("link", { name: /Draft reply|जवाब का मसौदा/ })).toHaveCount(0);
       await page.screenshot({ path: `${SHOTS}/r6-p2-${w}-${lang}-fake-notice.png`, fullPage: true });
       await page.goto(page.url() + "/reply");
       await expect(page.getByTestId("auth-blocked")).toBeVisible();
@@ -36,7 +36,7 @@ for (const [w, vp] of Object.entries(sizes)) {
 
     test(`a genuine notice shows a green card and its time limit (${w}, ${lang})`, async ({ page }) => {
       await setup(page, lang, vp);
-      await page.goto("/");
+      await page.goto("/read");
       await page.getByTestId("sample-drc01-scn").click();
       await expect(page.getByTestId("authenticity")).toHaveAttribute("data-level", "green", { timeout: 30_000 });
       await expect(page.getByTestId("time-limit")).toHaveAttribute("data-status", "ok");
@@ -45,7 +45,7 @@ for (const [w, vp] of Object.entries(sizes)) {
 
     test(`reconciliation shows IMS actions, not-checked lines and supplier tone (${w}, ${lang})`, async ({ page }) => {
       await setup(page, lang, vp);
-      await page.goto("/");
+      await page.goto("/read");
       await page.getByTestId("sample-asmt10-itc").click();
       await page.getByRole("link", { name: /Find the mismatch|अंतर ढूंढें/ }).first().click();
       await page.getByRole("button", { name: /Use sample files|सैंपल फाइलें/ }).click();
@@ -57,7 +57,7 @@ for (const [w, vp] of Object.entries(sizes)) {
 }
 
 test("IMS actions download as CSV", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-asmt10-itc").click();
   await page.getByRole("link", { name: "Find the mismatch" }).first().click();
   await page.getByRole("button", { name: "Use sample files" }).click();
@@ -68,7 +68,7 @@ test("IMS actions download as CSV", async ({ page }) => {
 });
 
 test("supplier message follows the tone and language choice", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-asmt10-itc").click();
   await page.getByRole("link", { name: "Find the mismatch" }).first().click();
   await page.getByRole("button", { name: "Use sample files" }).click();
@@ -85,7 +85,7 @@ test("server errors are shown in the chosen language", async ({ page }) => {
   test.skip(!live, "needs the live API");
   await page.addInitScript(() => localStorage.setItem("gstn.lang", "hi"));
   await page.route("**/api/notice/extract", (r) => r.fulfill({ status: 503, body: "{}" }));
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("notice-file").setInputFiles(path.resolve(__dirname, "fixtures/own-notice.pdf"));
   await expect(page.getByText(/अनुरोध विफल रहा/)).toBeVisible({ timeout: 30_000 });
 });

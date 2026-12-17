@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 const noApi = !!process.env.E2E_URL;
 
 async function openSample(page: import("@playwright/test").Page, id = "asmt10-itc") {
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId(`sample-${id}`).click();
   await page.waitForURL(/\/notice\//);
 }
@@ -41,11 +41,11 @@ test.describe("mock build", () => {
   });
 
   test("an upload over 4 MB is refused before it is sent", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/read");
     await expect(page.getByText("Up to 4 MB in total.").first()).toBeVisible();
     await page.getByTestId("notice-file").setInputFiles({ name: "big.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(5 * 1024 * 1024, 1) });
     await expect(page.getByText(/too large/i)).toBeVisible();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/read$/);
   });
 
   test("the reconcile page checks the total size of its files", async ({ page }) => {
@@ -55,18 +55,6 @@ test.describe("mock build", () => {
     await page.getByTestId("register-input").setInputFiles({ name: "r.csv", mimeType: "text/csv", buffer: Buffer.alloc(2 * 1024 * 1024, 32) });
     await page.getByRole("button", { name: /Find the mismatch/i }).click();
     await expect(page.getByText(/too large/i)).toBeVisible();
-  });
-
-  test("the hero preview is a button that opens the ASMT-10 sample", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/");
-    const hero = page.getByTestId("hero-preview");
-    await expect(hero).toHaveAttribute("aria-label", /Open this sample/);
-    await expect(hero).toContainText("Open this sample");
-    await hero.focus();
-    await page.keyboard.press("Enter");
-    await page.waitForURL(/\/notice\//);
-    await expect(page.getByTestId("chip-recorded")).toBeVisible();
   });
 });
 

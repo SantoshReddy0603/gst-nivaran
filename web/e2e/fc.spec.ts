@@ -29,7 +29,7 @@ test.describe("live feature check", () => {
     test(`sample ${id} opens, explains and fits a phone`, async ({ page }) => {
       const errs = watch(page);
       await page.setViewportSize(phone);
-      await page.goto("/");
+      await page.goto("/read");
       await page.getByTestId(`sample-${id}`).click();
       await expect(page).toHaveURL(/\/notice\/\w+$/);
       await expect(page.getByRole("heading", { name: "What this means" })).toBeVisible({ timeout: 30_000 });
@@ -49,7 +49,7 @@ test.describe("live feature check", () => {
       (window as unknown as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = U;
       Object.defineProperty(window, "speechSynthesis", { value: { getVoices: () => [], cancel() {}, speak(u: U) { spoken.push(u.text); } }, configurable: true });
     });
-    await page.goto("/");
+    await page.goto("/read");
     await page.getByTestId("sample-asmt10-itc").click();
     await page.getByRole("button", { name: "Read aloud" }).click();
     await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
@@ -65,7 +65,7 @@ test.describe("live feature check", () => {
   for (const [name, file, form] of uploads) {
     test(`upload: ${name}`, async ({ page }) => {
       const errs = watch(page);
-      await page.goto("/");
+      await page.goto("/read");
       await page.getByTestId("notice-file").setInputFiles(file);
       await expect(page).toHaveURL(/\/notice\/\w+$/, { timeout: 90_000 });
       await expect(page.getByRole("heading", { name: "What this means" })).toBeVisible({ timeout: 60_000 });
@@ -75,7 +75,7 @@ test.describe("live feature check", () => {
   }
 
   test("DRC-07 shows the appeal date, the order-date note and the pre-deposit", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/read");
     await page.getByTestId("notice-file").setInputFiles(path.join(FIX, "drc07-order.pdf"));
     await expect(page.getByRole("heading", { name: "What this means" })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(/10 April 2027|10 Apr 2027/).first()).toBeVisible({ timeout: 60_000 });
@@ -84,7 +84,7 @@ test.describe("live feature check", () => {
   });
 
   test("reconcile with an uploaded register and GSTR-2B explains the notice amount", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/read");
     await page.getByTestId("sample-asmt10-itc").click();
     await page.getByRole("link", { name: "Find the mismatch" }).first().click();
     await page.getByTestId("register-input").setInputFiles(path.join(SAMPLE_DIR, "asmt10-itc/purchase_register.xlsx"));
@@ -104,7 +104,7 @@ test.describe("live feature check", () => {
       await page.addInitScript((l) => localStorage.setItem("gstn.lang", l), lang);
       await page.setViewportSize(phone);
       const bad = (txt: string) => txt.match(/\b[a-z]+[A-Z][A-Za-z]+\b/g)?.filter((w) => !/^(iPhone|WhatsApp|GSTIN|GSTR|eGov|DigiLocker|IGST|CGST|SGST|PDF|ASMT|DRC)/.test(w)) ?? [];
-      const pages = ["/", "/how-it-works", "/adaption", "/inbox", "/outward"];
+      const pages = ["/login", "/read", "/how-it-works", "/adaption", "/inbox", "/outward", "/match", "/draft", "/early", "/suppliers", "/clients"];
       for (const p of pages) {
         await page.goto(p);
         await page.waitForLoadState("networkidle");
@@ -114,7 +114,7 @@ test.describe("live feature check", () => {
         await noOverflow(page);
       }
       for (const id of ["asmt10-itc", "drc01-scn", "fake-notice"]) {
-        await page.goto("/");
+        await page.goto("/read");
         await page.getByTestId(`sample-${id}`).click();
         await expect(page.getByTestId("authenticity")).toBeVisible({ timeout: 30_000 });
         if (id === "fake-notice") await expect(page.getByTestId("days-left")).toHaveCount(0); // a fake notice gets no countdown

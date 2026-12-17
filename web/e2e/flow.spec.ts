@@ -11,8 +11,8 @@ for (const [name, vp] of Object.entries(sizes)) {
     await page.setViewportSize(vp);
     const shot = (n: string) => page.screenshot({ path: `${SHOTS}/${name}-${n}.png`, fullPage: true });
 
-    await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Understand your GST notice");
+    await page.goto("/read");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Read a notice");
     await shot("1-home");
 
     await page.getByTestId("sample-asmt10-itc").click();
@@ -52,13 +52,14 @@ for (const [name, vp] of Object.entries(sizes)) {
     const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
     expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
 
-    await page.getByRole("link", { name: "Inbox" }).click();
+    await page.locator("main").getByRole("link", { name: "My notices", exact: true }).click();
     await expect(page.getByTestId("status").first()).toHaveText("Reply drafted");
     await page.getByRole("button", { name: "Mark as filed" }).click();
     await expect(page.getByTestId("status").first()).toHaveText("Filed");
     await shot("5-inbox");
 
-    await page.getByRole("link", { name: "How it works" }).or(page.getByRole("link", { name: "?" })).click();
+    if (name === "phone") await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("link", { name: "How it works" }).click();
     await expect(page.getByText("Held-out set of 60 notices")).toBeVisible();
     await shot("6-how");
 
@@ -69,7 +70,7 @@ for (const [name, vp] of Object.entries(sizes)) {
 }
 
 test("language persists and Hindi chrome", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/login");
   await page.locator("#lang").selectOption("hi");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("GST नोटिस");
   await page.locator("#lang").selectOption("kn");
@@ -80,7 +81,7 @@ test("language persists and Hindi chrome", async ({ page }) => {
 });
 
 test("DRC-01A sample skips the mismatch step", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-drc01a-itc").click();
   await expect(page.getByRole("heading", { name: "What this means" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Find the mismatch/ })).toHaveCount(0);
@@ -90,7 +91,7 @@ test("DRC-01A sample skips the mismatch step", async ({ page }) => {
 });
 
 test("reply states supplier facts only when the user confirms them", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-asmt10-itc").click();
   await page.getByRole("link", { name: /Find the mismatch/ }).first().click();
   await page.getByRole("button", { name: "Use sample files" }).click();
@@ -112,7 +113,7 @@ test("share link opens read-only for the CA without any server call", async ({ p
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const calls: string[] = [];
   page.on("request", (r) => calls.push(r.url()));
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-asmt10-itc").click();
   await page.getByRole("link", { name: "Find the mismatch" }).first().click();
   await page.getByRole("button", { name: "Use sample files" }).click();
@@ -143,7 +144,7 @@ test("share link opens read-only for the CA without any server call", async ({ p
 });
 
 test("batch supplier follow-ups are tracked and shown in the inbox", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-asmt10-itc").click();
   await page.getByRole("link", { name: "Find the mismatch" }).first().click();
   await page.getByRole("button", { name: "Use sample files" }).click();
@@ -156,15 +157,15 @@ test("batch supplier follow-ups are tracked and shown in the inbox", async ({ pa
   await sent.first().click();
   await expect(sent.first()).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Follow up by")).toHaveCount(1);
-  await page.getByRole("link", { name: "Inbox" }).click();
+  await page.getByRole("link", { name: "My notices", exact: true }).click();
   await expect(page.getByTestId("followups")).toContainText(`1 of ${total} suppliers messaged`);
   await page.reload();
   await expect(page.getByTestId("followups")).toContainText("next follow-up");
 });
 
 test("outward check: sample shows short-paid months", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: "Check outward tax" }).click();
+  await page.goto("/read");
+  await page.getByRole("link", { name: "Check outward tax" }).first().click();
   await expect(page).toHaveURL(/\/outward$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("GSTR-1 vs GSTR-3B");
   await page.getByRole("button", { name: "Try sample files" }).click();
@@ -180,7 +181,7 @@ test("outward check: sample shows short-paid months", async ({ page }) => {
 
 test("Hindi notice page translates title, discrepancy, deadline and month", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("gstn.lang", "hi"));
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-asmt10-itc").click();
   await expect(page.getByText("स्क्रूटनी के बाद रिटर्न में विसंगतियों की सूचना का नोटिस")).toBeVisible();
   await expect(page.getByText("नोटिस मिलने के 30 दिन के भीतर")).toBeVisible();
@@ -192,14 +193,15 @@ test("Hindi notice page translates title, discrepancy, deadline and month", asyn
 });
 
 test("home privacy line is honest and the stat has no unsourced claim", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/read");
   await expect(page.getByText("Nothing is stored on our servers. Notice text is sent to an AI model only to read and explain it.").first()).toBeVisible();
+  await page.goto("/login");
   await expect(page.getByTestId("impact")).not.toContainText("most common cause");
   await expect(page.getByText("never leaves this session")).toHaveCount(0);
 });
 
 test("missing deadline shows an add-it prompt that opens the edit form", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-asmt10-itc").click();
   await expect(page.getByTestId("key-found")).toContainText("of 7 key details found");
   await page.getByRole("button", { name: "Looks wrong? Edit" }).click();
@@ -217,7 +219,7 @@ test("missing deadline shows an add-it prompt that opens the edit form", async (
 
 test("DRC-01C goes to the mismatch with interest, supplier risk and an issues-first list", async ({ page }) => {
   const shot = (n: string) => page.screenshot({ path: `${SHOTS}/${page.viewportSize()!.width}-${n}.png`, fullPage: true });
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-drc01c-itc").click();
   await expect(page.getByText("DRC-01C").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "What this means" })).toBeVisible();
@@ -237,7 +239,7 @@ test("DRC-01C goes to the mismatch with interest, supplier risk and an issues-fi
 });
 
 test("DRC-01B goes to the GSTR-1 vs GSTR-3B check", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/read");
   await page.getByTestId("sample-drc01b-outward").click();
   await expect(page.getByText("DRC-01B").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Find the mismatch" })).toHaveCount(0);
