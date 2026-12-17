@@ -1,8 +1,9 @@
 "use client";
-import { useState } from "react";
-import { ExternalLink, Loader2, Send } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ExternalLink, Loader2, Mic, Send, Square, Volume2 } from "lucide-react";
 import { askNotice } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
+import { canListen, hasVoice, listen, speak, speechSupported, stopSpeech } from "@/lib/speech";
 import { localizeDates, modelLabel } from "@/lib/utils";
 import type { Answer, NoticeExtraction, Reconciliation } from "@/lib/types";
 import { Button, Card, SectionTitle } from "./ui";
@@ -24,13 +25,51 @@ export function AskCard({ notice, sampleId, reconciliation, fake }: { notice: No
   const [err, setErr] = useState("");
   const [ans, setAns] = useState<Answer | null>(null);
 
-  async function send(q: string) {
+  const voiceIn = useSyncExternalStore(() => () => {}, canListen, () => false);
+  const voiceOut = useSyncExternalStore(() => () => {}, speechSupported, () => false);
+  const [listening, setListening] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const stopListening = useRef<() => void>(undefined);
+
+  useEffect(() => () => { stopListening.current?.(); stopSpeech(); }, []);
+
+  const speechLang = (a: Answer) => `${a.lang ?? lang}-IN`;
+  function readOut(a: Answer) {
+    setPlaying(true);
+    speak(localizeDates(a.answer, a.lang === "en" ? "en" : lang), speechLang(a), () => setPlaying(false));
+  }
+  function hush() {
+    stopSpeech();
+    setPlaying(false);
+  }
+
+  // a question asked by voice is sent at once, and its answer is read out
+  function mic() {
+    if (listening) {
+      stopListening.current?.();
+      return setListening(false);
+    }
+    hush();
+    setErr("");
+    setListening(true);
+    stopListening.current = listen(`${lang}-IN`, (q) => {
+      setListening(false);
+      if (!q) return setErr(t("voiceFail"));
+      setText(q.slice(0, 300));
+      void send(q.slice(0, 300), true);
+    });
+  }
+
+  async function send(q: string, aloud = false) {
     q = q.trim();
     if (!q || busy) return;
+    hush();
     setBusy(true);
     setErr("");
     try {
-      setAns(await askNotice(notice, q, lang, sampleId, reconciliation));
+      const a = await askNotice(notice, q, lang, sampleId, reconciliation);
+      setAns(a);
+      if (aloud && hasVoice(speechLang(a))) readOut(a);
     } catch (x) {
       setErr((x as Error).message || t("askFailed"));
     } finally {
@@ -61,6 +100,14 @@ export function AskCard({ notice, sampleId, reconciliation, fake }: { notice: No
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />} {t("askButton")}
         </Button>
       </form>
+      {voiceIn && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button type="button" size="sm" variant={listening ? "danger" : "outline"} aria-pressed={listening} disabled={busy} onClick={mic} data-testid="ask-voice">
+            {listening ? <Square className="h-4 w-4" aria-hidden /> : <Mic className="h-4 w-4" aria-hidden />} {listening ? t("stop") : t("voiceAsk")}
+          </Button>
+          <p className="text-xs text-muted" role="status">{listening ? t("voiceListening") : t("voiceNote")}</p>
+        </div>
+      )}
       {busy && <p role="status" className="mt-3 text-sm text-muted">{t("askThinking")}</p>}
       {err && <p role="alert" className="mt-3 text-sm text-red-700">{err}</p>}
       {ans && !busy && (
@@ -76,6 +123,11 @@ export function AskCard({ notice, sampleId, reconciliation, fake }: { notice: No
                 </li>
               ))}
             </ul>
+          )}
+          {voiceOut && (
+            <Button type="button" size="sm" variant="outline" className="mt-2" aria-pressed={playing} onClick={() => (playing ? hush() : readOut(ans))}>
+              {playing ? <Square className="h-4 w-4" aria-hidden /> : <Volume2 className="h-4 w-4" aria-hidden />} {playing ? t("stop") : t("readAloud")}
+            </Button>
           )}
           {ans.lang === "en" && lang !== "en" && <p className="mt-2 text-xs text-muted" data-testid="ask-english">{t("askEnglishNote")}</p>}
           {ans.trace && ans.trace.length > 0 && (

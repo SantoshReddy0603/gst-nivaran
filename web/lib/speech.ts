@@ -30,3 +30,34 @@ export function speak(text: string, lang: string, onEnd: () => void) {
 export function stopSpeech() {
   if (speechSupported()) window.speechSynthesis.cancel();
 }
+
+// Speech to text, where the browser has it (Chrome, Edge, Safari). Not in the TypeScript DOM types yet.
+interface Recogniser {
+  lang: string; interimResults: boolean; maxAlternatives: number;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null; onend: (() => void) | null;
+  start(): void; abort(): void;
+}
+type RecogniserClass = new () => Recogniser;
+
+const recogniser = (): RecogniserClass | undefined => {
+  const w = window as unknown as { SpeechRecognition?: RecogniserClass; webkitSpeechRecognition?: RecogniserClass };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition;
+};
+
+export const canListen = (): boolean => typeof window !== "undefined" && !!recogniser();
+
+// Listens for one sentence. onDone gets the text, or "" when nothing was heard. Returns a function that stops it.
+export function listen(lang: string, onDone: (text: string) => void): () => void {
+  const r = new (recogniser()!)();
+  let text = "";
+  let stopped = false;
+  r.lang = lang;
+  r.interimResults = false;
+  r.maxAlternatives = 1;
+  r.onresult = (e) => { text = e.results[0]?.[0]?.transcript ?? ""; };
+  r.onerror = () => { text = ""; };
+  r.onend = () => { if (!stopped) onDone(text.trim()); };
+  r.start();
+  return () => { stopped = true; r.abort(); };
+}
