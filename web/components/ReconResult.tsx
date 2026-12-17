@@ -6,6 +6,7 @@ import type { InvoiceStatus, ReconRow, Reconciliation, StoredNotice, SupplierSum
 import { STATUS, STATUS_ORDER } from "@/lib/status";
 import { downloadImsCsv, downloadReconCsv } from "@/lib/csv";
 import { supplierMessage, supplierMessages, type Tone } from "@/lib/capack";
+import { payFor, payKey } from "@/lib/payNow";
 import { updateNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
 import { download, fmtDate, inr, isoToday, monthLabel, titleCase } from "@/lib/utils";
@@ -115,11 +116,10 @@ function SupplierMsg({ msg }: { msg: string }) {
   );
 }
 
-function PayNowPanel({ r }: { r: Reconciliation }) {
+function PayNowPanel({ r, p }: { r: Reconciliation; p: Reconciliation["pay_now"] }) {
   const { t } = useLang();
   const [copied, setCopied] = useState(false);
-  const p = r.pay_now;
-  if (!p || p.total <= 0) return null;
+  if (!p || !r.pay_now || r.pay_now.total <= 0) return null;
   const text = p.heads.map((h) => `${h.head.toUpperCase()}\t${h.tax.toFixed(2)}\t${h.interest.toFixed(2)}`).join("\n");
   return (
     <Card data-testid="pay-now">
@@ -254,6 +254,19 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
   };
   const [tone, setTone] = useState<Tone>("polite");
   const [mlang, setMlang] = useState<"en" | "hi">("en");
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const pay = useMemo(() => payFor(r, off), [r, off]);
+  const payable = useMemo(() => new Set(r.interest?.lines.map((l) => payKey(l.supplier_gstin, l.invoice_no))), [r.interest]);
+  const toggle = (x: ReconRow) => {
+    const k = payKey(x.supplier_gstin, x.invoice_no);
+    setOff((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  };
+  const accept = (x: ReconRow) => payable.has(payKey(x.supplier_gstin, x.invoice_no)) && (
+    <label className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-muted">
+      <input type="checkbox" data-testid="pay-accept" className="h-4 w-4" checked={!off.has(payKey(x.supplier_gstin, x.invoice_no))} onChange={() => toggle(x)} />
+      {t("payAccept")}
+    </label>
+  );
   const allMessages = supplierMessages(r, tone, mlang);
   const issueCount = r.rows.filter((x) => x.status !== "matched").length;
   const [filter, setFilter] = useState<InvoiceStatus | "all" | "issues">(issueCount > 0 ? "issues" : "all");
@@ -312,7 +325,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
       <Card data-testid="todo">
         <SectionTitle>{t("todoTitle")}</SectionTitle>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
-          {r.pay_now && r.pay_now.total > 0 && <li>{t("todoPay").replace("{a}", inr(r.pay_now.total)).replace("{f}", r.pay_now.form)}</li>}
+          {pay && pay.total > 0 && <li data-testid="todo-pay">{t("todoPay").replace("{a}", inr(pay.total)).replace("{f}", pay.form)}</li>}
           {r.suppliers.length > 0 && <li>{t("todoChase").replace("{n}", String(r.suppliers.length))}</li>}
           <li>{t("todoReply").replace("{a}", inr(explained))}</li>
         </ol>
@@ -327,7 +340,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
       <ImsPanel r={r} />
       <NotChecked r={r} />
       <InterestPanel r={r} />
-      <PayNowPanel r={r} />
+      <PayNowPanel r={r} p={pay} />
 
       <section aria-labelledby="inv-h">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -354,7 +367,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
         <div className="hidden overflow-x-auto rounded-xl border border-line bg-white md:block">
           <table className="w-full text-sm">
             <thead className="bg-paper text-xs uppercase text-muted">
-              <tr>{head("status", t("status"))}{head("supplier_name", t("supplier"))}{head("invoice_no", t("invoice"))}{head("invoice_date", t("date"))}<th className="px-3 py-2 text-right">{t("tax")}</th><th className="px-3 py-2 text-left">{t("imsColumn")}</th>{head("itc_at_risk", t("itcAtRisk"), true)}</tr>
+              <tr>{head("status", t("status"))}{head("supplier_name", t("supplier"))}{head("invoice_no", t("invoice"))}{head("invoice_date", t("date"))}<th className="px-3 py-2 text-right">{t("tax")}</th><th className="px-3 py-2 text-left">{t("imsColumn")}</th><th className="px-3 py-2 text-left">{t("payAccept")}</th>{head("itc_at_risk", t("itcAtRisk"), true)}</tr>
             </thead>
             <tbody className="divide-y divide-line" data-testid="invoice-rows">
               {rows.map((x, i) => (
@@ -365,6 +378,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
                   <td className="whitespace-nowrap px-3 py-2">{fmtDate(x.invoice_date, lang)}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-right">{inr(cell(x) ? cell(x)!.igst + cell(x)!.cgst + cell(x)!.sgst + cell(x)!.cess : 0)}</td>
                   <td className="px-3 py-2"><ImsBadge x={x} /></td>
+                  <td className="px-3 py-2">{accept(x)}</td>
                   <td className={`whitespace-nowrap px-3 py-2 text-right font-semibold ${x.itc_at_risk ? "text-red-700" : ""}`}>{inr(x.itc_at_risk)}</td>
                 </tr>
               ))}
@@ -383,6 +397,7 @@ export function ReconResult({ r, onReset, id, followups = {} }: {
               {x.gstr2b_gstin && x.gstr2b_gstin !== x.supplier_gstin && <p className="text-xs text-orange-800">Books: {x.supplier_gstin}. GSTR-2B: {x.gstr2b_gstin}</p>}
               <p className="text-xs text-muted">{x.invoice_no} &middot; {fmtDate(x.invoice_date, lang)}</p>
               <p className="mt-1 text-xs text-muted">{rowNote(t, x)}</p>
+              {accept(x) && <p className="mt-2">{accept(x)}</p>}
             </li>
           ))}
         </ul>

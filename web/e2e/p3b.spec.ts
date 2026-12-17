@@ -34,6 +34,7 @@ for (const [w, vp] of Object.entries(sizes)) {
       await page.getByRole("main").locator('a[href="/adaption"]').first().click();
       await expect(page.getByTestId("stack-id")).toContainText("a41d1eff-1068-4843-b652-24f806786781");
       await expect(page.getByTestId("judge-all")).toContainText("/ 10");
+      await expect(page.getByTestId("ask-eval")).toContainText("15");
       // no page-wide sideways cut: wide tables scroll inside their own box
       const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(over).toBeLessThanOrEqual(1);

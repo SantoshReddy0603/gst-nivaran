@@ -153,6 +153,22 @@ export default function AdaptionPage() {
         </section>
       )}
 
+      {m.ask_eval && (
+        <section aria-labelledby="adn-ask">
+          <SectionTitle id="adn-ask">{t("adnAsk")}</SectionTitle>
+          <Card className="space-y-2 text-sm">
+            <p>{t("adnAskNote")}</p>
+            <p className="font-semibold" data-testid="ask-eval">
+              {t("adnAskScore").replace("{b}", String(m.ask_eval.before_pass)).replace("{a}", String(m.ask_eval.after_pass)).replace(/\{n\}/g, String(m.ask_eval.questions))}
+            </p>
+            <p className="text-muted">{t("adnAskJudge")}</p>
+            <p className="font-mono text-xs text-muted">
+              {short(m.ask_eval.judge.before.adapted_id)} · {short(m.ask_eval.judge.after.adapted_id)}
+            </p>
+          </Card>
+        </section>
+      )}
+
       {ft && (
         <section aria-labelledby="adn-auto">
           <SectionTitle id="adn-auto">{t("adnAuto")}</SectionTitle>

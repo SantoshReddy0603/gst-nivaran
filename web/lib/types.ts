@@ -139,6 +139,7 @@ export interface ReconRow {
   gstr2b: TaxLine | null;
   gstr2b_gstin?: string | null;
   itc_at_risk: number;
+  risk_heads?: Record<"igst" | "cgst" | "sgst" | "cess", number>;
   note: string;
   note_code?: string;
   note_args?: Record<string, string | number>;
@@ -256,6 +257,10 @@ export interface ModelInfo {
       all: { custom_eval_id: string; dataset_id: string; score_original_rows: number; score_translated_rows: number; scored_rows: number };
       per_language: { lang: string; custom_eval_id: string; dataset_id: string; score: number; scored_rows: number }[];
     };
+  };
+  ask_eval?: {
+    questions: number; before_pass: number; after_pass: number; before_ref: string; script: string;
+    judge: { before: { dataset_id: string; adapted_id: string }; after: { dataset_id: string; adapted_id: string } };
   };
   runs?: { kind: string; id: string; dataset_id: string; note: string }[];
   features?: { key: string; artifacts: string[] }[];
