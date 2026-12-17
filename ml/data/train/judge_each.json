@@ -1,25 +1,51 @@
 {
  "hi": {
   "dataset_id": "4dc70749-4174-487a-a132-7b62cd410122",
-  "custom_eval_id": "d815227e-8cf7-4822-8114-fb40b1d94bd0"
+  "custom_eval_id": "d815227e-8cf7-4822-8114-fb40b1d94bd0",
+  "score": 6.89,
+  "original": 2.13,
+  "rows": 45
  },
  "kn": {
   "dataset_id": "856d2822-b8f2-47cf-84f3-55afdf7abfeb",
-  "custom_eval_id": "338ccbbc-d6b2-4f5b-bcc1-2a7fe8afa36e"
+  "custom_eval_id": "338ccbbc-d6b2-4f5b-bcc1-2a7fe8afa36e",
+  "score": 5.59,
+  "original": 2.93,
+  "rows": 46
  },
  "ta": {
   "dataset_id": "8a7207d4-9426-4cd5-be19-a9c36ae70711",
-  "custom_eval_id": "207e4f7d-e94f-410f-ab8c-cf110f90f63d"
+  "custom_eval_id": "207e4f7d-e94f-410f-ab8c-cf110f90f63d",
+  "score": 5.17,
+  "original": 3.07,
+  "rows": 46
  },
  "te": {
   "dataset_id": "0059b69c-6120-47d2-bbc0-df230eebec1f",
-  "custom_eval_id": "354e8cf8-4bcc-4f11-a716-a1f57ad33f37"
+  "custom_eval_id": "354e8cf8-4bcc-4f11-a716-a1f57ad33f37",
+  "score": 6.24,
+  "original": 2.24,
+  "rows": 46
  },
  "mr": {
   "dataset_id": "1fe759b3-0a4f-4215-a027-debc2200ddc1",
-  "custom_eval_id": "9aa1262d-63bd-4cad-8faa-db91c1226352"
+  "custom_eval_id": "9aa1262d-63bd-4cad-8faa-db91c1226352",
+  "score": 5.61,
+  "original": 1.84,
+  "rows": 46
  },
  "gu": {
-  "dataset_id": "6d166b21-7159-43da-95fb-df65c2b932db"
+  "dataset_id": "6d166b21-7159-43da-95fb-df65c2b932db",
+  "custom_eval_id": "4f7ea6c6-1c22-4029-a31e-d7f766c0db62",
+  "score": 5.93,
+  "original": 2.78,
+  "rows": 46
+ },
+ "bn": {
+  "dataset_id": "202e8495-88e6-4ce8-b154-cb8171ec6d97",
+  "custom_eval_id": "6b14f53a-d87a-4b7b-9225-9e29ab620cf1",
+  "score": 5.22,
+  "original": 2.35,
+  "rows": 46
  }
 }
