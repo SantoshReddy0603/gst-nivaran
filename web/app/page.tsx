@@ -46,7 +46,7 @@ export default function Dashboard() {
             <LinkButton href="/read" variant="accent">{t("navRead")}</LinkButton>
           </EmptyState>
         ) : (
-          <Card className="p-0">
+          <Card className="p-0 sm:p-0">
             <ul className="divide-y divide-line" data-testid="attention">
               {open.slice(0, SHOWN).map((n) => (
                 <li key={n.id}>

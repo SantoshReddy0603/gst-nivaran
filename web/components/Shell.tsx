@@ -85,7 +85,7 @@ function Who() {
   return (
     <Link href="/login" data-testid="who" title={t("loginSwitch")} className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg border border-line bg-white px-2 text-sm hover:bg-brand-soft sm:px-3">
       <UserRound className="h-4 w-4 shrink-0 text-brand" aria-hidden />
-      <span className="hidden max-w-56 truncate sm:inline">{p ? <>{p.name && <b className="font-semibold">{p.name} &middot; </b>}{role}</> : t("loginTitle")}</span>
+      <span className="hidden max-w-72 truncate sm:inline">{p ? <>{p.name && <b className="font-semibold">{p.name} &middot; </b>}{role}</> : t("loginTitle")}</span>
       <span className="sr-only">{t("loginSwitch")}</span>
     </Link>
   );
