@@ -3,10 +3,11 @@ import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { deleteNotice, statusOf, updateNotice, useNotices } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
-import { daysLeft, fmtDate, inr } from "@/lib/utils";
+import { daysLeft, fmtDate } from "@/lib/utils";
 import type { NoticeStatus, StoredNotice } from "@/lib/types";
 import { Badge, Button, Card, EmptyState, LinkButton, PageSkeleton } from "@/components/ui";
 import { DaysLeft } from "@/components/NoticeHeader";
+import { byDue, NoticeStats } from "@/components/NoticeStats";
 import { SeverityBadge } from "@/components/SeverityBadge";
 
 const CLS: Record<NoticeStatus, string> = {
@@ -30,34 +31,6 @@ function Followups({ n }: { n: StoredNotice }) {
   );
 }
 
-const dueKey = (n: StoredNotice) => (n.filed || !n.notice.reply_due_date ? "9999" : n.notice.reply_due_date);
-
-function Stat({ label, value, sub, red, id }: { label: string; value: string; sub?: string; red?: boolean; id: string }) {
-  return (
-    <Card className="p-4" data-testid={id}>
-      <p className="text-sm text-muted">{label}</p>
-      <p className={`text-2xl font-bold ${red ? "text-red-700" : "text-ink"}`}>{value}</p>
-      {sub && <p className={`text-sm font-semibold ${red ? "text-red-700" : "text-brand"}`}>{sub}</p>}
-    </Card>
-  );
-}
-
-function Summary({ list }: { list: StoredNotice[] }) {
-  const { t, lang } = useLang();
-  const open = list.filter((n) => !n.filed);
-  const stake = open.reduce((a, n) => a + (n.notice.amounts?.total ?? 0), 0);
-  const next = open.filter((n) => n.notice.reply_due_date).sort((a, b) => dueKey(a).localeCompare(dueKey(b)))[0];
-  const d = daysLeft(next?.notice.reply_due_date);
-  const when = d === null ? "" : d < 0 ? `${-d} ${t("overdue")}` : d === 0 ? t("dueToday") : `${d} ${d === 1 ? t("dayLeft") : t("daysLeft")}`;
-  return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      <Stat id="stat-stake" label={t("statAtStake")} value={inr(stake)} />
-      <Stat id="stat-next" label={t("statNextDeadline")} value={next ? fmtDate(next.notice.reply_due_date, lang) : "-"} sub={when} red={d !== null && d <= 7} />
-      <Stat id="stat-count" label={t("statNotices")} value={String(list.length)} />
-    </div>
-  );
-}
-
 export default function Inbox() {
   const { t, lang } = useLang();
   const list = useNotices();
@@ -71,13 +44,13 @@ export default function Inbox() {
       <h1 className="text-2xl font-bold">{t("myNotices")}</h1>
       {list.length === 0 ? (
         <EmptyState title={t("emptyInbox")} text={t("emptyInboxSub")}>
-          <LinkButton href="/">{t("trySample")}</LinkButton>
+          <LinkButton href="/read">{t("trySample")}</LinkButton>
         </EmptyState>
       ) : (
         <>
-        <Summary list={list} />
+        <NoticeStats list={list} />
         <ul className="space-y-3">
-          {[...list].sort((a, b) => dueKey(a).localeCompare(dueKey(b)) || b.createdAt - a.createdAt).map((n) => {
+          {[...list].sort(byDue).map((n) => {
             const st = statusOf(n);
             return (
               <li key={n.id}>
