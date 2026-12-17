@@ -93,13 +93,14 @@ export default function ClientsPage() {
           <ul className="space-y-3" data-testid="clients">
             {list.map((c) => (
               <li key={c.key}>
-                <Card className="p-0">
+                <Card className="p-0 sm:p-0">
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-b border-line px-4 py-3">
                     <div className="min-w-0">
                       <h2 className="font-semibold">{c.name ? titleCase(c.name) : t("clientsNoName")}</h2>
                       <p className="text-sm text-muted">{c.gstin}</p>
                     </div>
-                    <p className="text-lg font-bold tabular-nums">{inr(c.stake)}</p>
+                    {c.stake > 0 ? <p className="text-lg font-bold tabular-nums">{inr(c.stake)}</p>
+                      : c.notices.some((n) => n.notice.model_pending) && <p role="status" className="text-sm text-muted">{t("aiChecking")}</p>}
                   </div>
                   <ul className="divide-y divide-line">
                     {c.notices.map((n) => (
