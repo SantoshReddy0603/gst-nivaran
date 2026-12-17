@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useSyncExternalStore } from "react";
+import { getProfile } from "./profile";
 import type { NoticeStatus, StoredNotice } from "./types";
 
 const KEY = "gstn.notices.v1";
@@ -117,9 +118,11 @@ export function useNotices() {
 }
 
 // The GSTIN the user last replied under; a notice for another GSTIN is flagged by the authenticity check.
+// A CA handles many GSTINs, so nothing is remembered or flagged for that role.
 const MINE = "gstn.mygstin";
-export const getMyGstin = (): string => localStorage.getItem(MINE) ?? "";
+export const getMyGstin = (): string => (getProfile()?.role === "ca" ? "" : localStorage.getItem(MINE) ?? "");
+export const isGstin = (g: string): boolean => /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(g.trim().toUpperCase());
 export function rememberGstin(g: string) {
   const v = g.trim().toUpperCase();
-  if (/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(v)) localStorage.setItem(MINE, v);
+  if (isGstin(v) && getProfile()?.role !== "ca") localStorage.setItem(MINE, v);
 }
