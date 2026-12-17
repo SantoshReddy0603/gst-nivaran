@@ -2,7 +2,7 @@
 // the app's own scripts, so cached pages can still open them without a network.
 // The page registers /sw.js?v=<build id>, so each build has its own cache.
 const CACHE = `gstn-shell-${new URL(self.location.href).searchParams.get("v") || "dev"}`;
-const SHELL = ["/", "/inbox", "/how-it-works", "/outward", "/adaption", "/manifest.webmanifest", "/icon-192.png"];
+const SHELL = ["/", "/login", "/read", "/inbox", "/match", "/draft", "/early", "/suppliers", "/clients", "/how-it-works", "/outward", "/adaption", "/manifest.webmanifest", "/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
