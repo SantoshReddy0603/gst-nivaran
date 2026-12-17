@@ -3,7 +3,7 @@
 Base URL: `NEXT_PUBLIC_API_URL` (local: `http://localhost:8000`). All JSON bodies are UTF-8. Dates are ISO `YYYY-MM-DD`. Money is in rupees as numbers (two decimals). The API is stateless: nothing a user uploads is stored.
 
 Errors always look like `{"error": {"code": "string", "message": "human readable"}}` with a 4xx/5xx status.
-Codes added for uploads: `empty_file` (empty upload), `bad_register` (not a readable .xlsx/.csv), `empty_register` (header but no invoice rows), `ocr_unavailable`, `file_too_large`, `unsupported_file`, `bad_pdf`, `bad_columns`, `too_many_rows` (413, over 200,000 rows in a sheet).
+Codes added for uploads: `empty_file` (empty upload), `bad_register` (not a readable .xlsx/.csv), `empty_register` (header but no invoice rows), `ocr_unavailable`, `file_too_large`, `unsupported_file`, `bad_pdf`, `bad_columns`, `unsupported_script` (422 on `/api/reply/pdf`: the PDF prints English letters only), `too_many_rows` (413, over 200,000 rows in a sheet).
 Limits: notice file 4 MB, other uploads 10 MB each, whole request 40 MB, pasted notice text 200,000 characters, unpacked .xlsx 80 MB. On Vercel the platform rejects any request body over
 4.5 MB with its own 413 before the API runs; the web app shows a clear message for it.
 
@@ -59,13 +59,13 @@ Added checks on the same result:
 - `authenticity`: `{"level": "green|amber|red", "checks": [{"id", "level", "evidence": [{"word", "context"}]}], "portal_path", "verify_rfn_url", "citations"}`. Check ids: `gstin_valid`, `gstin_mine`, `form_content`, `din_rfn`, `payment`, `threats`. It also runs on text read from scanned PDFs and photos.
 - `time_limit`: `{"status": "ok|barred|ask_ca", "section", "fy", "order_deadline", "notice_deadline", "extended", "reason", "citation", "ground"}` or `null`. Sections 73, 74 and 74A with the Section 168A extensions; where a limit cannot be confirmed the status is `ask_ca`.
 - `ladder`: for DRC-07 only, `{"issue_date", "disputed_tax", "appeal_by", "appeal_condonable_to", "rectify_by", "pre_deposit", "capped", "cap_note", "citations"}`. The pre-deposit is 10 percent of the disputed tax, with the central tax part capped at Rs 20 crore; the State and IGST caps are not checked. Dates count from the order date, not the date it was communicated.
-- A scanned PDF (no text layer) is rendered to an image of page 1 and read by the OCR model. The model is sent the first 4,500 and last 1,500 characters of long notices.
+- A scanned PDF (no text layer) is rendered to images of its first 2 pages, which the OCR model reads. `pages_read` and `pages_total` (integers, `null` for anything but a scanned PDF) say how much was read. The model is sent the first 4,500 and last 1,500 characters of long notices.
 
 ## POST /api/notice/extract/model
 Same input as `/api/notice/extract`; returns the rules result merged with the model's (the model fills gaps and amounts are cross-checked), `model_pending` `false`. If the model is off, over its limit or fails, the rules result comes back unchanged, so `extracted_by` shows which one answered. The web app calls it in the background after an uploaded notice is shown and swaps the result in with a small note.
 
 ## POST /api/notice/explain
-Body: `{"notice": NoticeExtraction, "lang": "hi"}`. `lang` is one of `en, hi, kn, ta, te, mr, gu, bn`.
+Body: `{"notice": NoticeExtraction, "lang": "hi", "live": false}`. `lang` is one of `en, hi, kn, ta, te, mr, gu, bn`. `live: true` skips the stored text of a built-in sample and asks the model now. `recorded` in the answer is `true` when the text came from that store.
 Returns:
 ```json
 {

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import re
 from datetime import date
 from typing import Any, Optional
 from xml.sax.saxutils import escape
@@ -14,6 +15,7 @@ from reportlab.lib.units import mm
 from reportlab.platypus import (PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle)
 
 from . import kb, limits
+from .errors import ApiError
 from .explain import CITES, indian, money
 from .reconcile import rupee_sum
 from .models import Citation, NoticeExtraction, ReplyDraft, ReplyPdfRequest, Taxpayer
@@ -242,6 +244,29 @@ def draft_reply(notice: NoticeExtraction, recon: Optional[dict], taxpayer: Taxpa
 
 # ---- PDF -----------------------------------------------------------------------
 
+RUPEE = re.compile(r"\u20b9\s*")  # the PDF font has no rupee sign
+
+
+def _drawable(s: Any) -> bool:
+    """True when the built-in PDF font (Windows-1252: Latin letters, dashes, curly quotes) can draw every character."""
+    try:
+        str(s or "").encode("cp1252")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
+def _check_script(req: ReplyPdfRequest) -> None:
+    """The PDF font cannot draw Hindi or other scripts; say so instead of printing empty boxes."""
+    texts = [req.form, req.subject, req.body, req.disclaimer, *req.annexures]
+    texts += [x for c in req.citations for x in (c.label, c.url)]
+    if _is_itc(req.reconciliation):
+        texts += [r.get(k) for r in req.reconciliation.get("rows", []) for k in ("invoice_no", "supplier_gstin")]
+    if not all(_drawable(t) for t in texts):
+        raise ApiError("unsupported_script", "The PDF can only print English letters and digits. "
+                       "Write the subject and the reply in English, then download the PDF again.", 422)
+
+
 def _styles() -> dict[str, ParagraphStyle]:
     ss = getSampleStyleSheet()
     body = ParagraphStyle("body", parent=ss["Normal"], fontName="Helvetica", fontSize=10, leading=14.5,
@@ -304,7 +329,9 @@ def _annexure(rec: dict, st: dict) -> list:
     data = [["#", "Supplier", "Invoice no", "Date", "Status", "Books tax", "2B tax", "At risk"]]
     sp = ParagraphStyle("cell", parent=st["small"], fontSize=7, leading=8.5)
     for i, r in enumerate(rows, 1):
-        sup = f"{escape(str(r.get('supplier_name') or ''))[:28]}<br/>{escape(str(r.get('supplier_gstin') or ''))}"
+        name = str(r.get("supplier_name") or "")
+        name = name if _drawable(name) else ""  # a name in another script is left out, the GSTIN still identifies it
+        sup = f"{escape(name)[:28]}<br/>{escape(str(r.get('supplier_gstin') or ''))}"
         data.append([str(i), Paragraph(sup, sp), Paragraph(escape(str(r.get("invoice_no", ""))), sp),
                      _fmt_date(r.get("invoice_date")), STATUS_LABEL.get(r.get("status", ""), r.get("status", "")),
                      f"{_num(_tax(r.get('books')))}", f"{_num(_tax(r.get('gstr2b')))}",
@@ -327,6 +354,8 @@ def _annexure(rec: dict, st: dict) -> list:
 
 
 def render_pdf(req: ReplyPdfRequest) -> bytes:
+    req = req.model_copy(update={"subject": RUPEE.sub("Rs ", req.subject), "body": RUPEE.sub("Rs ", req.body)})
+    _check_script(req)
     st = _styles()
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=20 * mm,

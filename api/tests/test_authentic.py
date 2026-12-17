@@ -97,3 +97,21 @@ def test_fake_notice_snippets_are_whole_words_and_not_repeated():
             i = text.index(s)
             assert i == 0 or text[i - 1] == " "
             assert i + len(s) == len(text) or text[i + len(s)] == " "
+
+
+def test_links_must_have_an_official_host():
+    for ok in ("https://services.gst.gov.in/x", "www.cbic-gst.gov.in", "See https://www.gst.gov.in/help.",
+               "https://gst.gov.in:443/a)", "https://gst.gov.in./x"):
+        assert level(notice("Details at " + ok), "payment") == "green", ok
+    for bad in ("https://evil.com/x.gov.in", "https://gst.gov.in.evil.com/pay", "https://services.gst.gov.in@evil.com/",
+                "https://evilgov.in/x", "www.evil.com/gst.gov.in", "https://evil.com\\.gov.in/x"):
+        assert level(notice("Details at " + bad), "payment") == "amber", bad
+
+
+def test_din_needs_twenty_letters_and_digits():
+    def din(code):
+        return extract_from_text("FORM GST DRC-01\nShow cause notice\nDIN: " + code + "\nGSTIN: " + GOOD,
+                                 use_model=False)
+    assert level(din("20241259XX000000ABCD"), "din_rfn") == "green"
+    for code in ("ABCDEFGHIJKL", "ABCDEFGHIJKLMNOPQRST", "12345678901234567890", "2024125900"):
+        assert level(din(code), "din_rfn") == "amber", code

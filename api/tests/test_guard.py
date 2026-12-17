@@ -120,3 +120,48 @@ def test_cors_allows_localhost_and_project_previews_only():
     assert allowed("http://localhost:3001")
     assert allowed("https://gst-nivaran-git-main-x.vercel.app")
     assert not allowed("https://evil.vercel.app")
+
+
+def _fake_sdk(monkeypatch, errors):
+    made, calls = [], []
+
+    class Err(Exception):
+        def __init__(self, code):
+            self.status_code = code
+
+    class Fake:
+        def __init__(self, **kw):
+            made.append(kw)
+            self.responses = types.SimpleNamespace(create=self.create)
+
+        def create(self, **kw):
+            calls.append(1)
+            if errors and len(calls) <= errors[0]:
+                raise Err(errors[1])
+            return types.SimpleNamespace(output_text="answer")
+
+    monkeypatch.setitem(sys.modules, "adaption", types.SimpleNamespace(Adaption=Fake))
+    monkeypatch.setenv("ADAPTION_API_KEY", "test-key")
+    monkeypatch.setattr(llm, "RETRY_PAUSE", 0)
+    llm._clients.clear()
+    return made, calls
+
+
+def test_one_client_is_shared(monkeypatch):
+    made, _ = _fake_sdk(monkeypatch, None)
+    assert [llm.complete("i", "p") for _ in range(3)] == ["answer"] * 3
+    assert len(made) == 1 and made[0] == {"max_retries": 0}
+
+
+def test_retry_once_on_429_and_5xx_only(monkeypatch):
+    _, calls = _fake_sdk(monkeypatch, (1, 429))
+    assert llm.complete("i", "p") == "answer" and len(calls) == 2
+    _, calls = _fake_sdk(monkeypatch, (5, 503))
+    assert llm.complete("i", "p") is None and len(calls) == 2
+    _, calls = _fake_sdk(monkeypatch, (5, 400))
+    assert llm.complete("i", "p") is None and len(calls) == 1
+
+
+def test_no_retry_when_the_timeout_has_no_room(monkeypatch):
+    _, calls = _fake_sdk(monkeypatch, (1, 429))
+    assert llm.complete("i", "p", timeout=3) is None and len(calls) == 1

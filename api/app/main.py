@@ -229,9 +229,9 @@ async def notice_extract_model(request: Request) -> NoticeExtraction:
 
 @app.post("/api/notice/explain")
 def notice_explain(req: ExplainRequest, request: Request) -> Any:
-    if not explain_mod._cached(req.notice, req.lang):  # recorded sample texts cost no model call
+    if req.live or not explain_mod._cached(req.notice, req.lang):  # recorded sample texts cost no model call
         _rate_limit(request)
-    return explain_mod.explain(req.notice, req.lang)
+    return explain_mod.explain(req.notice, req.lang, use_cache=not req.live)
 
 
 @app.post("/api/notice/ask")

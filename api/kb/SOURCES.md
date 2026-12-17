@@ -47,7 +47,7 @@ taxinformation.cbic.gov.in (certificate error, not bypassed), indiacode.nic.in P
 ## Unverified / conflicting
 
 1. GSTR-2B Excel sheet names and B2B column headers: not found in any opened source (the GST portal manual only shows them in screenshots). The parser finds the header row by text, joins two-row headers, reads the sheet named B2B and ignores B2BA, CDNR and the other sheets. The test fixture follows the layout reported by practitioners (title rows, merged group headers, rupee sign in headers) and is not a real download.
-2. GSTR-2B JSON: field names, DD-MM-YYYY dates, numeric amounts and the `data.docdata` nesting are confirmed by one real portal file (public repo sample above). Other envelopes (`data.data.docdata`, `docdata`) come from vendor docs only. Credit notes (cdnr) are not read.
+2. GSTR-2B JSON: field names, DD-MM-YYYY dates, numeric amounts and the `data.docdata` nesting are confirmed by one real portal file (public repo sample above). Other envelopes (`data.data.docdata`, `docdata`) come from vendor docs only. That file has b2b invoices only, so the field names used to read amendments and credit notes (b2ba, cdnr, cdnra) are not confirmed by a real file.
 3. Rule 88C / DRC-01B: primary text not retrieved. The 7-day limit, the Rule 59(6)(d) block and the insertion by Notification 26/2022-CT (26 Dec 2022) come from secondary sources; the 26/2022 PDF opened does not contain Rule 88C.
 4. Rule 88D amount and percentage thresholds: no notified values found.
 5. Section 74A effective date: sources report 27 Sep 2024 (Notification 17/2024-CT) and 1 Nov 2024 for related rules. The Act text itself was read and the rule amendments (Notification 20/2024) are confirmed from 1 Nov 2024.

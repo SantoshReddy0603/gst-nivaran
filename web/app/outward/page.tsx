@@ -6,6 +6,7 @@ import { outwardFiles, outwardSample, outwardTemplate } from "@/lib/api";
 import { useLang, type Dict } from "@/lib/i18n";
 import { download, inr, monthLabel } from "@/lib/utils";
 import type { OutwardResult, OutwardStatus } from "@/lib/types";
+import { checkSize } from "@/lib/image";
 import { FileField } from "@/components/FileField";
 import { Badge, Button, Card, EmptyState, ErrorState, SectionTitle } from "@/components/ui";
 
@@ -81,7 +82,7 @@ export default function OutwardPage() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (g1 && g3) void run(() => outwardFiles(g1, g3));
+          if (g1 && g3) void run(() => { checkSize([g1, g3]); return outwardFiles(g1, g3); });
         }}
       >
         <Card className="space-y-4">
@@ -94,6 +95,7 @@ export default function OutwardPage() {
             <label htmlFor="g3" className="mb-1 block text-sm font-semibold">{t("gstr3bLabel")}</label>
             <FileField id="g3" testId="gstr3b-input" accept=".csv,.xlsx,.json" onFiles={(f) => setG3(f[0] ?? null)} />
           </div>
+          <p className="text-xs text-muted">{t("sizeHint")}</p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button type="submit" disabled={busy || !g1 || !g3}>
               {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("checkOutward")}

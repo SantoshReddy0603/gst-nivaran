@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Check, FileText, Search, ShieldCheck, Upload, Loader2, Languages } from "lucide-react";
 import { explain, extractFile, extractFileModel, extractSample, getSamples } from "@/lib/api";
-import { prepareUpload } from "@/lib/image";
+import { checkSize, prepareUpload } from "@/lib/image";
 import { createNotice, getMyGstin, updateNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
 import type { NoticeExtraction, Sample } from "@/lib/types";
@@ -70,10 +70,17 @@ export default function Home() {
     }
   }
 
+  const openSample = (s: Sample) => run(s.id, () => extractSample(s.id), s.id, s.has_reconciliation, false, s.has_outward);
+  const heroSample = samples?.find((s) => s.id === "asmt10-itc");
+
   const onFile = (f: File | undefined) => {
     if (!f) return;
     setPhoto(f.type.startsWith("image/"));
-    run("upload", async () => extractFile((upFile.current = await prepareUpload(f)), getMyGstin()), undefined, undefined, true);
+    run("upload", async () => {
+      upFile.current = await prepareUpload(f);
+      checkSize([upFile.current]);
+      return extractFile(upFile.current, getMyGstin());
+    }, undefined, undefined, true);
   };
 
   return (
@@ -98,18 +105,23 @@ export default function Home() {
         </p>
         <p className="mt-2 text-sm text-white/80" data-testid="impact">{t("impactStat")}</p>
         </div>
-        <div aria-hidden className="hidden rounded-xl bg-white p-5 text-ink shadow-lg lg:block" data-testid="hero-preview">
-          <p className="text-xs font-semibold uppercase text-muted">{t("previewTitle")}</p>
-          <p className="mt-2 text-2xl font-bold">Rs 66,006</p>
-          <p className="text-sm text-muted">{t("previewOf")}</p>
-          <ol className="mt-4 space-y-2 text-sm">
+        <button
+          type="button" data-testid="hero-preview" aria-label={`${t("previewTitle")}: ${t("previewCta")}`}
+          disabled={!!busy || !heroSample} onClick={() => heroSample && openSample(heroSample)}
+          className="hidden cursor-pointer rounded-xl bg-white p-5 text-left text-ink shadow-lg transition hover:shadow-xl focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60 lg:block"
+        >
+          <span className="block text-xs font-semibold uppercase text-muted">{t("previewTitle")}</span>
+          <span className="mt-2 block text-2xl font-bold">Rs 66,006</span>
+          <span className="block text-sm text-muted">{t("previewOf")}</span>
+          <span className="mt-4 block space-y-2 text-sm">
             {(["previewS1", "previewS2", "previewS3"] as const).map((k, i) => (
-              <li key={k} className="flex items-center gap-2">
+              <span key={k} className="flex items-center gap-2">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">{i + 1}</span>{t(k)}
-              </li>
+              </span>
             ))}
-          </ol>
-        </div>
+          </span>
+          <span className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white">{t("previewCta")}</span>
+        </button>
       </section>
 
       {busy && (
@@ -143,7 +155,7 @@ export default function Home() {
             {samples.map((s) => (
               <li key={s.id}>
                 <button
-                  onClick={() => run(s.id, () => extractSample(s.id), s.id, s.has_reconciliation, false, s.has_outward)}
+                  onClick={() => openSample(s)}
                   disabled={!!busy}
                   data-testid={`sample-${s.id}`}
                   className="flex h-full w-full cursor-pointer flex-col items-start gap-2 rounded-xl border border-line bg-white p-4 text-left shadow-sm transition hover:border-brand hover:shadow-md disabled:opacity-60"
@@ -169,7 +181,7 @@ export default function Home() {
         <Card className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 id="up-h" className="text-lg font-semibold">{t("uploadNotice")}</h2>
-            <p className="text-sm text-muted">{t("uploadHint")}</p>
+            <p className="text-sm text-muted">{t("uploadHint")} {t("sizeHint")}</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={!!busy}>

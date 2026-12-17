@@ -444,20 +444,38 @@ def extract_from_text(text: str, use_model: bool = True, timeout: float = 12,
 
 BUDGET_SECONDS = 22  # a photo request must finish well inside the 30 s function limit
 MIN_MODEL_SECONDS = 4
+OCR_SECONDS = 24  # a page takes 9 to 27 s; after a slow one the rules read the text, with no second model call
 
 
-def render_first_page(data: bytes) -> bytes:
+MAX_SCAN_PAGES = 2  # measured: two pages at once take about 16 s, four push the notice page past 30 s
+MAX_SCAN_SIDE = 1650  # pixels on the long side, about A4 at 140 dpi; phone scans often declare far larger pages
+
+
+def render_pages(data: bytes, limit: int = MAX_SCAN_PAGES) -> tuple[list[bytes], int]:
+    """JPEGs of the first pages, rendered one after another (pdfium is not thread safe), and the page count."""
     try:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
-            buf = io.BytesIO()
-            pdf.pages[0].to_image(resolution=150).original.save(buf, format="PNG")
-            return buf.getvalue()
+            total = len(pdf.pages)
+            images = []
+            for page in pdf.pages[:limit]:
+                try:
+                    buf = io.BytesIO()
+                    dpi = min(150, MAX_SCAN_SIDE * 72 / float(max(page.width, page.height)))
+                    page.to_image(resolution=dpi).original.convert("RGB").save(buf, format="JPEG", quality=85)
+                    images.append(buf.getvalue())
+                except Exception:
+                    continue  # one bad page does not lose the others
     except Exception:
+        images, total = [], 0
+    if not images:
         raise ApiError("bad_pdf", "Could not read the PDF. Upload a text PDF or a clear photo.", 422)
+    return images, total
 
 
-def extract_from_image(data: bytes, mime: str) -> NoticeExtraction:
+def _read_images(images: list[bytes], mime: str) -> tuple[NoticeExtraction, int]:
+    """OCR the images in parallel and extract from the joined text; also returns how many were read."""
     import time
+    from concurrent.futures import ThreadPoolExecutor, wait
 
     from . import llm
     start = time.monotonic()
@@ -465,13 +483,42 @@ def extract_from_image(data: bytes, mime: str) -> NoticeExtraction:
         raise ApiError("ocr_unavailable",
                        "Reading photos needs the OCR model, which is not configured on this server. "
                        "Upload the PDF or paste the notice text instead.", 503)
-    text = llm.complete("Transcribe all text in this image exactly, line by line. Output only the text.",
-                        "Transcribe this GST notice.", image=(data, mime), max_tokens=3000, timeout=16)
-    if not text:
+
+    def ocr(img: bytes) -> Optional[str]:
+        return llm.complete("Transcribe all text in this image exactly, line by line. Output only the text.",
+                            "Transcribe this GST notice.", image=(img, mime), max_tokens=3000, timeout=OCR_SECONDS)
+
+    # the SDK timeout is per network read, so the wall clock is enforced here; a page still running is left out
+    pool = ThreadPoolExecutor(max_workers=len(images))
+    jobs = [pool.submit(ocr, img) for img in images]
+    done, _ = wait(jobs, timeout=OCR_SECONDS)
+    pool.shutdown(wait=False, cancel_futures=True)
+    texts = [t for t in (j.result() for j in jobs if j in done) if t]  # page order
+    if not texts:
         raise ApiError("ocr_unavailable", "The OCR model could not read this image.", 503)
     # the second model call gets what is left of the budget; with too little left, rules on the OCR text answer
     left = BUDGET_SECONDS - (time.monotonic() - start)
-    return extract_from_text(text, timeout=min(12, left))
+    return extract_from_text(tidy_ocr("\n\n".join(texts)), timeout=min(12, left)), len(texts)
+
+
+def tidy_ocr(text: str) -> str:
+    """Undo two habits of the vision model: one table cell per line, and stray marks or spaces inside a GSTIN."""
+    out: list[str] = []
+    for ln in text.splitlines():
+        if out and re.fullmatch(r"\s*(?:Rs\.?\s*)?[\d,]+\.\d{2}\s*", ln):
+            out[-1] += "  " + ln.strip()
+        else:
+            out.append(ln)
+
+    def join(m: re.Match) -> str:
+        code = re.sub(r"[^0-9A-Za-z]", "", m.group(2))
+        return m.group(1) + code if len(code) == 15 else m.group(0)
+
+    return re.sub(r"(?im)(GSTIN[^\n:]*:\s*)([0-9A-Z][0-9A-Z /.\-]{14,24})$", join, "\n".join(out))
+
+
+def extract_from_image(data: bytes, mime: str) -> NoticeExtraction:
+    return _read_images([data], mime)[0]
 
 
 MAX_BYTES = 4 * 1024 * 1024
@@ -486,8 +533,11 @@ def extract_from_file(name: str, ctype: str, data: bytes, use_model: bool = True
     n = (name or "").lower()
     if data[:5] == b"%PDF-" or n.endswith(".pdf"):
         text = pdf_text(data)
-        if len(text.strip()) < 40:  # scanned PDF with no text layer: read page 1 as an image
-            return extract_from_image(render_first_page(data), "image/png")
+        if len(text.strip()) < 40:  # scanned PDF with no text layer: read the first pages as images
+            images, total = render_pages(data)
+            res, read = _read_images(images, "image/jpeg")
+            res.pages_read, res.pages_total = read, total
+            return res
         res = extract_from_text(text, use_model=use_model)
         res.model_pending = not use_model and llm.enabled()
         return res

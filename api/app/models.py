@@ -61,6 +61,8 @@ class NoticeExtraction(BaseModel):
     time_limit: Optional[dict[str, Any]] = None  # limits.check: is the notice inside the Section 73/74/74A limits
     ladder: Optional[dict[str, Any]] = None  # ladder.check: appeal and rectification dates and pre-deposit for DRC-07
     authenticity: Optional[dict[str, Any]] = None  # authentic.check: signs the notice may not be genuine
+    pages_read: Optional[int] = None  # scanned PDFs only: pages the OCR model read
+    pages_total: Optional[int] = None  # scanned PDFs only: pages in the file
 
 
 class Citation(BaseModel):
@@ -87,11 +89,13 @@ class Explanation(BaseModel):
     citations: list[Citation]
     speech_lang: str
     model: str = "rules"  # which model wrote the text, or rules when it came from the built-in templates
+    recorded: bool = False  # true when the text came from the stored sample explanations
 
 
 class ExplainRequest(BaseModel):
     notice: NoticeExtraction
     lang: Literal["en", "hi", "kn", "ta", "te", "mr", "gu", "bn"] = "en"
+    live: bool = False  # skip the stored sample text and ask the model now
 
 
 class AskRequest(BaseModel):

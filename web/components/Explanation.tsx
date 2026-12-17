@@ -1,16 +1,19 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ExternalLink, Square, Volume2 } from "lucide-react";
+import { ExternalLink, Loader2, Square, Volume2 } from "lucide-react";
 import type { Explanation as Ex } from "@/lib/types";
 import { hasVoice, speak, speechSupported, stopSpeech } from "@/lib/speech";
 import { tOr, useLang } from "@/lib/i18n";
-import { localizeDates } from "@/lib/utils";
+import { localizeDates, modelLabel } from "@/lib/utils";
 import { Button, Card, SectionTitle } from "./ui";
 import { AdaptionChip, ModelChip } from "./ModelChip";
 
 const RULE = { ruleASMT10: 1, ruleDRC01A: 1, ruleDRC01: 1, ruleREG17: 1, ruleDRC01B: 1, ruleDRC01C: 1, ruleDRC07: 1 };
 
-export function ExplanationPanel({ e: raw, form, fake, children }: { e: Ex; form: string | null; fake?: boolean; children?: React.ReactNode }) {
+// state of the "Run live" call on a sample: onRun is set for samples only
+export interface LiveRun { onRun?: () => void; busy: boolean; info: { model: string; secs: string } | null; failed: boolean }
+
+export function ExplanationPanel({ e: raw, form, fake, live, children }: { e: Ex; form: string | null; fake?: boolean; live?: LiveRun; children?: React.ReactNode }) {
   const { t, lang } = useLang();
   const L = (s: string) => localizeDates(s, lang);
   const e: Ex = fake ? {
@@ -76,7 +79,20 @@ export function ExplanationPanel({ e: raw, form, fake, children }: { e: Ex; form
         {rule && <p className="mt-3 text-sm text-muted">{rule}</p>}
         {!fake && raw.deadline.estimated && <p className="mt-1 text-xs text-muted" data-testid="dl-estimated">{t("dlEstimated")}</p>}
         {!fake && raw.deadline.from_issue && <p className="mt-1 text-xs text-muted" data-testid="dl-from-issue">{t("dlFromIssue")}</p>}
-        <div className="mt-3 flex flex-wrap gap-2"><ModelChip kind="explain" model={raw.model} /><AdaptionChip /></div>
+        {!fake && raw.offline && <p role="note" data-testid="offline-note" className="mt-2 text-xs text-muted">{t("offlineNote")}</p>}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <ModelChip kind="explain" model={raw.model} />
+          {raw.recorded && <span data-testid="chip-recorded" className="inline-flex items-center rounded-full border border-line bg-paper px-3 py-1 text-xs text-muted">{t("recordedAnswer")}</span>}
+          <AdaptionChip />
+          {!fake && live?.onRun && (
+            <Button size="sm" variant="outline" data-testid="run-live" onClick={live.onRun} disabled={live.busy}>
+              {live.busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("runLive")}
+            </Button>
+          )}
+        </div>
+        {live?.busy && <p role="status" className="mt-2 text-xs text-muted">{t("liveRunning")}</p>}
+        {live?.info && !live.busy && <p role="status" data-testid="live-info" className="mt-2 text-xs font-medium text-brand-dark">{t("liveAnswer").replace("{m}", modelLabel(live.info.model)).replace("{s}", live.info.secs)}</p>}
+        {live?.failed && !live.busy && <p role="alert" data-testid="live-failed" className="mt-2 text-xs text-accent">{t("liveFailed")}</p>}
       </Card>
       {children}
       <Card>

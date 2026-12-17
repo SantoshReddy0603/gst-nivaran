@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from typing import Optional
+from urllib.parse import urlsplit
 
 from . import kb
 from .gstin import is_valid
@@ -17,7 +18,9 @@ FORM_WORDS = {
     "DRC-01C": ("88d", "gstr-2b"),
     "REG-17": ("cancel", "section 29", "rule 22"),
 }
-DIN_RE = re.compile(r"\bDIN\b\s*[:\-]?\s*([A-Z0-9]{12,25})\b")
+# the kb documents no DIN layout beyond "a 20 character code", so only length and letters plus digits are checked
+DIN_RE = re.compile(r"\bDIN\b\s*[:\-]?\s*([A-Z0-9]{20})\b")
+DIN_ANY_RE = re.compile(r"\bDIN\b\s*[:\-]?\s*([A-Z0-9]{4,})", re.I)
 RFN_RE = re.compile(r"\bRFN\b|reference\s*(?:no|number)", re.I)
 PAY_RE = re.compile(
     r"\bUPI\b|\bQR\b|scan (?:the |this )?code|\b[\w.\-]{2,}@(?!gmail|yahoo|outlook|hotmail)[a-z]{2,}\b(?!\.)"
@@ -50,8 +53,29 @@ def _hits(rx: re.Pattern, text: str, limit: int = 4, pad: int = 40) -> list[dict
     return out
 
 
+def _official(link: str) -> bool:
+    """True when the host itself is under gov.in or nic.in; paths, userinfo and look-alike hosts do not count."""
+    link = link.rstrip(".,;:!?)]}'\"")
+    try:
+        host = (urlsplit(link if "://" in link else "//" + link).hostname or "").rstrip(".").lower()
+    except ValueError:
+        return False
+    return bool(re.fullmatch(r"[a-z0-9.-]+\.(?:gov|nic)\.in", host))
+
+
 def _link_hits(text: str) -> list[dict]:
-    return [h for h in _hits(LINK_RE, text) if not re.search(r"\.(?:gov|nic)\.in\b", h["word"], re.I)]
+    return [h for h in _hits(LINK_RE, text) if not _official(h["word"])]
+
+
+def _din_hits(text: str) -> list[dict]:
+    """A DIN of 20 letters and digits with at least one of each; anything else counts as malformed."""
+    out = []
+    for m in DIN_RE.finditer(text):
+        code = m.group(1)
+        if re.search(r"\d", code) and re.search(r"[A-Z]", code):
+            out += _hits(re.compile(re.escape(m.group(0))), text, 1)
+            break
+    return out
 
 
 def _check(cid: str, level: str, evidence: Optional[list[dict]] = None) -> dict:
@@ -82,9 +106,11 @@ def check(text: str, n: NoticeExtraction) -> dict:
         checks.append(_check("form_content", "amber", [{"word": n.form, "context": ""}]))
     else:
         checks.append(_check("form_content", "green"))
-    din = _hits(DIN_RE, text, 1)
+    din = _din_hits(text)
     if din or n.reference_no or RFN_RE.search(text):
         checks.append(_check("din_rfn", "green", din))
+    elif DIN_ANY_RE.search(text):
+        checks.append(_check("din_rfn", "amber", _hits(DIN_ANY_RE, text, 1)))
     else:
         checks.append(_check("din_rfn", "amber"))
     pay = _hits(PAY_RE, text)

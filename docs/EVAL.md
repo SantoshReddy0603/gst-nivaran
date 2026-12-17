@@ -1,5 +1,18 @@
 # Evaluation
 
+Three kinds of evidence, kept apart:
+
+| Evidence | Data | Result |
+| --- | --- | --- |
+| Reading notices | 60 synthetic notices | 0.914 of fields (below) |
+| Matching invoices | 200 generated registers with known labels | 97.9% of lines (below) |
+| Reading GSTR-2B | 1 real file downloaded from the GST portal (Jan 2022, 80 invoices, public sample in another repository) | 80 of 80 invoices; IGST 2,01,840.23, CGST 2,06,420.03 and SGST 2,06,420.03 equal the portal's own summary |
+
+`ml/eval_real_2b.py` downloads the real file and repeats the check. It tests reading the file, not matching, because
+there is no purchase register with it. No real notice has been scored yet.
+
+## Reading notices
+
 Frozen set of 60 synthetic notices (`ml/data/test/test.jsonl`, different generator and seed from the training data,
 never trained on). Field accuracy is the share of 22 reference fields matched. Results are in `ml/out/eval.json`.
 

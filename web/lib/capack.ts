@@ -42,7 +42,7 @@ export async function buildCaPack(rec: StoredNotice, draft: ReplyDraft): Promise
   const zip = new JSZip();
   const recon = rec.reconciliation ?? null;
   const files = [`reply-${draft.form}.pdf`];
-  zip.file(files[0], await replyPdf(draft, recon));
+  zip.file(files[0], await replyPdf(draft, recon, rec.sampleId));
   if (recon) {
     const issues = { ...recon, rows: recon.rows.filter((x) => x.status !== "matched") };
     zip.file("mismatches.csv", reconCsv(issues));

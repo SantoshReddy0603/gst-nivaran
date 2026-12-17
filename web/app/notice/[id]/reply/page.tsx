@@ -39,7 +39,7 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
     setErr("");
     try {
       rememberGstin(tp.gstin);
-      const d = await draftReply(rec.notice, rec.reconciliation ?? null, tp, lang, confirmations);
+      const d = await draftReply(rec.notice, rec.reconciliation ?? null, tp, lang, confirmations, rec.sampleId);
       setDraft(d);
       updateNotice(id, { reply: d, taxpayer: tp });
     } catch (x) {
@@ -58,7 +58,7 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
     setPdfBusy(true);
     setErr("");
     try {
-      const blob = await replyPdf(draft, rec.reconciliation ?? null);
+      const blob = await replyPdf(draft, rec.reconciliation ?? null, rec.sampleId);
       download(`reply-${draft.form}.pdf`, blob);
     } catch (x) {
       setErr((x as Error).message);
@@ -155,6 +155,7 @@ function ReplyView({ rec }: { rec: StoredNotice }) {
             className="w-full rounded-lg border border-line p-3 text-sm leading-relaxed"
           />
           {draft.annexures.length > 0 && <p className="text-sm text-muted">{t("attached")}: {draft.annexures.join("; ")}</p>}
+          {draft.offline && <p className="text-xs text-muted" data-testid="draft-offline">{t("offlineNote")}</p>}
           <p className="text-sm font-medium text-accent">{draft.disclaimer}</p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button onClick={pdf} disabled={pdfBusy}>

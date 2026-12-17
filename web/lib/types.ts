@@ -53,6 +53,8 @@ export interface NoticeExtraction {
   reply_form: string | null;
   confidence: number | null;
   extracted_by: string | null;
+  pages_read?: number | null; // scanned PDFs: pages read out of pages_total
+  pages_total?: number | null;
   model_pending?: boolean; // rules answered first; the model upgrade may follow
   time_limit?: TimeLimit | null;
   authenticity?: Authenticity | null;
@@ -106,6 +108,8 @@ export interface Explanation {
   citations: Citation[];
   speech_lang: string;
   model?: string; // who wrote the text; "rules" for the built-in templates
+  recorded?: boolean; // the text is a stored sample answer, not a live model call
+  offline?: boolean; // set in the browser when the recording stood in for an unreachable API
 }
 
 export type InvoiceStatus =
@@ -223,6 +227,7 @@ export interface ReplyDraft {
   annexures: string[];
   citations: Citation[];
   disclaimer: string;
+  offline?: boolean;
 }
 
 export interface Answer {
@@ -230,6 +235,7 @@ export interface Answer {
   citations: Citation[];
   model: string;
   trace?: { tool: string; args: Record<string, unknown>; line: string }[]; // tool calls behind the answer
+  offline?: boolean;
   lang?: string; // "en" when the built-in rules answered, whatever language was asked
 }
 

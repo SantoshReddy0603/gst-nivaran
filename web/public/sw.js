@@ -1,7 +1,7 @@
 // Keeps the app shell available offline. The six sample notices and their recorded results are part of
 // the app's own scripts, so cached pages can still open them without a network.
-const CACHE = "gstn-shell-v1";
-const SHELL = ["/", "/inbox", "/how-it-works", "/outward", "/manifest.webmanifest", "/icon-192.png"];
+const CACHE = "gstn-shell-v2";
+const SHELL = ["/", "/inbox", "/how-it-works", "/outward", "/adaption", "/manifest.webmanifest", "/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

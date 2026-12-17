@@ -1,3 +1,5 @@
+import { tNow } from "./i18n";
+
 const LIMIT = 4 * 1024 * 1024;
 
 const MAX_SIDE = 1600;
@@ -23,4 +25,9 @@ export async function prepareUpload(file: File): Promise<File> {
     quality = Math.max(0.5, quality - 0.1);
   }
   throw new Error("This image is too large to compress. Try a smaller photo or a PDF.");
+}
+
+// The host rejects a whole request over 4.5 MB, so the files of one upload together stay under 4 MB.
+export function checkSize(files: File[]) {
+  if (files.reduce((n, f) => n + f.size, 0) > LIMIT) throw new Error(tNow("errTooLarge"));
 }

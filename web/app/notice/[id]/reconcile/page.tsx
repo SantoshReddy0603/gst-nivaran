@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { reconcileFiles, sampleReconcile } from "@/lib/api";
 import { updateNotice, useNotice } from "@/lib/store";
 import { useLang } from "@/lib/i18n";
+import { checkSize } from "@/lib/image";
 import { FileField } from "@/components/FileField";
 import { Button, Card, ErrorState, LinkButton, PageSkeleton, SectionTitle } from "@/components/ui";
 import { NoticeNav } from "@/components/NoticeNav";
@@ -81,7 +82,7 @@ export default function ReconcilePage() {
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              if (reg && b2.length) void run(() => reconcileFiles(b2, reg, amount));
+              if (reg && b2.length) void run(() => { checkSize([...b2, reg]); return reconcileFiles(b2, reg, amount); });
             }}
           >
             <Card className="space-y-4">
@@ -94,6 +95,7 @@ export default function ReconcilePage() {
                 <label htmlFor="reg" className="mb-1 block text-sm font-semibold">{t("registerLabel")}</label>
                 <FileField id="reg" testId="register-input" accept=".xlsx,.csv" onFiles={(f) => setReg(f[0] ?? null)} />
               </div>
+              <p className="text-xs text-muted">{t("sizeHint")}</p>
               <Button type="submit" disabled={busy || !reg || !b2.length}>
                 {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {t("findMismatch")}
               </Button>

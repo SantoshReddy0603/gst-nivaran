@@ -26,7 +26,7 @@ const TIMEOUT_MS = 28_000;
 
 // "network" and "timeout" mean we never got an answer; "server" is a 5xx
 export class ApiError extends Error {
-  constructor(message: string, readonly kind: "network" | "timeout" | "server" | "client" = "client") {
+  constructor(message: string, readonly kind: "network" | "timeout" | "server" | "client" = "client", readonly code = "") {
     super(message);
   }
 }
@@ -60,8 +60,10 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
         : res.status === 504
           ? tNow("errTimeout")
           : tNow("errRequest").replace("{n}", String(res.status));
+      let code = "";
       try {
         const j = await res.json();
+        code = j?.error?.code ?? "";
         if (j?.error?.message) msg = j.error.message;
         const friendly: Record<string, TKey> = {
           empty_file: "errEmptyFile",
@@ -69,10 +71,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
           bad_register: "errBadRegister",
           empty_register: "errEmptyRegister",
           ocr_unavailable: "errOcr",
+          unsupported_script: "errScript",
         };
         if (friendly[j?.error?.code]) msg = tNow(friendly[j.error.code]);
       } catch {}
-      throw new ApiError(msg, res.status >= 500 ? "server" : "client");
+      throw new ApiError(msg, res.status >= 500 ? "server" : "client", code);
     }
     return (await res.json()) as T;
   } catch (e) {
@@ -92,13 +95,17 @@ const json = (body: unknown): RequestInit => ({
 });
 
 // Real call first; the mock answers when mocks are forced or the API is unreachable. For a sample
-// (recorded results exist) a timeout or a 5xx falls back to the recording as well.
-async function withFallback<T>(real: () => Promise<T>, mock: () => T | Promise<T>, allowMock = true, sample = false): Promise<T> {
+// (recorded results exist) a timeout or a 5xx falls back to the recording as well. With mark set, a
+// result that came from the fallback (not from forced mocks) carries offline: true so the page can say so.
+async function withFallback<T>(real: () => Promise<T>, mock: () => T | Promise<T>, allowMock = true, sample = false, mark = false): Promise<T> {
   if (FORCE_MOCKS) return mock();
   try {
     return await real();
   } catch (e) {
-    if (allowMock && e instanceof ApiError && (e.kind === "network" || (sample && (e.kind === "timeout" || e.kind === "server")))) return mock();
+    if (allowMock && e instanceof ApiError && (e.kind === "network" || (sample && (e.kind === "timeout" || e.kind === "server")))) {
+      const m = await mock();
+      return mark ? ({ ...(m as object), offline: true } as T) : m;
+    }
     throw e;
   }
 }
@@ -164,11 +171,13 @@ export async function extractFileModel(file: File, myGstin = ""): Promise<Notice
   }
 }
 
-export function explain(notice: NoticeExtraction, lang: Lang, sampleId?: string): Promise<Explanation> {
+export function explain(notice: NoticeExtraction, lang: Lang, sampleId?: string, live = false): Promise<Explanation> {
+  // a live run never falls back to the recording: the point is to see the model answer
+  if (live && !FORCE_MOCKS) return call<Explanation>("/api/notice/explain", json({ notice, lang, live: true }));
   return withFallback(
     () => call<Explanation>("/api/notice/explain", json({ notice, lang })),
     async () => {
-      await wait();
+      await wait(live ? 1200 : 350);
       const key = sampleId && explainAll[sampleId] ? sampleId : "asmt10-itc";
       const set = explainAll[key];
       const e = set[lang] ?? { ...set.en, lang, speech_lang: lang === "en" ? "en-IN" : `${lang}-IN` };
@@ -181,6 +190,8 @@ export function explain(notice: NoticeExtraction, lang: Lang, sampleId?: string)
       };
       return {
         ...e,
+        recorded: !!sampleId && !live,
+        model: live ? "gemma-4-31b-it" : e.model,
         headline: fix(e.headline),
         what_it_means: fix(e.what_it_means),
         if_ignored: fix(e.if_ignored),
@@ -189,8 +200,9 @@ export function explain(notice: NoticeExtraction, lang: Lang, sampleId?: string)
         deadline: { ...e.deadline, date: notice.reply_due_date, days_left: daysLeft(notice.reply_due_date), rule: e.deadline.rule && fix(e.deadline.rule) },
       };
     },
-    true,
     !!sampleId,
+    !!sampleId,
+    true,
   );
 }
 
@@ -208,8 +220,9 @@ export function askNotice(notice: NoticeExtraction, question: string, lang: Lang
       const was = set.deadline.date && notice.reply_due_date ? fmtDate(set.deadline.date) : null;
       return { answer: was ? text.split(was).join(fmtDate(notice.reply_due_date)) : text, citations: set.citations, model: hit?.model ?? "rules", lang: "en" };
     },
-    true,
     !!sampleId,
+    !!sampleId,
+    true,
   );
 }
 
@@ -272,7 +285,7 @@ function mockDraft(notice: NoticeExtraction, recon: Reconciliation | null, t: Ta
 }
 
 export function draftReply(
-  notice: NoticeExtraction, reconciliation: Reconciliation | null, taxpayer: Taxpayer, lang: Lang, confirmations: string[] = [],
+  notice: NoticeExtraction, reconciliation: Reconciliation | null, taxpayer: Taxpayer, lang: Lang, confirmations: string[] = [], sampleId?: string,
 ): Promise<ReplyDraft> {
   return withFallback(
     () => call<ReplyDraft>("/api/reply/draft", json({ notice, reconciliation, taxpayer, lang, confirmations })),
@@ -280,10 +293,13 @@ export function draftReply(
       await wait(500);
       return mockDraft(notice, reconciliation, taxpayer, confirmations);
     },
+    !!sampleId,
+    !!sampleId,
+    true,
   );
 }
 
-export async function replyPdf(draft: ReplyDraft, reconciliation: Reconciliation | null): Promise<Blob> {
+export async function replyPdf(draft: ReplyDraft, reconciliation: Reconciliation | null, sampleId?: string): Promise<Blob> {
   const mock = async () => {
     const rows = (reconciliation?.rows ?? []).filter((r) => r.status !== "matched");
     const annex = rows.length
@@ -294,11 +310,16 @@ export async function replyPdf(draft: ReplyDraft, reconciliation: Reconciliation
   if (FORCE_MOCKS) return mock();
   try {
     const res = await fetch(BASE + "/api/reply/pdf", json({ ...draft, reconciliation }));
-    if (!res.ok) throw new ApiError(tNow("errPdf"));
+    if (!res.ok) {
+      const j = await res.json().catch(() => null);
+      throw new ApiError(tNow(j?.error?.code === "unsupported_script" ? "errScript" : "errPdf"), res.status >= 500 ? "server" : "client", j?.error?.code ?? "");
+    }
     return await res.blob();
   } catch (e) {
     if (e instanceof ApiError) throw e;
-    return mock();
+    // a sample can still print from the recording; an own notice needs the real service
+    if (sampleId) return mock();
+    throw new ApiError(tNow("errNetwork"), "network");
   }
 }
 

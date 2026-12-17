@@ -484,6 +484,16 @@ const en = {
   hwC2: "Time limit: the order and notice dates under Sections 73, 74 and 74A, with the Section 168A extensions. Where the limit cannot be confirmed it says so and asks you to check with your CA.",
   hwC3: "Reconciliation: credit notes reduce ITC, amendments replace the original, ISD and import lines are listed as not checked, and each GSTR-2B line gets an IMS action with the reason.",
   hwC4: "Amounts are held in whole paise, so the screen, the PDF and the CSV agree to the paisa. Working-day deadlines are estimates and do not exclude public holidays.",
+  recordedAnswer: "Recorded answer",
+  runLive: "Run live",
+  liveRunning: "Asking the live model...",
+  liveAnswer: "Live answer from {m} in {s} s",
+  liveFailed: "The live model did not answer. The recorded text is kept.",
+  offlineNote: "Offline, recorded result",
+  pagesWarn: "Only {a} of {b} pages were read. Details from the other pages may be missing.",
+  errScript: "The PDF cannot print some of these letters. Please write the reply in English letters and try again.",
+  sizeHint: "Up to 4 MB in total.",
+  previewCta: "Open this sample",
 };
 
 export type Dict = typeof en;
@@ -958,6 +968,16 @@ const hi: Dict = {
   hwC2: "समय सीमा: धारा 73, 74 और 74A के तहत आदेश और नोटिस की तारीख़ें, धारा 168A के विस्तार सहित। जहाँ सीमा की पुष्टि नहीं हो सकती, वहाँ यह कहकर आपके CA से पूछने को कहता है।",
   hwC3: "मिलान: क्रेडिट नोट ITC घटाते हैं, संशोधन मूल को बदलते हैं, ISD और आयात की पंक्तियाँ 'जाँच नहीं की गई' में सूचीबद्ध होती हैं, और GSTR-2B की हर पंक्ति को कारण सहित IMS कार्रवाई मिलती है।",
   hwC4: "रकमें पूरे पैसों में रखी जाती हैं, इसलिए स्क्रीन, PDF और CSV पैसे तक एक जैसे रहते हैं। कार्य-दिवस वाली समय सीमाएँ अनुमान हैं और सार्वजनिक छुट्टियाँ नहीं घटातीं।",
+  recordedAnswer: "रिकॉर्ड किया गया उत्तर",
+  runLive: "लाइव चलाएँ",
+  liveRunning: "लाइव मॉडल से पूछ रहे हैं...",
+  liveAnswer: "{m} का लाइव उत्तर, {s} सेकंड में",
+  liveFailed: "लाइव मॉडल ने उत्तर नहीं दिया। रिकॉर्ड किया गया पाठ रखा गया है।",
+  offlineNote: "ऑफ़लाइन, रिकॉर्ड किया गया परिणाम",
+  pagesWarn: "{b} में से केवल {a} पन्ने पढ़े गए। बाकी पन्नों की जानकारी छूट सकती है।",
+  errScript: "PDF इनमें से कुछ अक्षर नहीं छाप सकता। कृपया जवाब अंग्रेज़ी अक्षरों में लिखकर फिर कोशिश करें।",
+  sizeHint: "कुल 4 MB तक।",
+  previewCta: "यह नमूना खोलें",
 };
 
 export type TKey = keyof Dict;

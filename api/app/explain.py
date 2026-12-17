@@ -420,26 +420,37 @@ CACHE_MODEL = "gemma-4-31b-it"  # the model that wrote the stored sample explana
 
 
 @lru_cache(maxsize=1)
-def _sample_keys() -> dict[tuple, str]:
-    """(form, gstin, issue date) -> cache key for each built-in sample notice."""
+def _sample_keys() -> dict[tuple, tuple]:
+    """(form, gstin, issue date) -> (cache key, total) for each built-in sample notice."""
     from . import extract
     out = {}
     for pdf in sorted((Path(__file__).resolve().parents[1] / "samples").glob("*/notice.pdf")):
         s = extract.extract_from_text(extract.pdf_text(pdf.read_bytes()), use_model=False)
         if s.form and s.gstin and s.issue_date and s.reference_no:
-            out[(s.form, s.gstin, s.issue_date)] = f"{s.form}|{s.reference_no}"
+            out[(s.form, s.gstin, s.issue_date)] = (f"{s.form}|{s.reference_no}", _total(s))
     return out
 
 
+def _total(n: NoticeExtraction) -> Optional[float]:
+    return n.amounts.total if n.amounts else None
+
+
+def sample_key(n: NoticeExtraction) -> Optional[str]:
+    """Cache key when n is a built-in sample: same form and reference no or, when a photo misreads the reference
+    no, same form, GSTIN and issue date. The total must agree too, since the stored texts quote it."""
+    samples = _sample_keys()
+    ref = f"{n.form}|{n.reference_no}"
+    key, total = next((v for v in samples.values() if v[0] == ref),
+                      samples.get((n.form, n.gstin, n.issue_date), (None, None)))
+    return key if key and _total(n) == total else None
+
+
 def _cached(n: NoticeExtraction, lang: str) -> Optional[Texts]:
-    """Pre-generated explanation for a built-in sample notice. Matched by form and reference no, or,
-    when a photo misreads the reference no, by form, GSTIN and issue date."""
+    """Pre-generated explanation for a built-in sample notice."""
     data = load_cache(CACHE_FILE)
     if not data:
         return None
-    key = f"{n.form}|{n.reference_no}" if n.reference_no else None
-    if key not in data:
-        key = _sample_keys().get((n.form, n.gstin, n.issue_date))
+    key = sample_key(n)
     hit = data.get(key, {}).get(lang) if key else None
     return Texts.model_validate(hit) if hit else None
 
@@ -452,7 +463,7 @@ def explain(n: NoticeExtraction, lang: str = "en", today: Optional[datetime] = N
         by = CACHE_MODEL if lang not in ("en", "hi") or hit != base else "rules"
         hit = humanize_dates(hit)
         return Explanation(lang=lang, speech_lang=SPEECH[lang], deadline=build_deadline(n, lang == "hi", today),
-                           citations=build_citations(n), model=by, **hit.model_dump())
+                           citations=build_citations(n), model=by, recorded=True, **hit.model_dump())
     if n.form == "DRC-07" and lang in drc07_langs.TEXT:  # fixed wording for this order, no model rewrite
         L = ladder.check(n) or {}
         amt = n.amounts.tax if n.amounts else None

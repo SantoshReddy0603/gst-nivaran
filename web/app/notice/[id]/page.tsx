@@ -8,7 +8,7 @@ import type { Lang, NoticeExtraction } from "@/lib/types";
 import { Card, ErrorState, LinkButton, PageSkeleton, Skeleton } from "@/components/ui";
 import { NoticeHeader } from "@/components/NoticeHeader";
 import { FieldsTable } from "@/components/FieldsTable";
-import { ExplanationPanel } from "@/components/Explanation";
+import { ExplanationPanel, type LiveRun } from "@/components/Explanation";
 import { AskCard } from "@/components/AskCard";
 import { NoticeNav } from "@/components/NoticeNav";
 import { AuthenticityCard, TimeLimitCard } from "@/components/NoticeChecks";
@@ -19,6 +19,9 @@ export default function NoticePage() {
   const rec = useNotice(id);
   const [err, setErr] = useState<{ lang: Lang; msg: string } | null>(null);
   const [tick, setTick] = useState(0);
+  const [liveBusy, setLiveBusy] = useState(false);
+  const [liveInfo, setLiveInfo] = useState<{ lang: Lang; model: string; secs: string } | null>(null);
+  const [liveFail, setLiveFail] = useState<Lang | null>(null);
 
   const notice = rec?.notice;
   const sampleId = rec?.sampleId;
@@ -39,6 +42,24 @@ export default function NoticePage() {
     };
   }, [notice, ex, lang, sampleId, id, tick]);
 
+  // asks the model for a fresh answer to a sample; the recorded text stays if the model does not answer
+  async function runLive() {
+    if (!notice) return;
+    setLiveBusy(true);
+    setLiveFail(null);
+    const t0 = performance.now();
+    try {
+      const e = await explain(notice, lang, sampleId, true);
+      if (!e.model || e.model === "rules") throw new Error("not live");
+      updateNotice(id, { explanations: { ...getNotice(id)?.explanations, [lang]: { ...e, recorded: false } } });
+      setLiveInfo({ lang, model: e.model, secs: ((performance.now() - t0) / 1000).toFixed(1) });
+    } catch {
+      setLiveFail(lang);
+    } finally {
+      setLiveBusy(false);
+    }
+  }
+
   const retry = () => {
     setErr(null);
     setTick((x) => x + 1);
@@ -57,6 +78,13 @@ export default function NoticePage() {
   const save = (n: NoticeExtraction) => updateNotice(id, { notice: n, explanations: {} });
   const failed = err && err.lang === lang ? err.msg : "";
   const fake = rec.notice.authenticity?.level === "red";
+  const live: LiveRun = {
+    onRun: sampleId ? runLive : undefined,
+    busy: liveBusy,
+    info: liveInfo && liveInfo.lang === lang ? liveInfo : null,
+    failed: liveFail === lang,
+  };
+  const n = rec.notice;
 
   return (
     <div className="space-y-5">
@@ -80,10 +108,15 @@ export default function NoticePage() {
               <Skeleton className="h-6 w-3/4" /><Skeleton /><Skeleton /><Skeleton className="w-2/3" /><Skeleton className="h-24" />
             </Card>
           ) : (
-            <ExplanationPanel key={ex.lang + ex.headline} e={ex} form={rec.notice.form} fake={fake} />
+            <ExplanationPanel key={ex.lang + ex.headline} e={ex} form={rec.notice.form} fake={fake} live={live} />
           )}
         </div>
         <div className="min-w-0 space-y-4 lg:order-1">
+          {n.pages_total != null && n.pages_read != null && n.pages_read < n.pages_total && (
+            <p role="note" data-testid="pages-warn" className="rounded-lg border-l-4 border-accent bg-accent-soft p-3 text-sm font-medium">
+              {t("pagesWarn").replace("{a}", String(n.pages_read)).replace("{b}", String(n.pages_total))}
+            </p>
+          )}
           <FieldsTable key={JSON.stringify(rec.notice)} n={rec.notice} onSave={save} estimateHref={rec.hasRecon !== false && !fake ? `/notice/${id}/reconcile` : undefined} />
           <AskCard notice={rec.notice} sampleId={sampleId} reconciliation={rec.reconciliation} fake={fake} />
           <div className="flex flex-col gap-3">

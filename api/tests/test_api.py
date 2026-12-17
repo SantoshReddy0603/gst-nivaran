@@ -467,12 +467,12 @@ def test_photo_request_keeps_to_time_budget(monkeypatch):
     monkeypatch.setattr(llm, "complete", fake)
     monkeypatch.setattr(_t, "monotonic", lambda: clock[0])
     n = ex.extract_from_image(b"x", "image/png")
-    assert calls == [16] and n.form == "ASMT-10" and n.extracted_by == "rules"  # no second model call
+    assert calls == [24] and n.form == "ASMT-10" and n.extracted_by == "rules"  # no second model call
     calls.clear()
     clock[0] = 0.0
     monkeypatch.setattr(llm, "complete", lambda *a, **k: (calls.append(k.get("timeout")), text if k.get("image") else None)[1])
     ex.extract_from_image(b"x", "image/png")
-    assert calls[0] == 16 and calls[1] <= 12
+    assert calls[0] == 24 and calls[1] <= 12
 
 
 def test_model_form_code_outside_kb_is_kept_but_junk_is_dropped():
@@ -537,3 +537,34 @@ def test_model_card_languages_and_features():
     assert all(0 <= r["score"] <= lg["judge"]["scale"] and r["custom_eval_id"] for r in lg["judge"]["per_language"])
     assert {f["key"] for f in m["features"]} == {"extract", "explain", "ask", "compare"}
     assert m["adaption"]["stack"]["id"] in m["features"][0]["artifacts"]
+
+
+def test_explain_live_skips_recorded_text_and_falls_back_to_rules(monkeypatch):
+    monkeypatch.delenv("ADAPTION_API_KEY", raising=False)
+    n = client.post("/api/notice/extract", json={"sample_id": "asmt10-itc"}).json()
+    rec = client.post("/api/notice/explain", json={"notice": n, "lang": "kn"}).json()
+    assert rec["recorded"] is True
+    live = client.post("/api/notice/explain", json={"notice": n, "lang": "kn", "live": True}).json()
+    assert live["recorded"] is False and live["model"] == "rules"
+    assert client.post("/api/notice/explain", json={"notice": n}).json()["recorded"] is True
+
+
+def test_reply_pdf_rejects_text_the_font_cannot_draw():
+    d = client.post("/api/reply/draft", json={"notice": client.post(
+        "/api/notice/extract", json={"sample_id": "asmt10-itc"}).json()}).json()
+    ok = client.post("/api/reply/pdf", json={**d, "body": d["body"] + "\n\nIt\u2019s \u2013 fine."})
+    assert ok.status_code == 200
+    rupee = client.post("/api/reply/pdf", json={**d, "body": "Paid \u20b9 500"})
+    with pdfplumber.open(io.BytesIO(rupee.content)) as pdf:
+        assert "Paid Rs 500" in pdf.pages[0].extract_text()
+    for field in ("body", "subject"):
+        r = client.post("/api/reply/pdf", json={**d, field: "\u0928\u092e\u0938\u094d\u0924\u0947 " + d[field]})
+        assert r.status_code == 422 and r.json()["error"]["code"] == "unsupported_script"
+
+
+def test_reply_pdf_leaves_out_a_supplier_name_in_another_script():
+    d = client.post("/api/reply/draft", json={"notice": client.post(
+        "/api/notice/extract", json={"sample_id": "asmt10-itc"}).json()}).json()
+    rec = {"summary": {"excess_itc": 0, "counts": {}}, "rows": [
+        {"supplier_name": "\u0930\u093e\u092e", "supplier_gstin": "29ABCDE1234F1Z5", "invoice_no": "A1", "status": "matched"}]}
+    assert client.post("/api/reply/pdf", json={**d, "reconciliation": rec}).status_code == 200

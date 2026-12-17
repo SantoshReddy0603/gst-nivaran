@@ -4,8 +4,10 @@ import { tNow } from "./i18n";
 import { imsReason, rowNote } from "./reconText";
 
 const esc = (v: unknown) => {
-  const s = v === null || v === undefined ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = v === null || v === undefined ? "" : String(v);
+  // a text cell that starts like a formula would run in a spreadsheet
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s) && !/^-\d+(\.\d+)?$/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
 export function reconCsv(r: Reconciliation): string {

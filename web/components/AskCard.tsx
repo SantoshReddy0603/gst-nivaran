@@ -86,6 +86,7 @@ export function AskCard({ notice, sampleId, reconciliation, fake }: { notice: No
               </ul>
             </div>
           )}
+          {ans.offline && <p className="mt-2 text-xs text-muted" data-testid="ask-offline">{t("offlineNote")}</p>}
           <p className="mt-2 text-xs text-muted">{t("askModel").replace("{m}", ans.model === "rules" ? t("askRules") : modelLabel(ans.model))}</p>
         </div>
       )}
