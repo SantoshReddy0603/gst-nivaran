@@ -10,6 +10,8 @@ const esc = (v: unknown) => {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
+export const toCsv = (rows: unknown[][]): string => rows.map((r) => r.map(esc).join(",")).join("\n");
+
 export function reconCsv(r: Reconciliation): string {
   const head = [
     "status", "supplier_gstin", "supplier_name", "invoice_no", "invoice_date",
