@@ -4,13 +4,13 @@
 
 A GST notice, explained in your language, matched to the exact invoices behind it, with a reply drafted before the deadline.
 
-![Home](docs/img/home-1440.png)
+![Dashboard](docs/img/home-1440.png)
 
 ![Notice explained](docs/img/notice-1440.png)
 
 ![Find the mismatch](docs/img/reconcile-1440.png)
 
-**Try it in 30 seconds:** open https://gst-nivaran.vercel.app, tap "ASMT-10" (Start here), then "Find the mismatch" and "Use sample files". Demo video (3 min): https://youtu.be/iyjapfii2As
+**Try it in 30 seconds:** open https://gst-nivaran.vercel.app, press "Try as guest with a sample notice", then "Find the mismatch" and "Use sample files". Demo video (3 min): https://youtu.be/iyjapfii2As
 
 | What we measured | Result |
 | --- | --- |
@@ -18,7 +18,7 @@ A GST notice, explained in your language, matched to the exact invoices behind i
 | Invoice lines labelled correctly, 200 generated registers | 97.9% (VLOOKUP-style 80.5%) |
 | Real GSTR-2B file from the portal (80 invoices) | all 80 read, tax totals equal the portal summary |
 | Languages | 8 |
-| Automated API tests | 264 |
+| Automated API tests | 290 |
 
 Built for Rack It Up 2026 (Local Business & Commerce, and Best Use of Adaption). The model reads and writes words; code decides every rupee.
 
@@ -42,7 +42,8 @@ which supplier invoices cause the gap means comparing two registers by hand, and
 | General chatbot | yes | not with a fixed matching engine | no | yes, but nothing checks its numbers and sections |
 
 From the public help pages linked above, read on 17 Dec 2026. We did not test the paid products. They start from
-your books; GST Nivaran starts from the notice and needs no account.
+your books; GST Nivaran starts from the notice and needs no account: the login page only asks who you are, with no
+password, and keeps the answer in your browser.
 
 ## What it does
 
@@ -66,7 +67,16 @@ your books; GST Nivaran starts from the notice and needs no account.
    dropped in favour of the template when they contain a number or section the notice and knowledge base do not.
 5. Checks outward tax too: GSTR-1 against GSTR-3B month by month, with the short-paid tax by head (API
    `POST /api/reconcile/outward`; sample `outward-short`).
-6. Web app extras: notice inbox kept in the browser, CA share link, supplier follow-up messages.
+6. Warns before a notice comes: "Early warning" compares this month's purchase register with GSTR-2B before GSTR-3B is
+   filed, and shows the extra ITC that Rule 88D looks at (DRC-01C), what is safe to claim now and what to hold. The limit
+   for the automatic notice is not published, so the page shows every extra rupee and says so.
+7. Supplier risk: the suppliers behind your ITC at risk, from every match saved in this browser, largest first, with
+   repeat months and a CSV. Each one can be messaged on WhatsApp or by email.
+8. For a CA or tax consultant: notices grouped by client with the nearest deadline first, several notices read at once,
+   and a CSV of the list.
+9. Ask by voice: speak a question about the notice and hear the answer. The browser turns speech into text (Chrome sends
+   the sound to Google for this; the page says so). The button is hidden where the browser cannot listen.
+10. Also: notice list kept in the browser, CA share link, supplier follow-up dates.
 
 DRC-01C (Rule 88D, ITC claimed in GSTR-3B above GSTR-2B, 7 days to reply) reuses the purchase reconciliation. DRC-01B
 (Rule 88C, GSTR-1 tax above GSTR-3B tax, 7 days) is linked to the outward check. The Rule 88C wording is not
@@ -167,7 +177,7 @@ sample explanations with `python samples/build_cache.py` (needs the key) from `a
 ## Tests
 
 ```
-cd api && .venv/bin/pytest -q      # 289 tests: reconciliation labels, parsing, extraction, explain, reply, outward check, security, limits, authenticity, ladder, tool Ask, provenance
+cd api && .venv/bin/pytest -q      # 290 tests: reconciliation labels, parsing, extraction, explain, reply, outward check, security, limits, authenticity, ladder, tool Ask, provenance
 cd web && npm run lint && npm run e2e
 ```
 
@@ -202,3 +212,5 @@ notice in a language without a template. Samples use fake GSTINs and names and a
 - 12 Dec (late): security limits, reconciliation eval with typo matching, full translations, accuracy table.
 - 13 Dec: translated remaining screens, clear message for uploads over the hosting limit; then Section 50 interest,
   supplier risk, Section 16(4) flag, DRC-01C and DRC-01B support, model-output cleanup in extraction, and the app-path eval.
+- 17 Dec: login page without a password, side menu and dashboard, client list for CAs, early warning before a notice,
+  supplier risk, questions by voice, email to suppliers.
